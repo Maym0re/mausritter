@@ -176,7 +176,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-053 | P2 ✅ | Map annotations: markers (icons), images via R2 presigned upload, per-object visibility, quotas | M | B-032 |
 | B-054 | P2 ✅ | Adventure sites: theme generator (history, ruination, denizens, secret), room stocking, treasure | M | B-031 |
 | B-055 | P2 ✅ | Custom d6 tables (encounters, rumours) + roll from table into the log | S | B-029 |
-| B-056 | P2 | Quick generators: reaction, morale, NPC mouse, adventure seeds, treasure, magic swords, taverns | M | B-020 |
+| B-056 | P2 ✅ | Quick generators: reaction, morale, NPC mouse, adventure seeds, treasure, magic swords, taverns | M | B-020 |
 | B-057 | P2 | Travel helper: path distance, difficult terrain, foraging, poor-weather STR saves | S | B-030, B-032 |
 | B-058 | P2 | OAuth sign-in (Discord, Google) | S | B-006 |
 | B-059 | P2 | i18n (e.g. Russian) with typed keys; SRD translations only where licence allows | M | — |

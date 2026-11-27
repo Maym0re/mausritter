@@ -453,3 +453,34 @@ test('(k) roll tables: the GM writes a d6 encounter table and rolls it publicly 
   await gm.getByRole('button', { name: 'Roll Encounters in the Old Wood', exact: true }).click();
   await expect(gm.getByText(/^Encounters in the Old Wood: [1-6] — Beetle [1-6], foraging$/)).toBeVisible();
 });
+
+test('(l) generators: a hidden NPC saved as a GM note, a morale check, and a shared adventure seed', async () => {
+  type Log = Array<{ id: number; title: string; hidden: boolean }>;
+  const playerLog = () => rpc<Log>(player, 'play/log', { campaignId });
+  await gm.goto(`/c/${campaignId}/generators`);
+
+  const npc = gm.getByRole('region', { name: 'Non-player mouse' });
+  await npc.getByRole('button', { name: 'Roll' }).click();
+  await expect(npc.getByRole('status')).toContainText('Social position');
+  await expect(npc.getByRole('status')).toContainText('hidden in the log');
+  const npcTitle = (await npc.getByRole('status').locator('p').first().textContent())!;
+  await npc.getByRole('button', { name: 'Save as GM note' }).click();
+  await expect(npc.getByRole('button', { name: 'Saved to notes' })).toBeVisible();
+  expect((await playerLog()).some((e) => e.title === npcTitle)).toBe(false);
+  const playerNotes = await rpc<Array<{ title: string }>>(player, 'notes/list', { campaignId });
+  expect(playerNotes.some((n) => n.title === npcTitle)).toBe(false);
+
+  const morale = gm.getByRole('region', { name: 'Morale (WIL save)' });
+  await morale.getByLabel('Creature’s WIL').fill('0');
+  await morale.getByRole('button', { name: 'Roll' }).click();
+  await expect(morale.getByRole('status')).toContainText('Morale: flees or surrenders');
+
+  await gm.getByLabel('Share results with the table').check();
+  const seed = gm.getByRole('region', { name: 'Adventure seed (d66)' });
+  await seed.getByRole('button', { name: 'Roll' }).click();
+  await expect(seed.getByRole('status')).toContainText('shared in the log');
+  const seedTitle = (await seed.getByRole('status').locator('p').first().textContent())!;
+  await expect
+    .poll(async () => (await playerLog()).some((e) => e.title === seedTitle && !e.hidden))
+    .toBe(true);
+});

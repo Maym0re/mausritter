@@ -96,6 +96,14 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
             Roll tables
           </Link>
         ) : null}
+        {isGm ? (
+          <Link
+            href={`/c/${campaignId}/generators`}
+            className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
+          >
+            Generators
+          </Link>
+        ) : null}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">

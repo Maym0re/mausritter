@@ -67,6 +67,12 @@ export function TablePage({ campaignId }: { campaignId: string }) {
           className="align-middle text-sm font-normal text-accent underline"
         >
           Tables
+        </Link>{' '}
+        <Link
+          href={`/c/${campaignId}/generators`}
+          className="align-middle text-sm font-normal text-accent underline"
+        >
+          Generators
         </Link>
       </PageTitle>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
