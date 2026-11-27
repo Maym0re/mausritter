@@ -1,0 +1,2 @@
+ALTER TABLE "character" ADD COLUMN "creature" jsonb;--> statement-breakpoint
+ALTER TABLE "character" ADD CONSTRAINT "character_npc_creature" CHECK ("character"."kind" <> 'npc' or "character"."creature" is not null);

@@ -218,6 +218,7 @@ export async function rollSave(
 ) {
   const member = await requireMember(ctx, input.campaignId);
   const found = (await getCharacter(ctx.db, input.campaignId, input.characterId)) ?? fail('NOT_FOUND');
+  if (!canCharacter.view(member, found.row)) fail('NOT_FOUND');
   if (!canCharacter.edit(member, found.row)) fail('FORBIDDEN');
   const target = rowToState(found.row).attributes[input.attribute].current;
   const save = rulesRollSave(rng(), target, input.mode);
@@ -236,7 +237,8 @@ export async function rollSave(
       success: save.success,
       label: input.label,
     },
-    false,
+    // Saves for creature sheets are GM rolls.
+    found.row.kind === 'npc',
   );
   return { ...entry, success: save.success, used: save.used, target };
 }

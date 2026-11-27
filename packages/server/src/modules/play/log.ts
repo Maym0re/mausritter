@@ -19,6 +19,7 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'character.damaged': 'character',
   'character.str-save': 'character',
   'character.rest': 'character',
+  'character.creature': 'character',
   'character.cast': 'character',
   'character.miscast-save': 'character',
   'character.spell-recharged': 'character',
@@ -136,10 +137,19 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
         tone: 'bad',
       };
     }
+    case 'character.creature':
+      return {
+        ...base,
+        title: `${str(p.name) ?? 'A creature'} enters the fray (${str(p.kind) ?? 'creature'})`,
+      };
     case 'character.str-save':
       return {
         ...base,
-        title: p.passed ? `${who} passes the STR save` : `${who} fails the STR save — Injured`,
+        title: p.passed
+          ? `${who} passes the STR save`
+          : p.critical
+            ? `${who} fails the STR save — ${str(p.critical)}`
+            : `${who} fails the STR save — Injured`,
         tone: p.passed ? 'good' : 'bad',
       };
     case 'character.rest':

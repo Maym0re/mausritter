@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import {
   MOUSE_LAYOUT,
   addEntry,
+  creatureInfo,
+  creatureState,
+  resolveCreatureStrSave,
+  rollCreatureVariant,
   giveShare as rulesGiveShare,
   hirelingNames,
   payWages as rulesPayWages,
@@ -26,6 +30,7 @@ import {
   wornArmour,
   type AnySlotId,
   type Attribute,
+  type CreatureInfo,
   type InventoryEntry,
   type SlotLayout,
   type MouseState,
@@ -50,9 +55,14 @@ type Ref = { campaignId: string; characterId: string };
 
 const newId = () => randomUUID();
 
-async function notify(ctx: AuthedCtx, campaignId: string, event: CampaignEvent) {
+async function notify(
+  ctx: AuthedCtx,
+  campaignId: string,
+  event: CampaignEvent,
+  audience: 'all' | 'gm' = 'all',
+) {
   try {
-    await ctx.realtime.publish(campaignChannel(campaignId), event);
+    await ctx.realtime.publish(campaignChannel(campaignId, audience), event);
   } catch (e) {
     console.error('realtime publish failed', { campaignId, type: event.type, error: String(e) });
   }
@@ -110,6 +120,7 @@ async function mutate<X>(
   const result = await ctx.db.transaction(async (tx) => {
     const member = await requireMember(ctx, tx, ref.campaignId);
     const row = (await repo.lockCharacter(tx, ref.campaignId, ref.characterId)) ?? fail('NOT_FOUND');
+    if (!canCharacter.view(member, row)) fail('NOT_FOUND');
     if (!canCharacter.edit(member, row)) fail('FORBIDDEN');
     if (expectedVersion !== undefined && row.version !== expectedVersion) {
       fail('VERSION_CONFLICT', { currentVersion: row.version });
@@ -127,17 +138,30 @@ async function mutate<X>(
       actorUserId: ctx.userId,
       type: change.log.type,
       payload: { characterId: row.id, ...change.log.payload },
+      // Creature sheets are GM prep: their changes are logged for GMs only.
+      visibility: row.kind === 'npc' ? 'gm' : 'all',
       at: now,
     });
     return { updated, member, extra: change.extra, logId };
   });
-  await notify(ctx, ref.campaignId, {
-    type: 'character.updated',
-    campaignId: ref.campaignId,
-    characterId: result.updated.id,
-    version: result.updated.version,
-  });
-  await notify(ctx, ref.campaignId, { type: 'log.appended', campaignId: ref.campaignId, id: result.logId });
+  const audience = result.updated.kind === 'npc' ? 'gm' : 'all';
+  await notify(
+    ctx,
+    ref.campaignId,
+    {
+      type: 'character.updated',
+      campaignId: ref.campaignId,
+      characterId: result.updated.id,
+      version: result.updated.version,
+    },
+    audience,
+  );
+  await notify(
+    ctx,
+    ref.campaignId,
+    { type: 'log.appended', campaignId: ref.campaignId, id: result.logId },
+    audience,
+  );
   return { sheet: await sheetFor(ctx.db, result.updated, result.member), extra: result.extra };
 }
 
@@ -145,14 +169,15 @@ async function mutate<X>(
 
 export async function listCharacters(ctx: AuthedCtx, campaignId: string): Promise<CharacterSummaryDto[]> {
   const member = await requireMember(ctx, ctx.db, campaignId);
-  return (await repo.listCharacters(ctx.db, campaignId)).map(({ row, ownerName }) =>
-    toSummaryDto(row, ownerName, member),
-  );
+  return (await repo.listCharacters(ctx.db, campaignId))
+    .filter(({ row }) => canCharacter.view(member, row))
+    .map(({ row, ownerName }) => toSummaryDto(row, ownerName, member));
 }
 
 export async function getCharacter(ctx: AuthedCtx, ref: Ref): Promise<CharacterSheetDto> {
   const member = await requireMember(ctx, ctx.db, ref.campaignId);
   const found = (await repo.getCharacter(ctx.db, ref.campaignId, ref.characterId)) ?? fail('NOT_FOUND');
+  if (!canCharacter.view(member, found.row)) fail('NOT_FOUND');
   return sheetFor(ctx.db, found.row, member, found.ownerName);
 }
 
@@ -283,8 +308,10 @@ export async function setStats(
 }
 
 export async function applyDamage(ctx: AuthedCtx, input: Ref & { amount: number; useArmour: boolean }) {
-  const { sheet, extra } = await mutate(ctx, input, undefined, (_row, state) => {
-    const outcome = rulesApplyDamage(state, input.amount, input.useArmour ? wornArmour(state) : 0);
+  const { sheet, extra } = await mutate(ctx, input, undefined, (row, state) => {
+    // Creatures have natural armour (BEAST-1) on top of anything they wear.
+    const armour = (row.creature?.armour ?? 0) + wornArmour(state);
+    const outcome = rulesApplyDamage(state, input.amount, input.useArmour ? armour : 0);
     const { state: next, ...summary } = outcome;
     return {
       state: next,
@@ -297,8 +324,14 @@ export async function applyDamage(ctx: AuthedCtx, input: Ref & { amount: number;
 
 export async function resolveStrSave(ctx: AuthedCtx, input: Ref & { passed: boolean }) {
   const { sheet } = await mutate(ctx, input, undefined, (row, state) => ({
-    state: rulesResolveStrSave(state, input.passed, newId, state.level, layoutFor(row.kind)),
-    log: { type: 'character.str-save', payload: { passed: input.passed } },
+    // BEAST-2: a creature's own critical damage replaces Injured and incapacitation.
+    state: row.creature
+      ? resolveCreatureStrSave(state, input.passed, row.creature.critical, newId, layoutFor(row.kind))
+      : rulesResolveStrSave(state, input.passed, newId, state.level, layoutFor(row.kind)),
+    log: {
+      type: 'character.str-save',
+      payload: { passed: input.passed, critical: !input.passed ? (row.creature?.critical ?? null) : null },
+    },
     extra: null,
   }));
   return sheet;
@@ -678,4 +711,85 @@ export function giveShare(ctx: AuthedCtx, input: Ref & { pips: number }) {
     },
     (paid, xp, hirelingName) => ({ type: 'hireling.share', payload: { paid, xp, hirelingName } }),
   );
+}
+
+// ---------- Creature sheets (docs/rules/creatures.md)
+
+/** BEAST-1/3: a creature sheet from the bestiary or a custom stat block. GM only; players never see it. */
+export async function createCreature(
+  ctx: AuthedCtx,
+  input: {
+    campaignId: string;
+    creatureKey: string | null;
+    name?: string;
+    rollVariant: boolean;
+    custom?: {
+      kind: string;
+      hp: number;
+      str: number;
+      dex: number;
+      wil: number;
+      armour: number;
+      attacks?: string;
+    };
+  },
+): Promise<CharacterSheetDto> {
+  const now = ctx.now();
+  let state: MouseState;
+  let info: CreatureInfo;
+  let name: string;
+  if (input.creatureKey) {
+    const creature =
+      srd.CREATURES_BY_KEY.get(input.creatureKey) ?? fail('RULE_VIOLATION', { rule: 'UNKNOWN_CREATURE' });
+    const variant = input.rollVariant ? rollCreatureVariant(cryptoRng(), creature).variant : null;
+    state = creatureState(creature);
+    info = creatureInfo(creature, variant);
+    name = input.name ?? (variant?.name ? `${variant.name} (${creature.name})` : creature.name);
+  } else {
+    const c = input.custom ?? fail('RULE_VIOLATION', { rule: 'CUSTOM_STATS_REQUIRED' });
+    state = creatureState(c);
+    info = {
+      key: null,
+      kind: c.kind,
+      armour: c.armour,
+      attacks: c.attacks || null,
+      critical: null,
+      abilities: [],
+      wants: null,
+      warband: false,
+      variant: null,
+    };
+    name = input.name ?? c.kind;
+  }
+  const { row, member, logId } = await ctx.db.transaction(async (tx) => {
+    const member = await requireMember(ctx, tx, input.campaignId);
+    if (member.role !== 'gm') fail('FORBIDDEN');
+    const row = await repo.insertCharacter(tx, {
+      campaignId: input.campaignId,
+      ownerUserId: ctx.userId,
+      kind: 'npc',
+      name: name.slice(0, 60),
+      creature: info,
+      ...repo.stateToColumns(state),
+      createdAt: now,
+      updatedAt: now,
+    });
+    const logId = await appendLog(tx, {
+      campaignId: input.campaignId,
+      actorUserId: ctx.userId,
+      type: 'character.creature',
+      payload: { characterId: row.id, name: row.name, kind: info.kind },
+      visibility: 'gm',
+      at: now,
+    });
+    return { row, member, logId };
+  });
+  await notify(ctx, input.campaignId, { type: 'characters.changed', campaignId: input.campaignId }, 'gm');
+  await notify(
+    ctx,
+    input.campaignId,
+    { type: 'log.appended', campaignId: input.campaignId, id: logId },
+    'gm',
+  );
+  return sheetFor(ctx.db, row, member);
 }

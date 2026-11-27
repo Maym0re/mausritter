@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   ATTRIBUTES,
   CONDITION_KEYS,
+  CreatureInfoSchema,
   GRIT_SLOT_IDS,
   InventoryDocumentSchema,
   ItemEntrySchema,
@@ -36,6 +37,8 @@ export const CharacterSheetDto = z.object({
   kind: z.enum(CHARACTER_KINDS),
   employer: z.object({ id: CharacterIdSchema, name: z.string() }).nullable(),
   hireling: HirelingInfo,
+  /** For creature sheets (kind = 'npc', GM only). */
+  creature: CreatureInfoSchema.nullable(),
   name: z.string(),
   background: z.string().nullable(),
   birthsign: z.string().nullable(),
@@ -70,6 +73,7 @@ export const CharacterSummaryDto = z.object({
   kind: z.enum(CHARACTER_KINDS),
   employerId: CharacterIdSchema.nullable(),
   hireling: HirelingInfo,
+  creature: CreatureInfoSchema.nullable(),
   status: z.enum(MOUSE_STATUSES),
   level: z.int(),
   hp: ScoreSchema,
@@ -180,6 +184,24 @@ export const RecruitHirelingsInput = z.strictObject({
 /** HIRE-4 and HIRE-6: `characterId` is the hireling; the employer pays. */
 export const PayWagesInput = z.strictObject({ ...Ref, days: z.int().min(1).max(365) });
 export const GiveShareInput = z.strictObject({ ...Ref, pips: z.int().min(1).max(1_000_000) });
+/** BEAST-1/3: a creature sheet from the bestiary (optionally rolling its variant), or a custom one (GM only). */
+export const CreateCreatureInput = z.strictObject({
+  campaignId: CampaignIdSchema,
+  creatureKey: z.string().min(1).max(40).nullable(),
+  name: Name.optional(),
+  rollVariant: z.boolean().default(false),
+  custom: z
+    .strictObject({
+      kind: Name,
+      hp: z.int().min(1).max(100),
+      str: z.int().min(1).max(30),
+      dex: z.int().min(1).max(30),
+      wil: z.int().min(1).max(30),
+      armour: z.int().min(0).max(5),
+      attacks: z.string().trim().max(200).optional(),
+    })
+    .optional(),
+});
 export const CharacterRefInput = z.strictObject(Ref);
 export const CampaignCharactersInput = z.strictObject({ campaignId: CampaignIdSchema });
 
@@ -266,6 +288,7 @@ export const characterContract = {
   rechargeSpell: oc.errors(writeErrors).input(RechargeSpellInput).output(CharacterSheetDto),
   addSpell: oc.errors(writeErrors).input(AddSpellInput).output(AddSpellResultDto),
   recruitHirelings: oc.errors(writeErrors).input(RecruitHirelingsInput).output(RecruitResultDto),
+  createCreature: oc.errors(writeErrors).input(CreateCreatureInput).output(CharacterSheetDto),
   payWages: oc.errors(writeErrors).input(PayWagesInput).output(HirelingPaymentDto),
   giveShare: oc.errors(writeErrors).input(GiveShareInput).output(HirelingPaymentDto),
   delete: oc

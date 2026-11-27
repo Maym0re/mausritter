@@ -62,4 +62,7 @@ export const characterProcedures = {
   giveShare: authed.character.giveShare.handler(({ context, input, errors }) =>
     run(errors, () => service.giveShare(asAuthed(context), input)),
   ),
+  createCreature: authed.character.createCreature.handler(({ context, input, errors }) =>
+    run(errors, () => service.createCreature(asAuthed(context), input)),
+  ),
 };

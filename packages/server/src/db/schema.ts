@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { InventoryDocument, SiteDocument } from '@mausritter/rules';
+import type { CreatureInfo, InventoryDocument, SiteDocument } from '@mausritter/rules';
 import {
   bigint,
   bigserial,
@@ -235,6 +235,8 @@ export const character = pgTable(
     employerId: uuid('employer_id').references((): AnyPgColumn => character.id, { onDelete: 'set null' }),
     /** SRD hireling type key (e.g. "torchbearer") and wage per day in pips, for kind = 'hireling'. */
     hirelingType: text('hireling_type'),
+    /** For kind = 'npc': the creature's armour, attacks, critical damage, wants and variant (BEAST-1…3). */
+    creature: jsonb('creature').$type<CreatureInfo>(),
     wage: integer('wage'),
     inventory: jsonb('inventory').$type<InventoryDocument>().notNull(),
     notes: text('notes').notNull().default(''),
@@ -251,6 +253,7 @@ export const character = pgTable(
       sql`${t.kind} <> 'hireling' or (${t.hirelingType} is not null and ${t.wage} is not null and ${t.wage} >= 0)`,
     ),
     index('character_employer_idx').on(t.employerId),
+    check('character_npc_creature', sql`${t.kind} <> 'npc' or ${t.creature} is not null`),
     check('character_status', sql`${t.status} in ('active', 'incapacitated', 'dead')`),
     check('character_name_length', sql`char_length(${t.name}) between 1 and 60`),
     check(

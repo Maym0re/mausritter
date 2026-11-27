@@ -5,7 +5,9 @@ import type { Member } from '../campaigns/policy';
  * the owner and GMs can change it; GM notes are GM-only.
  */
 export const canCharacter = {
-  view: (m: Member | null): m is Member => m !== null,
+  /** Creature sheets (kind = 'npc') are GM prep: players never see them. */
+  view: (m: Member | null, row?: { kind: string }): m is Member =>
+    m !== null && (row?.kind !== 'npc' || m.role === 'gm'),
   create: (m: Member | null): m is Member => m !== null,
   edit: (m: Member | null, row: { ownerUserId: string | null }) =>
     m?.role === 'gm' || (m !== null && row.ownerUserId === m.userId),
