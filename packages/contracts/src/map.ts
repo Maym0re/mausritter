@@ -9,6 +9,7 @@ import {
   TERRAIN_LIST,
 } from './map-constants';
 import { CampaignIdSchema, MemberRoleSchema, errors } from './common';
+import { MapFileSchema } from './map-export';
 
 const Coord = z.int().min(-200).max(200);
 const HexRef = { campaignId: CampaignIdSchema, q: Coord, r: Coord };
@@ -152,6 +153,12 @@ export const UpdateObjectInput = z.strictObject({
   width: z.number().min(0.5).max(20).optional(),
 });
 export const ObjectRefInput = z.strictObject({ campaignId: CampaignIdSchema, objectId: z.uuid() });
+/** Replace = delete the current map (hexes, settlements, markers, images) before importing. */
+export const ImportMapInput = z.strictObject({
+  campaignId: CampaignIdSchema,
+  file: MapFileSchema,
+  replace: z.boolean().default(false),
+});
 export const UpdateSettlementInput = z.strictObject({
   campaignId: CampaignIdSchema,
   settlementId: z.uuid(),
@@ -206,4 +213,10 @@ export const mapContract = {
     .input(UpdateObjectInput)
     .output(MapDto),
   deleteObject: oc.errors(write).input(ObjectRefInput).output(MapDto),
+  /** B-060: the whole map as a version-1 file (GM only; includes GM notes). */
+  exportMap: oc.errors(write).input(MapRefInput).output(MapFileSchema),
+  importMap: oc
+    .errors({ ...write, MAP_RULE })
+    .input(ImportMapInput)
+    .output(MapDto),
 };

@@ -17,7 +17,9 @@ import {
 import {
   campaignChannel,
   type CampaignEvent,
+  MAP_FILE_FORMAT,
   MAP_QUOTAS,
+  type MapFile,
   type HexDto,
   type MapDto,
   type MapObjectDto,
@@ -640,4 +642,140 @@ export async function readMapAsset(ctx: AuthedCtx, campaignId: string, assetId: 
     if (!placed.some((o) => playerCanSee(o, revealed))) fail('NOT_FOUND');
   }
   return (await getAsset(ctx.db, campaignId, assetId)) ?? fail('NOT_FOUND');
+}
+
+// ---------- Export and import (B-060, map file version 1)
+
+/** The whole map as a file: hexes, settlements (local ids), markers and the party. Images are not included. */
+export async function exportMap(ctx: AuthedCtx, campaignId: string): Promise<MapFile> {
+  const member = await requireMember(ctx, campaignId);
+  if (!can.editCampaign(member)) fail('FORBIDDEN');
+  const [map] = await ctx.db.select().from(hexMap).where(eq(hexMap.campaignId, campaignId)).limit(1);
+  const hexes = map ? await ctx.db.select().from(hex).where(eq(hex.mapId, map.id)).orderBy(hex.q, hex.r) : [];
+  if (!map || !hexes.length) fail('MAP_RULE', { rule: 'NO_MAP' });
+  const settlements = await ctx.db
+    .select()
+    .from(settlement)
+    .where(eq(settlement.campaignId, campaignId))
+    .orderBy(settlement.createdAt);
+  const localId = new Map(settlements.map((s, i) => [s.id, `s${i + 1}`] as const));
+  const markers = await ctx.db
+    .select()
+    .from(mapObject)
+    .where(and(eq(mapObject.mapId, map!.id), eq(mapObject.kind, 'marker')))
+    .orderBy(mapObject.createdAt);
+  const [party] = await ctx.db
+    .select({ q: campaign.partyQ, r: campaign.partyR })
+    .from(campaign)
+    .where(eq(campaign.id, campaignId));
+  return {
+    format: MAP_FILE_FORMAT,
+    version: 1,
+    exportedAt: ctx.now().toISOString(),
+    seed: map!.seed,
+    party: party && party.q !== null && party.r !== null ? { q: party.q, r: party.r } : null,
+    hexes: hexes.map((h) => ({
+      q: h.q,
+      r: h.r,
+      terrain: h.terrain as Terrain,
+      name: h.name,
+      landmark: h.landmark,
+      detail: h.detail,
+      settlement: h.settlementId ? (localId.get(h.settlementId) ?? null) : null,
+      revealed: h.revealed,
+      difficult: h.difficult,
+      playerNotes: h.playerNotes,
+      gmNotes: h.gmNotes,
+    })),
+    settlements: settlements.map((s) => ({
+      id: localId.get(s.id)!,
+      name: s.name,
+      size: s.size as MapFile['settlements'][number]['size'],
+      sizeLabel: s.sizeLabel,
+      governance: s.governance,
+      inhabitants: s.inhabitants,
+      features: s.features,
+      industries: s.industries,
+      event: s.event,
+      tavern: s.tavern ?? null,
+      notes: s.notes,
+      gmNotes: s.gmNotes,
+    })),
+    markers: markers.map((m) => ({
+      x: m.x,
+      y: m.y,
+      icon: m.icon as MapFile['markers'][number]['icon'],
+      label: m.label,
+      visibility: m.visibility as 'all' | 'gm',
+    })),
+  };
+}
+
+/** Import a map file into an empty map, or replace the current map when `replace` is set. */
+export function importMap(ctx: AuthedCtx, input: { campaignId: string; file: MapFile; replace: boolean }) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const existing = await tx.select({ q: hex.q }).from(hex).where(eq(hex.mapId, map.id)).limit(1);
+    if (existing.length && !input.replace) fail('MAP_RULE', { rule: 'MAP_NOT_EMPTY' });
+    if (input.replace) {
+      const images = await tx
+        .select({ assetId: mapObject.assetId })
+        .from(mapObject)
+        .where(and(eq(mapObject.mapId, map.id), eq(mapObject.kind, 'image')));
+      await tx.delete(mapObject).where(eq(mapObject.mapId, map.id));
+      for (const { assetId } of images) if (assetId) await deleteAsset(tx, assetId);
+      await tx.delete(hex).where(eq(hex.mapId, map.id));
+      await tx.delete(settlement).where(eq(settlement.campaignId, input.campaignId));
+    }
+    const now = ctx.now();
+    const settlementIds = new Map<string, string>();
+    for (const s of input.file.settlements) {
+      const [row] = await tx
+        .insert(settlement)
+        .values({
+          campaignId: input.campaignId,
+          name: s.name,
+          size: s.size,
+          sizeLabel: s.sizeLabel,
+          governance: s.governance,
+          inhabitants: s.inhabitants,
+          features: [...s.features],
+          industries: [...s.industries],
+          event: s.event,
+          tavern: s.tavern,
+          notes: s.notes,
+          gmNotes: s.gmNotes,
+        })
+        .returning({ id: settlement.id });
+      settlementIds.set(s.id, row!.id);
+    }
+    for (const h of input.file.hexes) {
+      await tx.insert(hex).values({
+        mapId: map.id,
+        q: h.q,
+        r: h.r,
+        terrain: h.terrain,
+        name: h.name,
+        landmark: h.landmark,
+        detail: h.detail,
+        settlementId: h.settlement ? settlementIds.get(h.settlement)! : null,
+        revealed: h.revealed,
+        difficult: h.difficult,
+        playerNotes: h.playerNotes,
+        gmNotes: h.gmNotes,
+        updatedAt: now,
+      });
+    }
+    for (const m of input.file.markers) {
+      await tx.insert(mapObject).values({ mapId: map.id, kind: 'marker', ...m, updatedAt: now });
+    }
+    await tx.update(hexMap).set({ seed: input.file.seed }).where(eq(hexMap.id, map.id));
+    await tx
+      .update(campaign)
+      .set({ partyQ: input.file.party?.q ?? null, partyR: input.file.party?.r ?? null })
+      .where(eq(campaign.id, input.campaignId));
+    return {
+      visible: true,
+      log: { type: 'map.imported', payload: { hexes: input.file.hexes.length, replaced: input.replace } },
+    };
+  });
 }

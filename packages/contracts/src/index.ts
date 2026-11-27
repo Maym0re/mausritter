@@ -13,6 +13,7 @@ export * from './character';
 export * from './play';
 export * from './map';
 export * from './map-constants';
+export * from './map-export';
 export * from './notes';
 export * from './sites';
 export * from './tables';

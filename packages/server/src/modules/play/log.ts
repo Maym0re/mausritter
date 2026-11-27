@@ -29,6 +29,7 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'member.joined': 'table',
   'map.generated': 'table',
   'map.revealed': 'table',
+  'map.imported': 'table',
   'note.shared': 'table',
   'site.encounter': 'encounter',
   'table.roll': 'roll',
@@ -212,6 +213,11 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
         title: `${who} gives ${str(p.hirelingName) ?? 'a hireling'} a ${num(p.paid) ?? 0}p share`,
         detail: num(p.xp) ? `+${num(p.xp)} XP` : 'no XP (not above the daily wage)',
         tone: 'good',
+      };
+    case 'map.imported':
+      return {
+        ...base,
+        title: `A map with ${num(p.hexes) ?? 0} hexes was imported${p.replaced ? ', replacing the old one' : ''}`,
       };
     case 'note.shared':
       return { ...base, title: `${actorName ?? 'Someone'} shares a note: ${str(p.title) ?? ''}` };
