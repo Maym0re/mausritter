@@ -20,6 +20,8 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'character.str-save': 'character',
   'character.rest': 'character',
   'member.joined': 'table',
+  'map.generated': 'table',
+  'map.revealed': 'table',
 };
 
 const ATTR: Record<string, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
@@ -135,6 +137,12 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
       };
     case 'member.joined':
       return { ...base, title: `${actorName ?? 'Someone'} joined the table` };
+    case 'map.generated':
+      return { ...base, title: 'A new hexcrawl map was drawn' };
+    case 'map.revealed': {
+      const n = num(p.count) ?? 1;
+      return { ...base, title: `${n} ${n === 1 ? 'hex' : 'hexes'} revealed on the map` };
+    }
     default:
       return { ...base, title: row.type };
   }

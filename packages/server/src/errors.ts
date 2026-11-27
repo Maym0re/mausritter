@@ -10,7 +10,8 @@ export type AppErrorCode =
   | 'INVITE_INVALID'
   | 'LAST_GM'
   | 'RULE_VIOLATION'
-  | 'BAD_NOTATION';
+  | 'BAD_NOTATION'
+  | 'MAP_RULE';
 
 export class AppError extends Error {
   constructor(

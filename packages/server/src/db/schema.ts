@@ -223,6 +223,79 @@ export const character = pgTable(
   ],
 );
 
+/** One hexcrawl map per campaign (MVP). */
+export const hexMap = pgTable('hex_map', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  campaignId: uuid('campaign_id')
+    .notNull()
+    .unique()
+    .references(() => campaign.id, { onDelete: 'cascade' }),
+  seed: text('seed'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** Campaign-scoped settlements (the old app's settlements were global — audit H6). */
+export const settlement = pgTable(
+  'settlement',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    size: text('size').notNull(),
+    sizeLabel: text('size_label').notNull(),
+    governance: text('governance').notNull(),
+    inhabitants: text('inhabitants').notNull(),
+    features: jsonb('features').$type<string[]>().notNull().default([]),
+    industries: jsonb('industries').$type<string[]>().notNull().default([]),
+    event: text('event').notNull(),
+    tavern: jsonb('tavern').$type<{ name: string; specialty: string } | null>(),
+    notes: text('notes').notNull().default(''),
+    gmNotes: text('gm_notes').notNull().default(''),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('settlement_campaign_idx').on(t.campaignId)],
+);
+
+export const hex = pgTable(
+  'hex',
+  {
+    mapId: uuid('map_id')
+      .notNull()
+      .references(() => hexMap.id, { onDelete: 'cascade' }),
+    q: integer('q').notNull(),
+    r: integer('r').notNull(),
+    terrain: text('terrain').notNull(),
+    name: text('name'),
+    landmark: text('landmark'),
+    detail: text('detail'),
+    settlementId: uuid('settlement_id').references(() => settlement.id, { onDelete: 'set null' }),
+    revealed: boolean('revealed').notNull().default(false),
+    playerNotes: text('player_notes').notNull().default(''),
+    gmNotes: text('gm_notes').notNull().default(''),
+    version: integer('version').notNull().default(0),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.mapId, t.q, t.r] }),
+    check('hex_terrain', sql`${t.terrain} in ('countryside', 'forest', 'river', 'human-town')`),
+    check('hex_coords', sql`abs(${t.q}) <= 200 and abs(${t.r}) <= 200`),
+  ],
+);
+
 export const authSchema = { user, session, account, verification };
-export const schema = { ...authSchema, campaign, campaignMember, campaignInvite, campaignLog, character };
+export const schema = {
+  ...authSchema,
+  campaign,
+  campaignMember,
+  campaignInvite,
+  campaignLog,
+  character,
+  hexMap,
+  hex,
+  settlement,
+};
 export type Schema = typeof schema;

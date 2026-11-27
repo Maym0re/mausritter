@@ -4,6 +4,7 @@ import { authed, pub } from './orpc';
 import { campaignProcedures, inviteProcedures } from './modules/campaigns/procedures';
 import { characterProcedures } from './modules/characters/procedures';
 import { playProcedures } from './modules/play/procedures';
+import { mapProcedures } from './modules/map/procedures';
 
 const meProcedures = {
   get: authed.me.get.handler(async ({ context, errors }) => {
@@ -23,6 +24,7 @@ export const router = pub.router({
   invite: inviteProcedures,
   character: characterProcedures,
   play: playProcedures,
+  map: mapProcedures,
 });
 
 export type Router = typeof router;

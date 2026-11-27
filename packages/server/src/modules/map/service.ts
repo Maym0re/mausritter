@@ -1,0 +1,390 @@
+import { randomUUID } from 'node:crypto';
+import { and, eq, inArray, or } from 'drizzle-orm';
+import {
+  cryptoRng,
+  frontier,
+  generateHexContent,
+  generateHexcrawl,
+  generateSettlement as rulesGenerateSettlement,
+  hexKey,
+  rollLandmark,
+  rollLandmarkDetail,
+  rollTerrain,
+  type GeneratedSettlement,
+  type srd,
+} from '@mausritter/rules';
+import {
+  campaignChannel,
+  type CampaignEvent,
+  type HexDto,
+  type MapDto,
+  type SettlementDto,
+} from '@mausritter/contracts';
+import type { AuthedCtx } from '../../context';
+import type { Tx } from '../../db/client';
+import { hex, hexMap, settlement } from '../../db/schema';
+import { fail } from '../../errors';
+import { appendLog, findMember, lockCampaign } from '../campaigns/repo';
+import { can, type Member } from '../campaigns/policy';
+
+type Terrain = srd.Terrain;
+type HexRow = typeof hex.$inferSelect;
+type SettlementRow = typeof settlement.$inferSelect;
+type MapRow = typeof hexMap.$inferSelect;
+type Coord = { q: number; r: number };
+
+/**
+ * Hexcrawl map (docs/rebuild/07). Fog of war is a server projection: players only ever receive revealed hexes,
+ * settlements on revealed hexes, and no GM notes (audit H1).
+ */
+
+// ---------- Projections
+
+function toSettlementDto(row: SettlementRow, isGm: boolean): SettlementDto {
+  return {
+    id: row.id,
+    name: row.name,
+    size: row.size as SettlementDto['size'],
+    sizeLabel: row.sizeLabel,
+    governance: row.governance,
+    inhabitants: row.inhabitants,
+    features: row.features,
+    industries: row.industries,
+    event: row.event,
+    tavern: row.tavern ?? null,
+    notes: row.notes,
+    gmNotes: isGm ? row.gmNotes : null,
+  };
+}
+
+function toHexDto(row: HexRow, isGm: boolean): HexDto {
+  return {
+    q: row.q,
+    r: row.r,
+    terrain: row.terrain as Terrain,
+    name: row.name,
+    landmark: row.landmark,
+    detail: row.detail,
+    settlementId: row.settlementId,
+    revealed: isGm ? row.revealed : true,
+    playerNotes: row.playerNotes,
+    gmNotes: isGm ? row.gmNotes : null,
+    version: row.version,
+  };
+}
+
+async function loadMap(ctx: AuthedCtx, campaignId: string, member: Member): Promise<MapDto> {
+  const isGm = can.editCampaign(member);
+  const [map] = await ctx.db.select().from(hexMap).where(eq(hexMap.campaignId, campaignId)).limit(1);
+  if (!map) return { role: member.role, exists: false, seed: null, hexes: [], settlements: [] };
+  const rows = await ctx.db
+    .select()
+    .from(hex)
+    .where(isGm ? eq(hex.mapId, map.id) : and(eq(hex.mapId, map.id), eq(hex.revealed, true)));
+  const settlementIds = rows.map((h) => h.settlementId).filter((id): id is string => id !== null);
+  const settlements = isGm
+    ? await ctx.db.select().from(settlement).where(eq(settlement.campaignId, campaignId))
+    : settlementIds.length
+      ? await ctx.db.select().from(settlement).where(inArray(settlement.id, settlementIds))
+      : [];
+  return {
+    role: member.role,
+    exists: true,
+    seed: isGm ? map.seed : null,
+    hexes: rows.map((h) => toHexDto(h, isGm)),
+    settlements: settlements.map((s) => toSettlementDto(s, isGm)),
+  };
+}
+
+// ---------- Helpers
+
+async function requireMember(ctx: AuthedCtx, campaignId: string): Promise<Member> {
+  return (await findMember(ctx.db, campaignId, ctx.userId)) ?? fail('NOT_FOUND');
+}
+
+async function notify(ctx: AuthedCtx, campaignId: string, audience: 'all' | 'gm', event?: CampaignEvent) {
+  try {
+    await ctx.realtime.publish(
+      campaignChannel(campaignId, audience),
+      event ?? { type: 'map.updated', campaignId },
+    );
+  } catch (e) {
+    console.error('realtime publish failed', { campaignId, error: String(e) });
+  }
+}
+
+/** Runs a GM map change in one transaction (campaign row lock serialises map edits), then notifies. */
+async function gmChange(
+  ctx: AuthedCtx,
+  campaignId: string,
+  fn: (
+    tx: Tx,
+    map: MapRow,
+  ) => Promise<{ visible: boolean; log?: { type: string; payload: Record<string, unknown> } }>,
+): Promise<MapDto> {
+  const member = await requireMember(ctx, campaignId);
+  if (!can.editCampaign(member)) fail('FORBIDDEN');
+  const { visible, logId } = await ctx.db.transaction(async (tx) => {
+    if (!(await lockCampaign(tx, campaignId))) fail('NOT_FOUND');
+    let [map] = await tx.select().from(hexMap).where(eq(hexMap.campaignId, campaignId)).limit(1);
+    if (!map) [map] = await tx.insert(hexMap).values({ campaignId }).returning();
+    const result = await fn(tx, map!);
+    await tx.update(hexMap).set({ updatedAt: ctx.now() }).where(eq(hexMap.id, map!.id));
+    const logId = result.log
+      ? await appendLog(tx, {
+          campaignId,
+          actorUserId: ctx.userId,
+          type: result.log.type,
+          payload: result.log.payload,
+          visibility: result.visible ? 'all' : 'gm',
+          at: ctx.now(),
+        })
+      : null;
+    return { visible: result.visible, logId };
+  });
+  // GM-only edits (unrevealed hexes) are announced to GMs only, so players can't even infer them.
+  const audience = visible ? 'all' : 'gm';
+  await notify(ctx, campaignId, audience);
+  if (logId !== null)
+    await notify(ctx, campaignId, audience, { type: 'log.appended', campaignId, id: logId });
+  return loadMap(ctx, campaignId, member);
+}
+
+async function insertSettlement(tx: Tx, campaignId: string, s: GeneratedSettlement): Promise<string> {
+  const [row] = await tx
+    .insert(settlement)
+    .values({
+      campaignId,
+      name: s.name,
+      size: s.size,
+      sizeLabel: s.sizeLabel,
+      governance: s.governance,
+      inhabitants: s.inhabitants,
+      features: [...s.features],
+      industries: [...s.industries],
+      event: s.event,
+      tavern: s.tavern,
+    })
+    .returning({ id: settlement.id });
+  return row!.id;
+}
+
+async function lockHex(tx: Tx, mapId: string, c: Coord): Promise<HexRow> {
+  const [row] = await tx
+    .select()
+    .from(hex)
+    .where(and(eq(hex.mapId, mapId), eq(hex.q, c.q), eq(hex.r, c.r)))
+    .limit(1)
+    .for('update');
+  return row ?? fail('NOT_FOUND');
+}
+
+async function saveHex(tx: Tx, row: HexRow, patch: Partial<typeof hex.$inferInsert>, now: Date) {
+  await tx
+    .update(hex)
+    .set({ ...patch, version: row.version + 1, updatedAt: now })
+    .where(and(eq(hex.mapId, row.mapId), eq(hex.q, row.q), eq(hex.r, row.r)));
+}
+
+async function dropSettlement(tx: Tx, id: string | null) {
+  if (id) await tx.delete(settlement).where(eq(settlement.id, id));
+}
+
+// ---------- Queries and commands
+
+export async function getMap(ctx: AuthedCtx, campaignId: string): Promise<MapDto> {
+  return loadMap(ctx, campaignId, await requireMember(ctx, campaignId));
+}
+
+/** HEX-4: generate a 5×5 hexcrawl on an empty map. The centre (friendly settlement) starts revealed. */
+export function generateMap(ctx: AuthedCtx, input: { campaignId: string; seed?: string }) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const existing = await tx.select({ q: hex.q }).from(hex).where(eq(hex.mapId, map.id)).limit(1);
+    if (existing.length) fail('MAP_RULE', { rule: 'MAP_NOT_EMPTY' });
+    const seed = input.seed?.trim() || randomUUID().slice(0, 8);
+    const now = ctx.now();
+    for (const h of generateHexcrawl(seed)) {
+      const settlementId = h.settlement ? await insertSettlement(tx, input.campaignId, h.settlement) : null;
+      const centre = h.q === 0 && h.r === 0;
+      await tx.insert(hex).values({
+        mapId: map.id,
+        q: h.q,
+        r: h.r,
+        terrain: h.terrain,
+        name: centre && h.settlement ? h.settlement.name : null,
+        landmark: h.landmark,
+        detail: h.detail,
+        settlementId,
+        revealed: centre,
+        updatedAt: now,
+      });
+    }
+    await tx.update(hexMap).set({ seed }).where(eq(hexMap.id, map.id));
+    return { visible: true, log: { type: 'map.generated', payload: { seed } } };
+  });
+}
+
+export function addHex(ctx: AuthedCtx, input: Coord & { campaignId: string; generate: boolean }) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const all = await tx.select({ q: hex.q, r: hex.r }).from(hex).where(eq(hex.mapId, map.id));
+    if (all.some((h) => h.q === input.q && h.r === input.r)) fail('MAP_RULE', { rule: 'HEX_EXISTS' });
+    if (all.length > 0 && !frontier(all).some((f) => hexKey(f) === hexKey(input)))
+      fail('MAP_RULE', { rule: 'NOT_ADJACENT' });
+    const content = input.generate ? generateHexContent(cryptoRng()) : null;
+    const settlementId = content?.settlement
+      ? await insertSettlement(tx, input.campaignId, content.settlement)
+      : null;
+    await tx.insert(hex).values({
+      mapId: map.id,
+      q: input.q,
+      r: input.r,
+      terrain: content?.terrain ?? 'countryside',
+      landmark: content?.landmark ?? null,
+      detail: content?.detail ?? null,
+      settlementId,
+      revealed: false,
+      updatedAt: ctx.now(),
+    });
+    return { visible: false };
+  });
+}
+
+export function updateHex(
+  ctx: AuthedCtx,
+  input: Coord & {
+    campaignId: string;
+    expectedVersion: number;
+    terrain?: Terrain;
+    name?: string | null;
+    landmark?: string | null;
+    detail?: string | null;
+    gmNotes?: string;
+  },
+) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const row = await lockHex(tx, map.id, input);
+    if (row.version !== input.expectedVersion) fail('VERSION_CONFLICT', { currentVersion: row.version });
+    const patch: Partial<typeof hex.$inferInsert> = {};
+    if (input.terrain !== undefined) patch.terrain = input.terrain;
+    // Empty strings clear a field (the old app could not clear fields — audit H4).
+    for (const key of ['name', 'landmark', 'detail'] as const) {
+      if (input[key] !== undefined) patch[key] = input[key] ? input[key] : null;
+    }
+    if (input.gmNotes !== undefined) patch.gmNotes = input.gmNotes;
+    await saveHex(tx, row, patch, ctx.now());
+    return { visible: row.revealed };
+  });
+}
+
+export function rerollHex(
+  ctx: AuthedCtx,
+  input: Coord & { campaignId: string; field: 'terrain' | 'landmark' | 'detail' | 'all' },
+) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const row = await lockHex(tx, map.id, input);
+    const rng = cryptoRng();
+    const patch: Partial<typeof hex.$inferInsert> = {};
+    let terrain = row.terrain as Terrain;
+    if (input.field === 'terrain' || input.field === 'all') {
+      terrain = rollTerrain(rng);
+      patch.terrain = terrain;
+      patch.landmark = rollLandmark(rng, terrain); // a landmark always belongs to its terrain's column
+    }
+    if (input.field === 'landmark') patch.landmark = rollLandmark(rng, terrain);
+    if (input.field === 'detail' || input.field === 'all') {
+      const detail = rollLandmarkDetail(rng);
+      patch.detail = detail.text;
+      if (detail.settlement && !row.settlementId)
+        patch.settlementId = await insertSettlement(tx, input.campaignId, rulesGenerateSettlement(rng));
+    }
+    await saveHex(tx, row, patch, ctx.now());
+    return { visible: row.revealed };
+  });
+}
+
+export function setRevealed(
+  ctx: AuthedCtx,
+  input: { campaignId: string; hexes: Coord[]; revealed: boolean },
+) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    await tx
+      .update(hex)
+      .set({ revealed: input.revealed, updatedAt: ctx.now() })
+      .where(and(eq(hex.mapId, map.id), or(...input.hexes.map((c) => and(eq(hex.q, c.q), eq(hex.r, c.r))))));
+    return {
+      visible: true,
+      log: input.revealed ? { type: 'map.revealed', payload: { count: input.hexes.length } } : undefined,
+    };
+  });
+}
+
+export function deleteHex(ctx: AuthedCtx, input: Coord & { campaignId: string }) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const row = await lockHex(tx, map.id, input);
+    await tx.delete(hex).where(and(eq(hex.mapId, map.id), eq(hex.q, input.q), eq(hex.r, input.r)));
+    await dropSettlement(tx, row.settlementId);
+    return { visible: row.revealed };
+  });
+}
+
+/** Players may annotate revealed hexes; GMs any hex. */
+export async function playerNotes(
+  ctx: AuthedCtx,
+  input: Coord & { campaignId: string; notes: string },
+): Promise<MapDto> {
+  const member = await requireMember(ctx, input.campaignId);
+  const isGm = can.editCampaign(member);
+  const visible = await ctx.db.transaction(async (tx) => {
+    const [map] = await tx.select().from(hexMap).where(eq(hexMap.campaignId, input.campaignId)).limit(1);
+    if (!map) return fail('NOT_FOUND');
+    const row = await lockHex(tx, map.id, input);
+    if (!row.revealed && !isGm) fail('NOT_FOUND');
+    await saveHex(tx, row, { playerNotes: input.notes }, ctx.now());
+    return row.revealed;
+  });
+  await notify(ctx, input.campaignId, visible ? 'all' : 'gm');
+  return loadMap(ctx, input.campaignId, member);
+}
+
+export function generateSettlementOnHex(ctx: AuthedCtx, input: Coord & { campaignId: string }) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const row = await lockHex(tx, map.id, input);
+    const id = await insertSettlement(tx, input.campaignId, rulesGenerateSettlement(cryptoRng()));
+    await saveHex(tx, row, { settlementId: id }, ctx.now());
+    await dropSettlement(tx, row.settlementId);
+    return { visible: row.revealed };
+  });
+}
+
+export function removeSettlement(ctx: AuthedCtx, input: Coord & { campaignId: string }) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const row = await lockHex(tx, map.id, input);
+    await saveHex(tx, row, { settlementId: null }, ctx.now());
+    await dropSettlement(tx, row.settlementId);
+    return { visible: row.revealed };
+  });
+}
+
+export function updateSettlement(
+  ctx: AuthedCtx,
+  input: { campaignId: string; settlementId: string; name?: string; notes?: string; gmNotes?: string },
+) {
+  return gmChange(ctx, input.campaignId, async (tx) => {
+    const patch: Partial<typeof settlement.$inferInsert> = { updatedAt: ctx.now() };
+    if (input.name !== undefined) patch.name = input.name;
+    if (input.notes !== undefined) patch.notes = input.notes;
+    if (input.gmNotes !== undefined) patch.gmNotes = input.gmNotes;
+    const updated = await tx
+      .update(settlement)
+      .set(patch)
+      .where(and(eq(settlement.id, input.settlementId), eq(settlement.campaignId, input.campaignId)))
+      .returning({ id: settlement.id });
+    if (!updated.length) fail('NOT_FOUND');
+    const [onHex] = await tx
+      .select({ revealed: hex.revealed })
+      .from(hex)
+      .where(eq(hex.settlementId, input.settlementId))
+      .limit(1);
+    return { visible: onHex?.revealed ?? false };
+  });
+}
