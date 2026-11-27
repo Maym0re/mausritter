@@ -41,4 +41,16 @@ export const characterProcedures = {
   delete: authed.character.delete.handler(({ context, input, errors }) =>
     run(errors, () => service.deleteCharacter(asAuthed(context), input)),
   ),
+  castSpell: authed.character.castSpell.handler(({ context, input, errors }) =>
+    run(errors, () => service.castSpell(asAuthed(context), input)),
+  ),
+  resolveMiscast: authed.character.resolveMiscast.handler(({ context, input, errors }) =>
+    run(errors, () => service.resolveMiscast(asAuthed(context), input)),
+  ),
+  rechargeSpell: authed.character.rechargeSpell.handler(({ context, input, errors }) =>
+    run(errors, () => service.rechargeSpell(asAuthed(context), input)),
+  ),
+  addSpell: authed.character.addSpell.handler(({ context, input, errors }) =>
+    run(errors, () => service.addSpell(asAuthed(context), input)),
+  ),
 };

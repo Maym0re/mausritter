@@ -144,6 +144,19 @@ export const MarkUsageInput = z.strictObject({
   entryId: z.string().min(1).max(40),
   delta: z.int().min(-6).max(6),
 });
+const EntryId = z.string().min(1).max(40);
+const D6 = z.int().min(1).max(6);
+/** MAGIC-1…5. `dice`: physical dice for the power roll (length = power); otherwise the server rolls. */
+export const CastSpellInput = z.strictObject({
+  ...Ref,
+  entryId: EntryId,
+  power: z.int().min(1).max(6),
+  dice: z.array(D6).min(1).max(6).optional(),
+});
+export const ResolveMiscastInput = z.strictObject({ ...Ref, passed: z.boolean() });
+export const RechargeSpellInput = z.strictObject({ ...Ref, entryId: EntryId });
+/** MAGIC-7. `spellKey: null` rolls 2d8 on the SRD list of spells. */
+export const AddSpellInput = z.strictObject({ ...Ref, spellKey: z.string().min(1).max(60).nullable() });
 export const CharacterRefInput = z.strictObject(Ref);
 export const CampaignCharactersInput = z.strictObject({ campaignId: CampaignIdSchema });
 
@@ -156,6 +169,30 @@ export const DamageResultDto = z.object({
     needsStrSave: z.boolean(),
     died: z.boolean(),
   }),
+});
+export const CastResultDto = z.object({
+  sheet: CharacterSheetDto,
+  outcome: z.object({
+    spellName: z.string(),
+    spellKey: z.string().nullable(),
+    power: z.int(),
+    dice: z.array(z.int()),
+    sum: z.int(),
+    marked: z.int(),
+    depleted: z.boolean(),
+    sixes: z.int(),
+    wilDamageDice: z.array(z.int()),
+    wilLost: z.int(),
+    needsWilSave: z.boolean(),
+    drained: z.boolean(),
+    effect: z.string().nullable(),
+  }),
+});
+export type CastResultDto = z.infer<typeof CastResultDto>;
+export const AddSpellResultDto = z.object({
+  sheet: CharacterSheetDto,
+  spell: z.object({ key: z.string(), name: z.string() }),
+  roll: z.int().nullable(),
 });
 export const RestResultDto = z.object({
   sheet: CharacterSheetDto,
@@ -188,6 +225,10 @@ export const characterContract = {
   moveEntry: oc.errors(writeErrors).input(MoveEntryInput).output(CharacterSheetDto),
   removeEntry: oc.errors(writeErrors).input(RemoveEntryInput).output(CharacterSheetDto),
   markUsage: oc.errors(writeErrors).input(MarkUsageInput).output(CharacterSheetDto),
+  castSpell: oc.errors(writeErrors).input(CastSpellInput).output(CastResultDto),
+  resolveMiscast: oc.errors(writeErrors).input(ResolveMiscastInput).output(CharacterSheetDto),
+  rechargeSpell: oc.errors(writeErrors).input(RechargeSpellInput).output(CharacterSheetDto),
+  addSpell: oc.errors(writeErrors).input(AddSpellInput).output(AddSpellResultDto),
   delete: oc
     .errors(writeErrors)
     .input(CharacterRefInput)

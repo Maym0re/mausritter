@@ -19,6 +19,10 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'character.damaged': 'character',
   'character.str-save': 'character',
   'character.rest': 'character',
+  'character.cast': 'character',
+  'character.miscast-save': 'character',
+  'character.spell-recharged': 'character',
+  'character.spell-found': 'character',
   'member.joined': 'table',
   'map.generated': 'table',
   'map.revealed': 'table',
@@ -134,6 +138,41 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
         title: `${who} takes a ${str(p.kind) ?? ''} rest`,
         detail: num(p.restored) !== null ? `restored ${num(p.restored)}` : null,
         tone: 'good',
+      };
+    case 'character.cast': {
+      const dice = Array.isArray(p.dice) ? (p.dice as number[]) : [];
+      const sixes = num(p.sixes) ?? 0;
+      const parts = [
+        dice.length ? `dice ${dice.join(', ')}` : null,
+        num(p.marked) ? `${num(p.marked)} usage marked` : null,
+        p.depleted ? 'spell depleted' : null,
+        sixes ? `miscast: ${num(p.wilLost) ?? 0} WIL damage` : null,
+        p.drained ? 'Drained' : null,
+        p.physical ? 'physical dice' : null,
+      ].filter(Boolean);
+      return {
+        ...base,
+        title: `${who} casts ${str(p.spellName) ?? 'a spell'} at power ${num(p.power) ?? '?'}`,
+        result: num(p.sum),
+        detail: parts.join(' · ') || null,
+        tone: sixes ? 'bad' : 'neutral',
+      };
+    }
+    case 'character.miscast-save':
+      return {
+        ...base,
+        title: p.passed
+          ? `${who} passes the WIL save after a miscast`
+          : `${who} fails the WIL save — Drained`,
+        tone: p.passed ? 'good' : 'bad',
+      };
+    case 'character.spell-recharged':
+      return { ...base, title: `${who} recharges ${str(p.spellName) ?? 'a spell'}`, tone: 'good' };
+    case 'character.spell-found':
+      return {
+        ...base,
+        title: `${who} gains a spell: ${str(p.spellName) ?? '?'}`,
+        detail: num(p.roll) !== null ? `rolled ${num(p.roll)} on 2d8` : null,
       };
     case 'member.joined':
       return { ...base, title: `${actorName ?? 'Someone'} joined the table` };

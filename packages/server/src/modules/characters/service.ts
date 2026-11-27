@@ -2,6 +2,12 @@ import { randomUUID } from 'node:crypto';
 import {
   MOUSE_LAYOUT,
   addEntry,
+  castSpell as rulesCastSpell,
+  rechargeSpell as rulesRechargeSpell,
+  resolveMiscast as rulesResolveMiscast,
+  rollSpellLoot,
+  spellItem,
+  srd,
   applyDamage as rulesApplyDamage,
   cryptoRng,
   fullRest,
@@ -100,14 +106,14 @@ async function mutate<X>(
       version: row.version + 1,
       updatedAt: now,
     });
-    await appendLog(tx, {
+    const logId = await appendLog(tx, {
       campaignId: ref.campaignId,
       actorUserId: ctx.userId,
       type: change.log.type,
       payload: { characterId: row.id, ...change.log.payload },
       at: now,
     });
-    return { updated, member, extra: change.extra };
+    return { updated, member, extra: change.extra, logId };
   });
   await notify(ctx, ref.campaignId, {
     type: 'character.updated',
@@ -115,6 +121,7 @@ async function mutate<X>(
     characterId: result.updated.id,
     version: result.updated.version,
   });
+  await notify(ctx, ref.campaignId, { type: 'log.appended', campaignId: ref.campaignId, id: result.logId });
   const owner = await repo.ownerName(ctx.db, result.updated.ownerUserId);
   return { sheet: toSheetDto(result.updated, owner, result.member), extra: result.extra };
 }
@@ -393,4 +400,79 @@ export async function deleteCharacter(ctx: AuthedCtx, ref: Ref): Promise<{ ok: t
   });
   await notify(ctx, ref.campaignId, { type: 'characters.changed', campaignId: ref.campaignId });
   return { ok: true };
+}
+
+// ---------- Magic (docs/rules/magic.md)
+
+export async function castSpell(
+  ctx: AuthedCtx,
+  input: Ref & { entryId: string; power: number; dice?: number[] },
+) {
+  const rng = cryptoRng();
+  const { sheet, extra } = await mutate(ctx, input, undefined, (_row, state) => {
+    const { state: next, ...outcome } = unwrapRule(
+      rulesCastSpell(state, { entryId: input.entryId, power: input.power, dice: input.dice }, rng, newId),
+    );
+    return {
+      state: next,
+      log: {
+        type: 'character.cast',
+        payload: { ...outcome, physical: Boolean(input.dice) },
+      },
+      extra: { ...outcome, dice: [...outcome.dice], wilDamageDice: [...outcome.wilDamageDice] },
+    };
+  });
+  return { sheet, outcome: extra };
+}
+
+export async function resolveMiscast(ctx: AuthedCtx, input: Ref & { passed: boolean }) {
+  const { sheet } = await mutate(ctx, input, undefined, (_row, state) => ({
+    state: rulesResolveMiscast(state, input.passed, newId),
+    log: { type: 'character.miscast-save', payload: { passed: input.passed } },
+    extra: null,
+  }));
+  return sheet;
+}
+
+export async function rechargeSpell(ctx: AuthedCtx, input: Ref & { entryId: string }) {
+  const { sheet } = await mutate(ctx, input, undefined, (_row, state) => {
+    const spell = state.inventory.entries.find((e) => e.id === input.entryId);
+    return {
+      state: unwrapRule(rulesRechargeSpell(state, input.entryId)),
+      log: {
+        type: 'character.spell-recharged',
+        payload: { spellName: spell?.kind === 'item' ? spell.name : null },
+      },
+      extra: null,
+    };
+  });
+  return sheet;
+}
+
+export async function addSpell(ctx: AuthedCtx, input: Ref & { spellKey: string | null }) {
+  const rng = cryptoRng();
+  const { sheet, extra } = await mutate(ctx, input, undefined, (_row, state) => {
+    const picked =
+      input.spellKey === null
+        ? rollSpellLoot(rng)
+        : {
+            roll: null,
+            spell: srd.SPELLS_BY_KEY.get(input.spellKey) ?? fail('RULE_VIOLATION', { rule: 'UNKNOWN_SPELL' }),
+          };
+    const inventory = unwrapRule(
+      addEntry(state.inventory, spellItem(picked.spell, newId()), {
+        layout: MOUSE_LAYOUT,
+        level: state.level,
+      }),
+    );
+    return {
+      state: { ...state, inventory },
+      log: {
+        type: 'character.spell-found',
+        payload: { spellName: picked.spell.name, roll: picked.roll },
+      },
+      extra: { spell: { key: picked.spell.key, name: picked.spell.name }, roll: picked.roll },
+    };
+  });
+  return { sheet, ...extra };
 }
