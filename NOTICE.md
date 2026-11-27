@@ -8,7 +8,7 @@ Mausritter is copyright Losing Games.
 
 This work is based on Mausritter (https://mausritter.com), a product of Losing Games and Isaac Williams, and is licensed for use under the Creative Commons Attribution 4.0 International (CC BY 4.0) licence (https://creativecommons.org/licenses/by/4.0/).
 
-SRD-derived data lives in `packages/rules/src/srd/` and was transcribed mechanically from the Mausritter SRD 2.3 (2025-06-19). Each table records its SRD section in `source`. Content from the Mausritter book that is not part of the SRD (artwork, condition card text) is not included.
+SRD-derived data lives in `packages/rules/src/srd/` and was transcribed mechanically from the Mausritter SRD 2.3 (2025-06-19). Each table records its SRD section in `source`. The rules reference (`packages/rules/src/srd/reference.ts`, shown at `/rules`) is SRD text transcribed mechanically by section; links were reduced to their text and nothing else was changed. Content from the Mausritter book that is not part of the SRD (artwork, condition card text) is not included.
 
 ## Assets
 
