@@ -10,6 +10,7 @@ export * from './inventory/catalog';
 export * from './mouse/model';
 export * from './mouse/create';
 export * from './mouse/health';
+export * from './magic/spells';
 export * from './time/clock';
 export * from './hex/coords';
 export * from './hex/generate';
