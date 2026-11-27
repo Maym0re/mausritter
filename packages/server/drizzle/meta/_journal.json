@@ -71,6 +71,13 @@
       "when": 1795819924472,
       "tag": "0009_custom_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795820670250,
+      "tag": "0010_travel",
+      "breakpoints": true
     }
   ]
 }

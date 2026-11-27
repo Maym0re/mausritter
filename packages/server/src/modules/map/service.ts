@@ -25,7 +25,7 @@ import {
 } from '@mausritter/contracts';
 import type { AuthedCtx } from '../../context';
 import type { Db, Tx } from '../../db/client';
-import { asset, hex, hexMap, mapObject, settlement } from '../../db/schema';
+import { asset, campaign, hex, hexMap, mapObject, settlement } from '../../db/schema';
 import { sniffImage } from '../../assets/image';
 import { assetUsage, deleteAsset, getAsset, putAsset } from '../../assets/store';
 import { fail } from '../../errors';
@@ -72,6 +72,7 @@ function toHexDto(row: HexRow, isGm: boolean): HexDto {
     detail: row.detail,
     settlementId: row.settlementId,
     revealed: isGm ? row.revealed : true,
+    difficult: row.difficult,
     playerNotes: row.playerNotes,
     gmNotes: isGm ? row.gmNotes : null,
     version: row.version,
@@ -81,7 +82,16 @@ function toHexDto(row: HexRow, isGm: boolean): HexDto {
 async function loadMap(ctx: AuthedCtx, campaignId: string, member: Member): Promise<MapDto> {
   const isGm = can.editCampaign(member);
   const [map] = await ctx.db.select().from(hexMap).where(eq(hexMap.campaignId, campaignId)).limit(1);
-  if (!map) return { role: member.role, exists: false, seed: null, hexes: [], settlements: [], objects: [] };
+  if (!map)
+    return {
+      role: member.role,
+      exists: false,
+      seed: null,
+      hexes: [],
+      settlements: [],
+      objects: [],
+      party: null,
+    };
   const rows = await ctx.db
     .select()
     .from(hex)
@@ -99,7 +109,20 @@ async function loadMap(ctx: AuthedCtx, campaignId: string, member: Member): Prom
     hexes: rows.map((h) => toHexDto(h, isGm)),
     settlements: settlements.map((s) => toSettlementDto(s, isGm)),
     objects: await loadObjects(ctx.db, campaignId, map.id, isGm),
+    party: await partyFor(ctx, campaignId, rows, isGm),
   };
+}
+
+/** The party's hex; players only learn it when that hex is revealed to them (it normally is). */
+async function partyFor(ctx: AuthedCtx, campaignId: string, visibleHexes: HexRow[], isGm: boolean) {
+  const [row] = await ctx.db
+    .select({ q: campaign.partyQ, r: campaign.partyR })
+    .from(campaign)
+    .where(eq(campaign.id, campaignId))
+    .limit(1);
+  if (!row || row.q === null || row.r === null) return null;
+  if (!isGm && !visibleHexes.some((h) => h.q === row.q && h.r === row.r)) return null;
+  return { q: row.q, r: row.r };
 }
 
 // ---------- Annotations (markers and images, ADR 0012)
@@ -326,6 +349,7 @@ export function updateHex(
     name?: string | null;
     landmark?: string | null;
     detail?: string | null;
+    difficult?: boolean;
     gmNotes?: string;
   },
 ) {
@@ -334,6 +358,7 @@ export function updateHex(
     if (row.version !== input.expectedVersion) fail('VERSION_CONFLICT', { currentVersion: row.version });
     const patch: Partial<typeof hex.$inferInsert> = {};
     if (input.terrain !== undefined) patch.terrain = input.terrain;
+    if (input.difficult !== undefined) patch.difficult = input.difficult;
     // Empty strings clear a field (the old app could not clear fields — audit H4).
     for (const key of ['name', 'landmark', 'detail'] as const) {
       if (input[key] !== undefined) patch[key] = input[key] ? input[key] : null;

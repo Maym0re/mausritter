@@ -44,6 +44,8 @@ export const HexDto = z.object({
   settlementId: z.uuid().nullable(),
   /** Always true for players (they only receive revealed hexes). */
   revealed: z.boolean(),
+  /** TRAVEL-1: takes two Watches to cross. */
+  difficult: z.boolean(),
   playerNotes: z.string(),
   gmNotes: z.string().nullable(),
   version: z.int(),
@@ -81,6 +83,8 @@ export const MapDto = z.object({
   hexes: z.array(HexDto),
   settlements: z.array(SettlementDto),
   objects: z.array(MapObjectDto),
+  /** Where the party is; players only get it on a revealed hex. */
+  party: z.object({ q: z.int(), r: z.int() }).nullable(),
 });
 export type MapDto = z.infer<typeof MapDto>;
 
@@ -97,6 +101,7 @@ export const UpdateHexInput = z.strictObject({
   name: Text(60).nullable().optional(),
   landmark: Text(120).nullable().optional(),
   detail: Text(200).nullable().optional(),
+  difficult: z.boolean().optional(),
   gmNotes: Text(5000).optional(),
 });
 export const RerollHexInput = z.strictObject({

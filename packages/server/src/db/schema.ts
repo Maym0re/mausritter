@@ -111,6 +111,9 @@ export const campaign = pgTable(
     version: integer('version').notNull().default(0),
     /** Session clock (docs/rules/time.md): total Turns elapsed and the current exploration mode. */
     elapsedTurns: integer('elapsed_turns').notNull().default(0),
+    /** Where the party is on the hex map (TRAVEL-1), or null before it is placed. */
+    partyQ: integer('party_q'),
+    partyR: integer('party_r'),
     clockMode: text('clock_mode').notNull().default('site'),
     /** Weather rolled for `weatherDay` (null until first rolled). */
     weatherDay: integer('weather_day'),
@@ -121,6 +124,7 @@ export const campaign = pgTable(
   },
   (t) => [
     check('campaign_clock', sql`${t.elapsedTurns} >= 0 and ${t.clockMode} in ('site', 'wilderness')`),
+    check('campaign_party_hex', sql`(${t.partyQ} is null) = (${t.partyR} is null)`),
     check('campaign_name_length', sql`char_length(${t.name}) between 1 and 80`),
     check(
       'campaign_description_length',
@@ -308,6 +312,8 @@ export const hex = pgTable(
     detail: text('detail'),
     settlementId: uuid('settlement_id').references(() => settlement.id, { onDelete: 'set null' }),
     revealed: boolean('revealed').notNull().default(false),
+    /** TRAVEL-1: difficult terrain (streams, roads, rocks, hills…) takes two Watches to cross. */
+    difficult: boolean('difficult').notNull().default(false),
     playerNotes: text('player_notes').notNull().default(''),
     gmNotes: text('gm_notes').notNull().default(''),
     version: integer('version').notNull().default(0),

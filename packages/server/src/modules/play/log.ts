@@ -33,6 +33,8 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'site.encounter': 'encounter',
   'table.roll': 'roll',
   generator: 'table',
+  travel: 'clock',
+  forage: 'clock',
 };
 
 const ATTR: Record<string, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
@@ -229,6 +231,30 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
       };
     case 'generator':
       return { ...base, title: str(p.title) ?? 'Generated', detail: str(p.summary) };
+    case 'travel': {
+      const watches = num(p.watches) ?? 1;
+      const saves = num(p.saves) ?? 0;
+      return {
+        ...base,
+        title: `The party travels to ${str(p.to) ?? 'a new hex'} (${watches} Watch${watches > 1 ? 'es' : ''}${p.difficult ? ', difficult terrain' : ''})`,
+        detail: [
+          str(p.reading),
+          saves ? `poor weather: ${saves} STR save${saves > 1 ? 's' : ''} each or Exhausted` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        tone: saves ? 'bad' : 'neutral',
+      };
+    }
+    case 'forage': {
+      const n = num(p.rations) ?? 0;
+      return {
+        ...base,
+        title: `The party forages: ${n} use${n === 1 ? '' : 's'} of rations`,
+        detail: str(p.reading),
+        tone: 'good',
+      };
+    }
     case 'member.joined':
       return { ...base, title: `${actorName ?? 'Someone'} joined the table` };
     case 'map.generated':

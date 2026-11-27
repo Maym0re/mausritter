@@ -65,6 +65,11 @@ const Label = z.string().trim().min(1).max(60);
 const Ref = { campaignId: CampaignIdSchema };
 
 export const PlayRefInput = z.strictObject(Ref);
+const HexCoord = z.strictObject({ q: z.int().min(-200).max(200), r: z.int().min(-200).max(200) });
+/** Put the party on a hex (no time passes), or take it off the map with null. */
+export const PlacePartyInput = z.strictObject({ ...Ref, hex: HexCoord.nullable() });
+/** TRAVEL-1: move the party to an adjacent hex. */
+export const TravelInput = z.strictObject({ ...Ref, to: HexCoord });
 export const AdvanceClockInput = z.strictObject({ ...Ref, turns: z.int().min(1).max(MAX_ADVANCE_TURNS) });
 export const SetClockModeInput = z.strictObject({ ...Ref, mode: z.enum(CLOCK_MODES) });
 export const SetSeasonInput = z.strictObject({ ...Ref, season: SeasonSchema });
@@ -101,6 +106,24 @@ export const SaveRollDto = LogEntryDto.extend({ success: z.boolean(), used: z.in
 
 const read = { UNAUTHORIZED: errors.UNAUTHORIZED, NOT_FOUND: errors.NOT_FOUND } as const;
 const gm = { ...read, FORBIDDEN: errors.FORBIDDEN } as const;
+const TRAVEL_RULE = {
+  status: 422,
+  message: 'The party can’t travel there',
+  data: z.object({ rule: z.enum(['NO_PARTY', 'NOT_ADJACENT', 'NOT_ON_MAP']) }),
+} as const;
+const PartyDto = z.object({ q: z.int(), r: z.int() }).nullable();
+export const TravelResultDto = z.object({
+  state: PlayStateDto,
+  prompts: z.array(ClockPromptDto),
+  party: PartyDto,
+  watches: z.int(),
+  difficult: z.boolean(),
+  /** TRAVEL-4: STR saves each mouse makes (one per Watch in poor weather). */
+  poorWeatherSaves: z.int(),
+  /** False when today's weather has not been rolled, so poor weather is unknown. */
+  weatherKnown: z.boolean(),
+});
+export type TravelResultDto = z.infer<typeof TravelResultDto>;
 const BAD_NOTATION = {
   status: 422,
   message: 'Cannot read that dice notation',
@@ -109,6 +132,19 @@ const BAD_NOTATION = {
 
 export const playContract = {
   state: oc.errors(read).input(PlayRefInput).output(PlayStateDto),
+  placeParty: oc
+    .errors({ ...gm, TRAVEL_RULE })
+    .input(PlacePartyInput)
+    .output(z.object({ party: PartyDto })),
+  travel: oc
+    .errors({ ...gm, TRAVEL_RULE })
+    .input(TravelInput)
+    .output(TravelResultDto),
+  /** TRAVEL-3: spend a Watch foraging for d3 uses of rations. */
+  forage: oc
+    .errors(gm)
+    .input(PlayRefInput)
+    .output(z.object({ state: PlayStateDto, prompts: z.array(ClockPromptDto), rations: z.int() })),
   advance: oc
     .errors(gm)
     .input(AdvanceClockInput)

@@ -58,6 +58,7 @@ describe('authorization matrix', () => {
       hexes: [],
       settlements: [],
       objects: [],
+      party: null,
     });
   });
 });

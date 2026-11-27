@@ -35,4 +35,13 @@ export const playProcedures = {
   log: authed.play.log.handler(({ context, input, errors }) =>
     run(errors, () => service.getLog(asAuthed(context), input)),
   ),
+  placeParty: authed.play.placeParty.handler(({ context, input, errors }) =>
+    run(errors, () => service.placeParty(asAuthed(context), input)),
+  ),
+  travel: authed.play.travel.handler(({ context, input, errors }) =>
+    run(errors, () => service.travel(asAuthed(context), input)),
+  ),
+  forage: authed.play.forage.handler(({ context, input, errors }) =>
+    run(errors, () => service.forage(asAuthed(context), input)),
+  ),
 };

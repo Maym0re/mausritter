@@ -1,7 +1,12 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
+  TURNS_PER_WATCH,
   advanceClock,
   cryptoRng,
+  forage as rulesForage,
+  isAdjacent,
+  poorWeatherSaves,
+  watchesToEnter,
   readClock,
   roll as rollNotation,
   rollEncounterCheck,
@@ -22,9 +27,11 @@ import {
   type CampaignEvent,
   type LogEntryDto,
   type PlayStateDto,
+  type TravelResultDto,
 } from '@mausritter/contracts';
 import type { AuthedCtx } from '../../context';
-import { campaign } from '../../db/schema';
+import type { Tx } from '../../db/client';
+import { campaign, hex, hexMap, settlement } from '../../db/schema';
 import { fail } from '../../errors';
 import { appendLog, findMember, getCampaign, lockCampaign, type CampaignRow } from '../campaigns/repo';
 import { can, type Member } from '../campaigns/policy';
@@ -276,4 +283,155 @@ export async function getLog(ctx: AuthedCtx, input: { campaignId: string; before
     before: input.before,
     limit: input.limit,
   });
+}
+
+// ---------- Travel (docs/rules/travel.md)
+
+/** A hex on the campaign map with a readable label, locked for update. */
+async function lockMapHex(tx: Tx, campaignId: string, at: { q: number; r: number }) {
+  const [row] = await tx
+    .select({
+      mapId: hex.mapId,
+      q: hex.q,
+      r: hex.r,
+      name: hex.name,
+      terrain: hex.terrain,
+      difficult: hex.difficult,
+      revealed: hex.revealed,
+      version: hex.version,
+      settlementName: settlement.name,
+    })
+    .from(hex)
+    .innerJoin(hexMap, eq(hexMap.id, hex.mapId))
+    .leftJoin(settlement, eq(settlement.id, hex.settlementId))
+    .where(and(eq(hexMap.campaignId, campaignId), eq(hex.q, at.q), eq(hex.r, at.r)))
+    .limit(1)
+    .for('update', { of: hex });
+  if (!row) return fail('TRAVEL_RULE', { rule: 'NOT_ON_MAP' });
+  return { ...row, label: row.name ?? row.settlementName ?? `hex ${row.q},${row.r}` };
+}
+
+async function revealHex(
+  tx: Tx,
+  h: { mapId: string; q: number; r: number; revealed: boolean; version: number },
+  now: Date,
+) {
+  if (h.revealed) return;
+  await tx
+    .update(hex)
+    .set({ revealed: true, version: h.version + 1, updatedAt: now })
+    .where(and(eq(hex.mapId, h.mapId), eq(hex.q, h.q), eq(hex.r, h.r)));
+}
+
+/** Advance the clock in wilderness mode inside a transaction (overland travel and foraging happen outdoors). */
+async function spendWatches(
+  tx: Tx,
+  current: CampaignRow,
+  watches: number,
+  now: Date,
+  extra: Partial<typeof campaign.$inferInsert> = {},
+) {
+  const next = advanceClock(current.elapsedTurns, watches * TURNS_PER_WATCH, 'wilderness');
+  const [row] = await tx
+    .update(campaign)
+    .set({ elapsedTurns: next.elapsedTurns, clockMode: 'wilderness', ...extra, updatedAt: now })
+    .where(eq(campaign.id, current.id))
+    .returning();
+  const reading = readClock(next.elapsedTurns);
+  return { row: row!, prompts: next.prompts, reading: `Day ${reading.day}, ${reading.watchName} Watch` };
+}
+
+export async function placeParty(
+  ctx: AuthedCtx,
+  input: { campaignId: string; hex: { q: number; r: number } | null },
+) {
+  await requireGm(ctx, input.campaignId);
+  await ctx.db.transaction(async (tx) => {
+    const current = (await lockCampaign(tx, input.campaignId)) ?? fail('NOT_FOUND');
+    if (input.hex) await revealHex(tx, await lockMapHex(tx, input.campaignId, input.hex), ctx.now());
+    await tx
+      .update(campaign)
+      .set({ partyQ: input.hex?.q ?? null, partyR: input.hex?.r ?? null, updatedAt: ctx.now() })
+      .where(eq(campaign.id, current.id));
+  });
+  await notify(ctx, input.campaignId, { type: 'map.updated', campaignId: input.campaignId });
+  return { party: input.hex };
+}
+
+/** TRAVEL-1/4: move to an adjacent hex, spending 1 or 2 Watches; reveal it; report poor-weather STR saves. */
+export async function travel(
+  ctx: AuthedCtx,
+  input: { campaignId: string; to: { q: number; r: number } },
+): Promise<TravelResultDto> {
+  await requireGm(ctx, input.campaignId);
+  const now = ctx.now();
+  const result = await ctx.db.transaction(async (tx) => {
+    const current = (await lockCampaign(tx, input.campaignId)) ?? fail('NOT_FOUND');
+    if (current.partyQ === null || current.partyR === null) fail('TRAVEL_RULE', { rule: 'NO_PARTY' });
+    const from = { q: current.partyQ!, r: current.partyR! };
+    const dest = await lockMapHex(tx, input.campaignId, input.to);
+    if (!isAdjacent(from, input.to)) fail('TRAVEL_RULE', { rule: 'NOT_ADJACENT' });
+    const watches = watchesToEnter(dest);
+    const weather = toPlayState(current).weather; // the day's weather at departure
+    const saves = poorWeatherSaves(watches, weather?.poor ?? false);
+    const spent = await spendWatches(tx, current, watches, now, { partyQ: dest.q, partyR: dest.r });
+    await revealHex(tx, dest, now);
+    const logId = await appendLog(tx, {
+      campaignId: input.campaignId,
+      actorUserId: ctx.userId,
+      type: 'travel',
+      payload: {
+        to: dest.label,
+        watches,
+        difficult: dest.difficult,
+        saves,
+        weather: weather?.text ?? null,
+        reading: spent.reading,
+      },
+      at: now,
+    });
+    return { ...spent, dest, watches, saves, weatherKnown: weather !== null, logId };
+  });
+  await notify(ctx, input.campaignId, { type: 'play.updated', campaignId: input.campaignId });
+  await notify(ctx, input.campaignId, { type: 'map.updated', campaignId: input.campaignId });
+  await notify(ctx, input.campaignId, {
+    type: 'log.appended',
+    campaignId: input.campaignId,
+    id: result.logId,
+  });
+  return {
+    state: toPlayState(result.row),
+    prompts: result.prompts,
+    party: { q: result.dest.q, r: result.dest.r },
+    watches: result.watches,
+    difficult: result.dest.difficult,
+    poorWeatherSaves: result.saves,
+    weatherKnown: result.weatherKnown,
+  };
+}
+
+/** TRAVEL-3: a Watch spent foraging finds d3 uses of rations. */
+export async function forage(ctx: AuthedCtx, input: { campaignId: string }) {
+  await requireGm(ctx, input.campaignId);
+  const now = ctx.now();
+  const { rations } = rulesForage(rng());
+  const result = await ctx.db.transaction(async (tx) => {
+    const current = (await lockCampaign(tx, input.campaignId)) ?? fail('NOT_FOUND');
+    const spent = await spendWatches(tx, current, 1, now);
+    const logId = await appendLog(tx, {
+      campaignId: input.campaignId,
+      actorUserId: ctx.userId,
+      type: 'forage',
+      payload: { rations, reading: spent.reading },
+      at: now,
+    });
+    return { ...spent, logId };
+  });
+  await notify(ctx, input.campaignId, { type: 'play.updated', campaignId: input.campaignId });
+  await notify(ctx, input.campaignId, {
+    type: 'log.appended',
+    campaignId: input.campaignId,
+    id: result.logId,
+  });
+  return { state: toPlayState(result.row), prompts: result.prompts, rations };
 }
