@@ -53,4 +53,13 @@ export const characterProcedures = {
   addSpell: authed.character.addSpell.handler(({ context, input, errors }) =>
     run(errors, () => service.addSpell(asAuthed(context), input)),
   ),
+  recruitHirelings: authed.character.recruitHirelings.handler(({ context, input, errors }) =>
+    run(errors, () => service.recruitHirelings(asAuthed(context), input)),
+  ),
+  payWages: authed.character.payWages.handler(({ context, input, errors }) =>
+    run(errors, () => service.payWages(asAuthed(context), input)),
+  ),
+  giveShare: authed.character.giveShare.handler(({ context, input, errors }) =>
+    run(errors, () => service.giveShare(asAuthed(context), input)),
+  ),
 };

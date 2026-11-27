@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import {
   MOUSE_LAYOUT,
   addEntry,
+  giveShare as rulesGiveShare,
+  hirelingNames,
+  payWages as rulesPayWages,
+  recruitHirelings as rulesRecruitHirelings,
+  rollHireling,
   castSpell as rulesCastSpell,
   rechargeSpell as rulesRechargeSpell,
   resolveMiscast as rulesResolveMiscast,
@@ -22,6 +27,7 @@ import {
   type AnySlotId,
   type Attribute,
   type InventoryEntry,
+  type SlotLayout,
   type MouseState,
   type Result,
 } from '@mausritter/rules';
@@ -32,11 +38,12 @@ import {
   type CampaignEvent,
 } from '@mausritter/contracts';
 import type { AuthedCtx } from '../../context';
+import type { Db } from '../../db/client';
 import { fail } from '../../errors';
 import { findMember, appendLog } from '../campaigns/repo';
 import type { Member } from '../campaigns/policy';
 import { canCharacter } from './policy';
-import { toSheetDto, toSummaryDto } from './projections';
+import { layoutFor, toSheetDto, toSummaryDto } from './projections';
 import * as repo from './repo';
 
 type Ref = { campaignId: string; characterId: string };
@@ -60,9 +67,18 @@ function unwrapRule<T>(result: Result<T, { code: string }>): T {
 }
 
 /** Structural invariants are re-checked before every write (docs/rebuild/04 §3). */
-function assertValidInventory(state: MouseState) {
-  const problems = validateInventory(state.inventory, { layout: MOUSE_LAYOUT, level: state.level });
+function assertValidInventory(state: MouseState, layout: SlotLayout = MOUSE_LAYOUT) {
+  const problems = validateInventory(state.inventory, { layout, level: state.level });
   if (problems.length > 0) fail('RULE_VIOLATION', { rule: problems[0]!.code, details: { problems } });
+}
+
+async function sheetFor(db: Db, row: repo.CharacterRow, member: Member, ownerName?: string | null) {
+  return toSheetDto(
+    row,
+    ownerName !== undefined ? ownerName : await repo.ownerName(db, row.ownerUserId),
+    member,
+    await repo.employerOf(db, row),
+  );
 }
 
 async function requireMember(
@@ -99,7 +115,7 @@ async function mutate<X>(
       fail('VERSION_CONFLICT', { currentVersion: row.version });
     }
     const change = fn(row, repo.rowToState(row), member);
-    if (change.state) assertValidInventory(change.state);
+    if (change.state) assertValidInventory(change.state, layoutFor(row.kind));
     const updated = await repo.updateCharacter(tx, row.id, {
       ...(change.state ? repo.stateToColumns(change.state) : {}),
       ...change.columns,
@@ -122,8 +138,7 @@ async function mutate<X>(
     version: result.updated.version,
   });
   await notify(ctx, ref.campaignId, { type: 'log.appended', campaignId: ref.campaignId, id: result.logId });
-  const owner = await repo.ownerName(ctx.db, result.updated.ownerUserId);
-  return { sheet: toSheetDto(result.updated, owner, result.member), extra: result.extra };
+  return { sheet: await sheetFor(ctx.db, result.updated, result.member), extra: result.extra };
 }
 
 // ---------- Queries
@@ -138,7 +153,7 @@ export async function listCharacters(ctx: AuthedCtx, campaignId: string): Promis
 export async function getCharacter(ctx: AuthedCtx, ref: Ref): Promise<CharacterSheetDto> {
   const member = await requireMember(ctx, ctx.db, ref.campaignId);
   const found = (await repo.getCharacter(ctx.db, ref.campaignId, ref.characterId)) ?? fail('NOT_FOUND');
-  return toSheetDto(found.row, found.ownerName, member);
+  return sheetFor(ctx.db, found.row, member, found.ownerName);
 }
 
 // ---------- Commands
@@ -186,7 +201,7 @@ export async function createCharacter(
     return { row, member };
   });
   await notify(ctx, input.campaignId, { type: 'characters.changed', campaignId: input.campaignId });
-  return toSheetDto(row, await repo.ownerName(ctx.db, row.ownerUserId), member);
+  return sheetFor(ctx.db, row, member);
 }
 
 export async function updateDetails(
@@ -281,8 +296,8 @@ export async function applyDamage(ctx: AuthedCtx, input: Ref & { amount: number;
 }
 
 export async function resolveStrSave(ctx: AuthedCtx, input: Ref & { passed: boolean }) {
-  const { sheet } = await mutate(ctx, input, undefined, (_row, state) => ({
-    state: rulesResolveStrSave(state, input.passed, newId),
+  const { sheet } = await mutate(ctx, input, undefined, (row, state) => ({
+    state: rulesResolveStrSave(state, input.passed, newId, state.level, layoutFor(row.kind)),
     log: { type: 'character.str-save', payload: { passed: input.passed } },
     extra: null,
   }));
@@ -331,10 +346,10 @@ export async function addInventoryEntry(
   ctx: AuthedCtx,
   input: Ref & { entry: NewEntry; slots: AnySlotId[] },
 ) {
-  const { sheet } = await mutate(ctx, input, undefined, (_row, state) => {
+  const { sheet } = await mutate(ctx, input, undefined, (row, state) => {
     const entry = { ...input.entry, id: newId(), slots: input.slots } as InventoryEntry;
     const inventory = unwrapRule(
-      addEntry(state.inventory, entry, { layout: MOUSE_LAYOUT, level: state.level }),
+      addEntry(state.inventory, entry, { layout: layoutFor(row.kind), level: state.level }),
     );
     return {
       state: { ...state, inventory },
@@ -346,9 +361,12 @@ export async function addInventoryEntry(
 }
 
 export async function moveInventoryEntry(ctx: AuthedCtx, input: Ref & { entryId: string; to: AnySlotId[] }) {
-  const { sheet } = await mutate(ctx, input, undefined, (_row, state) => {
+  const { sheet } = await mutate(ctx, input, undefined, (row, state) => {
     const inventory = unwrapRule(
-      rulesMoveEntry(state.inventory, input.entryId, input.to, { layout: MOUSE_LAYOUT, level: state.level }),
+      rulesMoveEntry(state.inventory, input.entryId, input.to, {
+        layout: layoutFor(row.kind),
+        level: state.level,
+      }),
     );
     return {
       state: { ...state, inventory },
@@ -409,9 +427,15 @@ export async function castSpell(
   input: Ref & { entryId: string; power: number; dice?: number[] },
 ) {
   const rng = cryptoRng();
-  const { sheet, extra } = await mutate(ctx, input, undefined, (_row, state) => {
+  const { sheet, extra } = await mutate(ctx, input, undefined, (row, state) => {
     const { state: next, ...outcome } = unwrapRule(
-      rulesCastSpell(state, { entryId: input.entryId, power: input.power, dice: input.dice }, rng, newId),
+      rulesCastSpell(
+        state,
+        { entryId: input.entryId, power: input.power, dice: input.dice },
+        rng,
+        newId,
+        layoutFor(row.kind),
+      ),
     );
     return {
       state: next,
@@ -426,8 +450,8 @@ export async function castSpell(
 }
 
 export async function resolveMiscast(ctx: AuthedCtx, input: Ref & { passed: boolean }) {
-  const { sheet } = await mutate(ctx, input, undefined, (_row, state) => ({
-    state: rulesResolveMiscast(state, input.passed, newId),
+  const { sheet } = await mutate(ctx, input, undefined, (row, state) => ({
+    state: rulesResolveMiscast(state, input.passed, newId, layoutFor(row.kind)),
     log: { type: 'character.miscast-save', payload: { passed: input.passed } },
     extra: null,
   }));
@@ -451,7 +475,7 @@ export async function rechargeSpell(ctx: AuthedCtx, input: Ref & { entryId: stri
 
 export async function addSpell(ctx: AuthedCtx, input: Ref & { spellKey: string | null }) {
   const rng = cryptoRng();
-  const { sheet, extra } = await mutate(ctx, input, undefined, (_row, state) => {
+  const { sheet, extra } = await mutate(ctx, input, undefined, (row, state) => {
     const picked =
       input.spellKey === null
         ? rollSpellLoot(rng)
@@ -461,7 +485,7 @@ export async function addSpell(ctx: AuthedCtx, input: Ref & { spellKey: string |
           };
     const inventory = unwrapRule(
       addEntry(state.inventory, spellItem(picked.spell, newId()), {
-        layout: MOUSE_LAYOUT,
+        layout: layoutFor(row.kind),
         level: state.level,
       }),
     );
@@ -475,4 +499,183 @@ export async function addSpell(ctx: AuthedCtx, input: Ref & { spellKey: string |
     };
   });
   return { sheet, ...extra };
+}
+
+// ---------- Hirelings (docs/rules/hirelings.md)
+
+/** HIRE-1/2: search a settlement for hirelings and hire up to `want` of those available. */
+export async function recruitHirelings(
+  ctx: AuthedCtx,
+  input: Ref & { type: string; method: 'pay' | 'save'; physicalSave?: boolean; want: number },
+) {
+  const rng = cryptoRng();
+  const now = ctx.now();
+  const result = await ctx.db.transaction(async (tx) => {
+    const member = await requireMember(ctx, tx, input.campaignId);
+    const employer = (await repo.lockCharacter(tx, input.campaignId, input.characterId)) ?? fail('NOT_FOUND');
+    if (!canCharacter.edit(member, employer)) fail('FORBIDDEN');
+    if (employer.kind !== 'mouse') fail('RULE_VIOLATION', { rule: 'NOT_AN_EMPLOYER' });
+    const outcome = unwrapRule(
+      rulesRecruitHirelings(
+        repo.rowToState(employer),
+        { typeKey: input.type, method: input.method, want: input.want, physicalSave: input.physicalSave },
+        rng,
+      ),
+    );
+    const updated = await repo.updateCharacter(tx, employer.id, {
+      ...repo.stateToColumns(outcome.employer),
+      version: employer.version + 1,
+      updatedAt: now,
+    });
+    const hired: { id: string; name: string }[] = [];
+    for (const name of hirelingNames(outcome.type, outcome.hired)) {
+      const row = await repo.insertCharacter(tx, {
+        campaignId: input.campaignId,
+        ownerUserId: employer.ownerUserId,
+        kind: 'hireling',
+        employerId: employer.id,
+        hirelingType: outcome.type.key,
+        wage: outcome.type.wage,
+        name,
+        ...repo.stateToColumns(rollHireling(rng)),
+        createdAt: now,
+        updatedAt: now,
+      });
+      hired.push({ id: row.id, name: row.name });
+    }
+    const logId = await appendLog(tx, {
+      campaignId: input.campaignId,
+      actorUserId: ctx.userId,
+      type: 'hireling.recruited',
+      payload: {
+        characterId: employer.id,
+        typeName: outcome.type.name,
+        method: outcome.method,
+        paid: outcome.paid,
+        saveRoll: outcome.saveRoll,
+        success: outcome.success,
+        available: outcome.available,
+        hired: hired.length,
+      },
+      at: now,
+    });
+    return { updated, member, outcome, hired, logId };
+  });
+  await notify(ctx, input.campaignId, {
+    type: 'character.updated',
+    campaignId: input.campaignId,
+    characterId: result.updated.id,
+    version: result.updated.version,
+  });
+  if (result.hired.length)
+    await notify(ctx, input.campaignId, { type: 'characters.changed', campaignId: input.campaignId });
+  await notify(ctx, input.campaignId, {
+    type: 'log.appended',
+    campaignId: input.campaignId,
+    id: result.logId,
+  });
+  const { outcome } = result;
+  return {
+    employer: await sheetFor(ctx.db, result.updated, result.member),
+    outcome: {
+      typeName: outcome.type.name,
+      method: outcome.method,
+      paid: outcome.paid,
+      saveRoll: outcome.saveRoll,
+      success: outcome.success,
+      available: outcome.available,
+      hired: result.hired,
+    },
+  };
+}
+
+/** Locks a hireling and its employer (in id order, so concurrent payments can't deadlock) and pays from the employer. */
+async function employerPays(
+  ctx: AuthedCtx,
+  ref: Ref,
+  pay: (
+    employer: MouseState,
+    hireling: MouseState,
+    wage: number,
+  ) => Result<{ employer: MouseState; hireling?: MouseState; paid: number; xp: number }, { code: string }>,
+  log: (paid: number, xp: number, hirelingName: string) => { type: string; payload: Record<string, unknown> },
+) {
+  const now = ctx.now();
+  const result = await ctx.db.transaction(async (tx) => {
+    const member = await requireMember(ctx, tx, ref.campaignId);
+    const peek = (await repo.getCharacter(tx, ref.campaignId, ref.characterId)) ?? fail('NOT_FOUND');
+    if (!canCharacter.edit(member, peek.row)) fail('FORBIDDEN');
+    if (peek.row.kind !== 'hireling' || !peek.row.employerId) fail('RULE_VIOLATION', { rule: 'NO_EMPLOYER' });
+    const ids = [peek.row.id, peek.row.employerId!].sort();
+    const locked = new Map<string, repo.CharacterRow>();
+    for (const id of ids)
+      locked.set(id, (await repo.lockCharacter(tx, ref.campaignId, id)) ?? fail('NOT_FOUND'));
+    const hireling = locked.get(peek.row.id)!;
+    const employer = locked.get(peek.row.employerId!)!;
+    const change = unwrapRule(pay(repo.rowToState(employer), repo.rowToState(hireling), hireling.wage ?? 0));
+    const updatedEmployer = await repo.updateCharacter(tx, employer.id, {
+      ...repo.stateToColumns(change.employer),
+      version: employer.version + 1,
+      updatedAt: now,
+    });
+    const updatedHireling = change.hireling
+      ? await repo.updateCharacter(tx, hireling.id, {
+          ...repo.stateToColumns(change.hireling),
+          version: hireling.version + 1,
+          updatedAt: now,
+        })
+      : hireling;
+    const entry = log(change.paid, change.xp, hireling.name);
+    const logId = await appendLog(tx, {
+      campaignId: ref.campaignId,
+      actorUserId: ctx.userId,
+      type: entry.type,
+      payload: { characterId: employer.id, hirelingId: hireling.id, ...entry.payload },
+      at: now,
+    });
+    return { member, updatedEmployer, updatedHireling, paid: change.paid, xp: change.xp, logId };
+  });
+  for (const row of [result.updatedEmployer, result.updatedHireling]) {
+    await notify(ctx, ref.campaignId, {
+      type: 'character.updated',
+      campaignId: ref.campaignId,
+      characterId: row.id,
+      version: row.version,
+    });
+  }
+  await notify(ctx, ref.campaignId, { type: 'log.appended', campaignId: ref.campaignId, id: result.logId });
+  return {
+    hireling: await sheetFor(ctx.db, result.updatedHireling, result.member),
+    paid: result.paid,
+    xp: result.xp,
+  };
+}
+
+/** HIRE-4: the employer pays `days` of the hireling's wages. */
+export function payWages(ctx: AuthedCtx, input: Ref & { days: number }) {
+  return employerPays(
+    ctx,
+    input,
+    (employer, _hireling, wage) => {
+      const r = rulesPayWages(employer, wage, input.days);
+      return r.ok ? { ok: true, value: { employer: r.value.employer, paid: r.value.paid, xp: 0 } } : r;
+    },
+    (paid, _xp, hirelingName) => ({
+      type: 'hireling.wages',
+      payload: { paid, days: input.days, hirelingName },
+    }),
+  );
+}
+
+/** HIRE-6: the employer gives the hireling a share of treasure; 1 XP per pip above the daily wage. */
+export function giveShare(ctx: AuthedCtx, input: Ref & { pips: number }) {
+  return employerPays(
+    ctx,
+    input,
+    (employer, hireling, wage) => {
+      const r = rulesGiveShare(employer, hireling, wage, input.pips);
+      return r.ok ? { ok: true, value: { ...r.value, paid: input.pips } } : r;
+    },
+    (paid, xp, hirelingName) => ({ type: 'hireling.share', payload: { paid, xp, hirelingName } }),
+  );
 }

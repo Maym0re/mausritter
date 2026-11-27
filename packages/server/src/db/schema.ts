@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -183,7 +184,10 @@ export const campaignLog = pgTable(
   ],
 );
 
-/** A mouse (later also hirelings/NPCs). Inventory is a validated JSONB document (docs/rebuild/04 §7.3). */
+/**
+ * A mouse or a hireling (docs/rebuild/04 §7.3–7.4). Inventory is a validated JSONB document. A hireling is owned by
+ * its employer's player and keeps a link to the employing mouse (set to null if that mouse is deleted).
+ */
 export const character = pgTable(
   'character',
   {
@@ -212,6 +216,10 @@ export const character = pgTable(
     xp: integer('xp').notNull().default(0),
     level: integer('level').notNull().default(1),
     hirelings: jsonb('hirelings').$type<string[]>().notNull().default([]),
+    employerId: uuid('employer_id').references((): AnyPgColumn => character.id, { onDelete: 'set null' }),
+    /** SRD hireling type key (e.g. "torchbearer") and wage per day in pips, for kind = 'hireling'. */
+    hirelingType: text('hireling_type'),
+    wage: integer('wage'),
     inventory: jsonb('inventory').$type<InventoryDocument>().notNull(),
     notes: text('notes').notNull().default(''),
     gmNotes: text('gm_notes').notNull().default(''),
@@ -222,6 +230,11 @@ export const character = pgTable(
   (t) => [
     index('character_campaign_idx').on(t.campaignId),
     check('character_kind', sql`${t.kind} in ('mouse', 'hireling', 'npc')`),
+    check(
+      'character_hireling_fields',
+      sql`${t.kind} <> 'hireling' or (${t.hirelingType} is not null and ${t.wage} is not null and ${t.wage} >= 0)`,
+    ),
+    index('character_employer_idx').on(t.employerId),
     check('character_status', sql`${t.status} in ('active', 'incapacitated', 'dead')`),
     check('character_name_length', sql`char_length(${t.name}) between 1 and 60`),
     check(

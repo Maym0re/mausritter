@@ -21,12 +21,21 @@ const Name = z.string().trim().min(1).max(60);
 
 // ---------- DTOs
 
+export const CHARACTER_KINDS = ['mouse', 'hireling', 'npc'] as const;
+const HirelingInfo = z
+  .object({ type: z.string(), typeName: z.string(), wage: z.int() })
+  .nullable()
+  .describe('Present for hirelings: SRD type and wage per day in pips.');
+
 export const CharacterSheetDto = z.object({
   id: CharacterIdSchema,
   campaignId: CampaignIdSchema,
   owner: z.object({ userId: UserIdSchema.nullable(), displayName: z.string().nullable() }),
   isYours: z.boolean(),
   canEdit: z.boolean(),
+  kind: z.enum(CHARACTER_KINDS),
+  employer: z.object({ id: CharacterIdSchema, name: z.string() }).nullable(),
+  hireling: HirelingInfo,
   name: z.string(),
   background: z.string().nullable(),
   birthsign: z.string().nullable(),
@@ -58,6 +67,9 @@ export const CharacterSummaryDto = z.object({
   name: z.string(),
   ownerName: z.string().nullable(),
   isYours: z.boolean(),
+  kind: z.enum(CHARACTER_KINDS),
+  employerId: CharacterIdSchema.nullable(),
+  hireling: HirelingInfo,
   status: z.enum(MOUSE_STATUSES),
   level: z.int(),
   hp: ScoreSchema,
@@ -157,6 +169,17 @@ export const ResolveMiscastInput = z.strictObject({ ...Ref, passed: z.boolean() 
 export const RechargeSpellInput = z.strictObject({ ...Ref, entryId: EntryId });
 /** MAGIC-7. `spellKey: null` rolls 2d8 on the SRD list of spells. */
 export const AddSpellInput = z.strictObject({ ...Ref, spellKey: z.string().min(1).max(60).nullable() });
+/** HIRE-1: `characterId` is the employing mouse. `physicalSave` reports a WIL save rolled at the table. */
+export const RecruitHirelingsInput = z.strictObject({
+  ...Ref,
+  type: z.string().min(1).max(40),
+  method: z.enum(['pay', 'save']),
+  physicalSave: z.boolean().optional(),
+  want: z.int().min(1).max(6),
+});
+/** HIRE-4 and HIRE-6: `characterId` is the hireling; the employer pays. */
+export const PayWagesInput = z.strictObject({ ...Ref, days: z.int().min(1).max(365) });
+export const GiveShareInput = z.strictObject({ ...Ref, pips: z.int().min(1).max(1_000_000) });
 export const CharacterRefInput = z.strictObject(Ref);
 export const CampaignCharactersInput = z.strictObject({ campaignId: CampaignIdSchema });
 
@@ -194,6 +217,19 @@ export const AddSpellResultDto = z.object({
   spell: z.object({ key: z.string(), name: z.string() }),
   roll: z.int().nullable(),
 });
+export const RecruitResultDto = z.object({
+  employer: CharacterSheetDto,
+  outcome: z.object({
+    typeName: z.string(),
+    method: z.enum(['pay', 'save']),
+    paid: z.int(),
+    saveRoll: z.int().nullable(),
+    success: z.boolean(),
+    available: z.int().nullable(),
+    hired: z.array(z.object({ id: CharacterIdSchema, name: z.string() })),
+  }),
+});
+export const HirelingPaymentDto = z.object({ hireling: CharacterSheetDto, paid: z.int(), xp: z.int() });
 export const RestResultDto = z.object({
   sheet: CharacterSheetDto,
   roll: z.int().nullable(),
@@ -229,6 +265,9 @@ export const characterContract = {
   resolveMiscast: oc.errors(writeErrors).input(ResolveMiscastInput).output(CharacterSheetDto),
   rechargeSpell: oc.errors(writeErrors).input(RechargeSpellInput).output(CharacterSheetDto),
   addSpell: oc.errors(writeErrors).input(AddSpellInput).output(AddSpellResultDto),
+  recruitHirelings: oc.errors(writeErrors).input(RecruitHirelingsInput).output(RecruitResultDto),
+  payWages: oc.errors(writeErrors).input(PayWagesInput).output(HirelingPaymentDto),
+  giveShare: oc.errors(writeErrors).input(GiveShareInput).output(HirelingPaymentDto),
   delete: oc
     .errors(writeErrors)
     .input(CharacterRefInput)

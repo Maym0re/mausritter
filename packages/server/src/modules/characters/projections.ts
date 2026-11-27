@@ -1,5 +1,8 @@
 import {
+  HIRELING_LAYOUT,
   MOUSE_LAYOUT,
+  srd,
+  type SlotLayout,
   encumbrance,
   gritCapacity,
   levelForXp,
@@ -20,8 +23,24 @@ const CONDITION_LABELS: Record<string, string> = {
   drained: 'Drained',
 };
 
-export function derive(state: MouseState) {
-  const enc = encumbrance(state.inventory, { layout: MOUSE_LAYOUT, level: state.level }, state.pips);
+/** Inventory layout by character kind: hirelings have 6 slots (HIRE-3), mice 10. */
+export function layoutFor(kind: string): SlotLayout {
+  return kind === 'hireling' ? HIRELING_LAYOUT : MOUSE_LAYOUT;
+}
+
+function hirelingInfo(row: CharacterRow) {
+  if (row.kind !== 'hireling' || !row.hirelingType) return null;
+  return {
+    type: row.hirelingType,
+    typeName: srd.HIRELING_TYPES_BY_KEY.get(row.hirelingType)?.name ?? row.hirelingType,
+    wage: row.wage ?? 0,
+  };
+}
+
+const kindOf = (row: CharacterRow) => row.kind as CharacterSheetDto['kind'];
+
+export function derive(state: MouseState, kind = 'mouse') {
+  const enc = encumbrance(state.inventory, { layout: layoutFor(kind), level: state.level }, state.pips);
   return {
     encumbered: enc.encumbered,
     requiredSlots: enc.requiredSlots,
@@ -35,7 +54,12 @@ export function derive(state: MouseState) {
 }
 
 /** gmNotes only for GMs; canEdit for owner or GM. */
-export function toSheetDto(row: CharacterRow, ownerName: string | null, member: Member): CharacterSheetDto {
+export function toSheetDto(
+  row: CharacterRow,
+  ownerName: string | null,
+  member: Member,
+  employer: { id: string; name: string } | null = null,
+): CharacterSheetDto {
   const state = rowToState(row);
   return {
     id: row.id,
@@ -43,6 +67,9 @@ export function toSheetDto(row: CharacterRow, ownerName: string | null, member: 
     owner: { userId: row.ownerUserId, displayName: ownerName },
     isYours: row.ownerUserId === member.userId,
     canEdit: canCharacter.edit(member, row),
+    kind: kindOf(row),
+    employer,
+    hireling: hirelingInfo(row),
     name: row.name,
     background: row.background,
     birthsign: row.birthsign,
@@ -53,7 +80,7 @@ export function toSheetDto(row: CharacterRow, ownerName: string | null, member: 
     hirelings: row.hirelings,
     notes: row.notes,
     gmNotes: canCharacter.viewGmNotes(member) ? row.gmNotes : null,
-    derived: derive(state),
+    derived: derive(state, row.kind),
     version: row.version,
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -70,11 +97,14 @@ export function toSummaryDto(
     name: row.name,
     ownerName,
     isYours: row.ownerUserId === member.userId,
+    kind: kindOf(row),
+    employerId: row.employerId,
+    hireling: hirelingInfo(row),
     status: state.status,
     level: state.level,
     hp: state.hp,
     attributes: state.attributes,
-    encumbered: derive(state).encumbered,
+    encumbered: derive(state, row.kind).encumbered,
     conditions: state.inventory.entries.flatMap((e) =>
       e.kind === 'condition' ? [e.label ?? CONDITION_LABELS[e.conditionKey] ?? e.conditionKey] : [],
     ),

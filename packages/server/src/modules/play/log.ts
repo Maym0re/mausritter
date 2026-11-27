@@ -23,6 +23,9 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'character.miscast-save': 'character',
   'character.spell-recharged': 'character',
   'character.spell-found': 'character',
+  'hireling.recruited': 'character',
+  'hireling.wages': 'character',
+  'hireling.share': 'character',
   'member.joined': 'table',
   'map.generated': 'table',
   'map.revealed': 'table',
@@ -173,6 +176,36 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
         ...base,
         title: `${who} gains a spell: ${str(p.spellName) ?? '?'}`,
         detail: num(p.roll) !== null ? `rolled ${num(p.roll)} on 2d8` : null,
+      };
+    case 'hireling.recruited': {
+      const type = str(p.typeName) ?? 'hirelings';
+      const hired = num(p.hired) ?? 0;
+      const how =
+        p.method === 'pay'
+          ? `paid ${num(p.paid) ?? 20}p to ask around`
+          : `WIL save ${num(p.saveRoll) ?? '(physical)'}: ${p.success ? 'passed' : 'failed'}`;
+      return {
+        ...base,
+        title: p.success
+          ? `${who} finds ${num(p.available) ?? 0} × ${type} looking for work and hires ${hired}`
+          : `${who} finds no ${type} looking for work`,
+        result: num(p.available),
+        detail: how,
+        tone: hired ? 'good' : 'neutral',
+      };
+    }
+    case 'hireling.wages':
+      return {
+        ...base,
+        title: `${who} pays ${str(p.hirelingName) ?? 'a hireling'} ${num(p.paid) ?? 0}p in wages`,
+        detail: num(p.days) ? `${num(p.days)} day(s)` : null,
+      };
+    case 'hireling.share':
+      return {
+        ...base,
+        title: `${who} gives ${str(p.hirelingName) ?? 'a hireling'} a ${num(p.paid) ?? 0}p share`,
+        detail: num(p.xp) ? `+${num(p.xp)} XP` : 'no XP (not above the daily wage)',
+        tone: 'good',
       };
     case 'member.joined':
       return { ...base, title: `${actorName ?? 'Someone'} joined the table` };

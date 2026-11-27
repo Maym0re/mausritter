@@ -101,3 +101,14 @@ export async function ownerName(db: Conn, userId: string | null): Promise<string
   const rows = await db.select({ name: user.name }).from(user).where(eq(user.id, userId)).limit(1);
   return rows[0]?.name ?? null;
 }
+
+/** The employing mouse of a hireling, for display. */
+export async function employerOf(db: Conn, row: CharacterRow): Promise<{ id: string; name: string } | null> {
+  if (!row.employerId) return null;
+  const rows = await db
+    .select({ id: character.id, name: character.name })
+    .from(character)
+    .where(eq(character.id, row.employerId))
+    .limit(1);
+  return rows[0] ?? null;
+}
