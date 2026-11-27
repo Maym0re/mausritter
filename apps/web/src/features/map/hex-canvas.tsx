@@ -1,0 +1,370 @@
+'use client';
+
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Group, Layer, Line, Rect, Stage, Text } from 'react-konva';
+import type Konva from 'konva';
+import type { HexDto } from '@mausritter/contracts';
+import { axialToPixel, frontier, hexCorners, hexKey, pixelToAxial, type Axial } from '@mausritter/rules';
+import { TERRAIN_STYLE, hexLabel } from './terrain';
+
+export type MapTool = 'select' | 'add' | 'reveal';
+
+const SIZE = 48;
+const CORNERS = hexCorners(SIZE);
+const HEX_HEIGHT = Math.sqrt(3) * SIZE;
+const MIN_SCALE = 0.3;
+const MAX_SCALE = 3;
+
+/** The view (offset + scale) that fits all hexes in a width × height viewport. */
+function fitView(hexes: readonly Axial[], width: number, height: number) {
+  if (!hexes.length) return { x: width / 2, y: height / 2, scale: 1 };
+  const pts = hexes.map((h) => axialToPixel(h, SIZE));
+  const minX = Math.min(...pts.map((p) => p.x)) - SIZE;
+  const maxX = Math.max(...pts.map((p) => p.x)) + SIZE;
+  const minY = Math.min(...pts.map((p) => p.y)) - HEX_HEIGHT / 2;
+  const maxY = Math.max(...pts.map((p) => p.y)) + HEX_HEIGHT / 2;
+  const fitScale = Math.min(width / (maxX - minX), height / (maxY - minY)) * 0.85;
+  const scale = Math.min(1.5, Math.max(MIN_SCALE, fitScale));
+  return { scale, x: width / 2 - ((minX + maxX) / 2) * scale, y: height / 2 - ((minY + maxY) / 2) * scale };
+}
+
+function useTileImages() {
+  const [images, setImages] = useState<Partial<Record<HexDto['terrain'], HTMLImageElement>>>({});
+  useEffect(() => {
+    let alive = true;
+    for (const [terrain, style] of Object.entries(TERRAIN_STYLE) as Array<
+      [HexDto['terrain'], (typeof TERRAIN_STYLE)[HexDto['terrain']]]
+    >) {
+      const img = new window.Image();
+      img.onload = () => alive && setImages((prev) => ({ ...prev, [terrain]: img }));
+      img.src = style.tile;
+    }
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return images;
+}
+
+/** One hex: a closed polygon filled with the terrain tile (or colour), memoised per version so pans don't redraw it. */
+const HexShape = memo(function HexShape({
+  hex,
+  image,
+  dim,
+}: {
+  hex: HexDto;
+  image: HTMLImageElement | undefined;
+  dim: boolean;
+}) {
+  const { x, y } = axialToPixel(hex, SIZE);
+  const style = TERRAIN_STYLE[hex.terrain];
+  return (
+    <Group x={x} y={y} listening={false}>
+      <Line
+        points={CORNERS}
+        closed
+        fill={image ? undefined : style.colour}
+        fillPatternImage={image}
+        fillPatternRepeat="no-repeat"
+        fillPatternOffset={image ? { x: image.width / 2, y: image.height / 2 } : undefined}
+        fillPatternScale={image ? { x: (2 * SIZE) / image.width, y: HEX_HEIGHT / image.height } : undefined}
+        stroke="#2a2118"
+        strokeWidth={1.5}
+      />
+      {dim ? <Line points={CORNERS} closed fill="rgba(22,18,13,0.55)" /> : null}
+    </Group>
+  );
+});
+
+function Label({ hex, settlementName }: { hex: HexDto; settlementName: string | null }) {
+  const text = hexLabel(hex, settlementName);
+  if (!text) return null;
+  const { x, y } = axialToPixel(hex, SIZE);
+  const width = Math.min(SIZE * 2.1, Math.max(40, text.length * 6.4 + 12));
+  return (
+    <Group x={x} y={y + SIZE * 0.52} listening={false}>
+      <Rect
+        x={-width / 2}
+        y={-9}
+        width={width}
+        height={18}
+        cornerRadius={4}
+        fill="#fffaf0"
+        stroke="#2a2118"
+        strokeWidth={1}
+        opacity={0.92}
+      />
+      <Text
+        text={text}
+        x={-width / 2}
+        y={-6}
+        width={width}
+        align="center"
+        fontSize={11}
+        fontStyle="bold"
+        fill="#2a2118"
+        ellipsis
+        wrap="none"
+      />
+    </Group>
+  );
+}
+
+export function HexCanvas({
+  hexes,
+  settlementNames,
+  isGm,
+  tool,
+  selected,
+  onSelect,
+  onAdd,
+  onReveal,
+}: {
+  hexes: HexDto[];
+  settlementNames: Map<string, string>;
+  isGm: boolean;
+  tool: MapTool;
+  selected: Axial | null;
+  onSelect: (hex: Axial | null) => void;
+  onAdd: (hex: Axial) => void;
+  /** Reveal brush: toggles a batch of hexes to the opposite of the first hex's state. */
+  onReveal: (hexes: Axial[], revealed: boolean) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<Konva.Stage>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
+  const [hover, setHover] = useState<string | null>(null);
+  const brush = useRef<{ target: boolean; keys: Set<string> } | null>(null);
+  const [brushView, setBrushView] = useState<{ target: boolean; keys: string[] } | null>(null);
+  const images = useTileImages();
+
+  const byKey = useMemo(() => new Map(hexes.map((h) => [hexKey(h), h])), [hexes]);
+  // Players see a faint ring of "unexplored" hexes around what they know; it reveals nothing the GM hasn't.
+  const fringe = useMemo(() => frontier(hexes), [hexes]);
+
+  // Latest hexes for the first-measure fit below (read in a ResizeObserver callback, not during render).
+  const hexesRef = useRef(hexes);
+  useEffect(() => {
+    hexesRef.current = hexes;
+  }, [hexes]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let fitted = false;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      setSize({ width, height });
+      if (!fitted && width > 0) {
+        fitted = true;
+        setView(fitView(hexesRef.current, width, height));
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const pointerHex = (): Axial | null => {
+    const stage = stageRef.current;
+    const pos = stage?.getPointerPosition();
+    if (!stage || !pos) return null;
+    return pixelToAxial((pos.x - stage.x()) / stage.scaleX(), (pos.y - stage.y()) / stage.scaleY(), SIZE);
+  };
+
+  const zoomBy = (factor: number, around?: { x: number; y: number }) => {
+    setView((v) => {
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.scale * factor));
+      const p = around ?? { x: size.width / 2, y: size.height / 2 };
+      const world = { x: (p.x - v.x) / v.scale, y: (p.y - v.y) / v.scale };
+      return { scale, x: p.x - world.x * scale, y: p.y - world.y * scale };
+    });
+  };
+
+  const fit = () => setView(fitView(hexes, size.width, size.height));
+
+  const handleDown = () => {
+    if (tool !== 'reveal' || !isGm) return;
+    const h = pointerHex();
+    const hex = h && byKey.get(hexKey(h));
+    if (!hex) return;
+    brush.current = { target: !hex.revealed, keys: new Set([hexKey(hex)]) };
+    setBrushView({ target: brush.current.target, keys: [...brush.current.keys] });
+  };
+
+  const handleMove = () => {
+    const h = pointerHex();
+    const key = h ? hexKey(h) : null;
+    setHover((prev) => (prev === key ? prev : key));
+    if (brush.current && key && byKey.has(key) && !brush.current.keys.has(key)) {
+      brush.current.keys.add(key);
+      setBrushView({ target: brush.current.target, keys: [...brush.current.keys] });
+    }
+  };
+
+  const handleUp = () => {
+    const b = brush.current;
+    if (!b) return;
+    brush.current = null;
+    setBrushView(null);
+    const changed = [...b.keys].map((k) => byKey.get(k)!).filter((h) => h.revealed !== b.target);
+    if (changed.length)
+      onReveal(
+        changed.map(({ q, r }) => ({ q, r })),
+        b.target,
+      );
+  };
+
+  const handleClick = () => {
+    if (tool === 'reveal') return;
+    const h = pointerHex();
+    if (!h) return;
+    const key = hexKey(h);
+    if (tool === 'add' && isGm) {
+      if (!byKey.has(key) && (hexes.length === 0 || fringe.some((f) => hexKey(f) === key))) onAdd(h);
+      else if (byKey.has(key)) onSelect(h);
+      return;
+    }
+    onSelect(byKey.has(key) ? h : null);
+  };
+
+  const selectedKey = selected ? hexKey(selected) : null;
+  const ghostHexes: Axial[] = isGm && tool === 'add' ? (hexes.length ? fringe : [{ q: 0, r: 0 }]) : [];
+
+  return (
+    <div className="relative h-[60vh] min-h-80 overflow-hidden rounded-[var(--radius-card)] border border-rule bg-paper-sunken lg:h-[calc(100vh-14rem)]">
+      <div
+        ref={containerRef}
+        className="absolute inset-0"
+        style={{ cursor: tool === 'select' ? 'grab' : 'crosshair', touchAction: 'none' }}
+      >
+        {size.width > 0 ? (
+          <Stage
+            ref={stageRef}
+            width={size.width}
+            height={size.height}
+            x={view.x}
+            y={view.y}
+            scaleX={view.scale}
+            scaleY={view.scale}
+            draggable={tool !== 'reveal'}
+            onDragEnd={(e) => {
+              if (e.target === stageRef.current) setView((v) => ({ ...v, x: e.target.x(), y: e.target.y() }));
+            }}
+            onWheel={(e) => {
+              e.evt.preventDefault();
+              const pos = stageRef.current?.getPointerPosition();
+              zoomBy(e.evt.deltaY < 0 ? 1.1 : 1 / 1.1, pos ?? undefined);
+            }}
+            onMouseDown={handleDown}
+            onTouchStart={handleDown}
+            onMouseMove={handleMove}
+            onTouchMove={handleMove}
+            onMouseUp={handleUp}
+            onTouchEnd={handleUp}
+            onMouseLeave={() => {
+              setHover(null);
+              handleUp();
+            }}
+            onClick={handleClick}
+            onTap={handleClick}
+          >
+            <Layer listening={false}>
+              {!isGm
+                ? fringe.map((f) => {
+                    const { x, y } = axialToPixel(f, SIZE);
+                    return (
+                      <Line
+                        key={hexKey(f)}
+                        x={x}
+                        y={y}
+                        points={CORNERS}
+                        closed
+                        fill="rgba(107,93,75,0.12)"
+                        stroke="rgba(107,93,75,0.35)"
+                        dash={[4, 4]}
+                      />
+                    );
+                  })
+                : null}
+              {hexes.map((h) => (
+                <HexShape key={hexKey(h)} hex={h} image={images[h.terrain]} dim={isGm && !h.revealed} />
+              ))}
+            </Layer>
+            <Layer listening={false}>
+              {ghostHexes.map((g) => {
+                const { x, y } = axialToPixel(g, SIZE);
+                const hot = hover === hexKey(g);
+                return (
+                  <Group key={hexKey(g)} x={x} y={y}>
+                    <Line
+                      points={CORNERS}
+                      closed
+                      stroke="#8c3b2a"
+                      strokeWidth={hot ? 3 : 1.5}
+                      dash={[6, 5]}
+                      fill={hot ? 'rgba(140,59,42,0.15)' : undefined}
+                    />
+                    <Text text="+" x={-8} y={-11} width={16} align="center" fontSize={22} fill="#8c3b2a" />
+                  </Group>
+                );
+              })}
+              {(brushView?.keys ?? []).map((k) => {
+                const h = byKey.get(k);
+                if (!h) return null;
+                const { x, y } = axialToPixel(h, SIZE);
+                return (
+                  <Line
+                    key={`brush-${k}`}
+                    x={x}
+                    y={y}
+                    points={CORNERS}
+                    closed
+                    fill={brushView?.target ? 'rgba(255,250,240,0.35)' : 'rgba(22,18,13,0.45)'}
+                  />
+                );
+              })}
+              {hover && byKey.has(hover) && hover !== selectedKey
+                ? (() => {
+                    const { x, y } = axialToPixel(byKey.get(hover)!, SIZE);
+                    return <Line x={x} y={y} points={CORNERS} closed stroke="#fffaf0" strokeWidth={2} />;
+                  })()
+                : null}
+              {selectedKey && byKey.has(selectedKey)
+                ? (() => {
+                    const { x, y } = axialToPixel(byKey.get(selectedKey)!, SIZE);
+                    return <Line x={x} y={y} points={CORNERS} closed stroke="#8c3b2a" strokeWidth={4} />;
+                  })()
+                : null}
+              {hexes.map((h) => (
+                <Label
+                  key={`label-${hexKey(h)}`}
+                  hex={h}
+                  settlementName={h.settlementId ? (settlementNames.get(h.settlementId) ?? null) : null}
+                />
+              ))}
+            </Layer>
+          </Stage>
+        ) : null}
+      </div>
+      <div className="absolute bottom-3 right-3 flex flex-col gap-1">
+        {[
+          { label: '+', title: 'Zoom in', act: () => zoomBy(1.25) },
+          { label: '−', title: 'Zoom out', act: () => zoomBy(1 / 1.25) },
+          { label: '⤢', title: 'Fit map', act: fit },
+        ].map((b) => (
+          <button
+            key={b.title}
+            type="button"
+            title={b.title}
+            aria-label={b.title}
+            onClick={b.act}
+            className="h-9 w-9 rounded-[var(--radius-card)] border border-rule bg-paper-raised text-lg text-ink shadow-[var(--shadow-card)] hover:bg-paper-sunken"
+          >
+            {b.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

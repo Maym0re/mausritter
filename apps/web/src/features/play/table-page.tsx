@@ -42,7 +42,13 @@ export function TablePage({ campaignId }: { campaignId: string }) {
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}
-        · Table
+        · Table{' '}
+        <Link
+          href={`/c/${campaignId}/map`}
+          className="align-middle text-sm font-normal text-accent underline"
+        >
+          Map
+        </Link>
       </PageTitle>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-5">

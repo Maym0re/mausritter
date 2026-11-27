@@ -5,7 +5,7 @@ Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps 
 > **Status:** rebuild in progress on the `rebuild` branch. The previous app stays on `main` until this one reaches the MVP.
 > Plan, audit and decisions: [`docs/rebuild/`](docs/rebuild/README.md) · ADRs: [`docs/adr/`](docs/adr/README.md) · Working agreement: [`CLAUDE.md`](CLAUDE.md)
 
-## What works today (M1, mouse slice, GM table)
+## What works today (M1, mouse slice, GM table, hexcrawl)
 
 - Accounts (email + password, Better Auth, database sessions)
 - Campaigns: create, rename, season, delete; GM/player roles
@@ -17,6 +17,8 @@ Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps 
 - Party list on the campaign page; everyone sees every sheet, only owners and GMs edit; GM notes are GM-only
 - GM table: Turn/Watch/day clock with SRD reminders (encounter checks, torch usage with one-tap marking, Morning/Evening wilderness checks, new day), daily weather by season, quick rolls (reaction, luck X-in-6, encounter check), party dashboard with quick damage
 - Shared dice & log: every roll (free dice, saves, luck, reaction, encounter, weather) is rolled on the server and appears live in the campaign log; GMs can roll hidden
+- Hexcrawl map: seeded "Generate 5×5" from the SRD hex and settlement tables, pan/zoom canvas with terrain tiles, add hexes on the frontier, reveal brush, inspector with per-field rerolls, settlements (roll, reroll, rename, notes), party notes and GM notes
+- Fog of war on the server: players only ever receive revealed hexes and their settlements, never GM notes; reveals appear live; a hex list view is the accessible alternative to the canvas
 - `packages/rules`: dice and saves with injected RNG, SRD 2.3 tables with completeness tests, inventory model (slots, size-2 items, conditions, grit, encumbrance, pip purse), level progression
 
 ## Structure

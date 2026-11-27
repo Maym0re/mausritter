@@ -20,9 +20,11 @@
     "@orpc/tanstack-query": "^1.16.6",
     "@tanstack/react-query": "^5.108.4",
     "better-auth": "^1.7.28",
+    "konva": "^10.11.0",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-konva": "^19.3.2",
     "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },

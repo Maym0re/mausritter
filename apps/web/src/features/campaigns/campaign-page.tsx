@@ -59,14 +59,22 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
         {c.name} <Badge tone={isGm ? 'gm' : 'neutral'}>{isGm ? 'GM' : 'Player'}</Badge>
       </PageTitle>
       {c.description ? <p className="-mt-4 whitespace-pre-line text-ink-muted">{c.description}</p> : null}
-      {isGm ? (
+      <div className="flex flex-wrap gap-2">
+        {isGm ? (
+          <Link
+            href={`/c/${campaignId}/table`}
+            className="inline-flex rounded-[var(--radius-card)] bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover"
+          >
+            Open the table (clock, weather, rolls)
+          </Link>
+        ) : null}
         <Link
-          href={`/c/${campaignId}/table`}
-          className="inline-flex rounded-[var(--radius-card)] bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover"
+          href={`/c/${campaignId}/map`}
+          className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
         >
-          Open the table (clock, weather, rolls)
+          {isGm ? 'Hexcrawl map' : 'Open the map'}
         </Link>
-      ) : null}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <Members campaignId={campaignId} isGm={isGm} />

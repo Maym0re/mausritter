@@ -105,6 +105,7 @@ flowchart LR
 * **Tasks:** B-031, B-032, B-033, B-037 journey (d).
 * **Acceptance:** "Generate 5×5" produces SRD-conformant content (golden tests); clearing any field works; a GM-only sentinel never reaches a player response; reveal propagates live; the map stays responsive at 500 hexes.
 * **Risks:** recreating the old map's polish takes longer than expected → port interactions in order of use (select/inspect → reveal → add hex → paint), animations last.
+* **Status (2026-11-27):** done except a dedicated paint-terrain brush (terrain is set per hex in the inspector), the 500-hex benchmark (spike S-3, not measured yet) and the E2E journey (d), which waits for the Playwright setup (B-037).
 
 ### Phase 6 — MVP hardening and playtest (P1, S)
 
@@ -148,9 +149,9 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-028 | P1 ✅ | GM Table dashboard (party cards, apply damage/condition, tend incapacitated) | M | B-027 |
 | B-029 | P1 ✅ | Server rolls + roll purposes + log UI + dice animation (spike S-2) | M | B-010, B-020 |
 | B-030 | P1 ✅ | Clock (Turns/Watches/days, combat rounds), prompts (encounters, torches, Morning/Evening checks, Exhausted, 6-Turn death timer), season + daily weather | M | B-020, B-028 |
-| B-031 | P1 | rules: hex coords + hexcrawl generator + settlement generator (+ golden tests) | M | B-020, B-021 |
-| B-032 | P1 | Map renderer + GM tools + inspector + reroll per field (spike S-3) | L | B-031, B-012 |
-| B-033 | P1 | Fog-of-war projections + player map view + hex list view + live reveal | S | B-032, B-009, B-010 |
+| B-031 | P1 ✅ | rules: hex coords + hexcrawl generator + settlement generator (+ golden tests) | M | B-020, B-021 |
+| B-032 | P1 ✅ | Map renderer + GM tools + inspector + reroll per field (spike S-3) | L | B-031, B-012 |
+| B-033 | P1 ✅ | Fog-of-war projections + player map view + hex list view + live reveal | S | B-032, B-009, B-010 |
 | B-034 | P1 | Rules reference pages (SRD quick tables, conditions, gear) | S | B-021 |
 | B-035 | P1 | Verify condition effects/clear rules from cards (Q-R1) and encode as data | XS | Q-R1 |
 | B-036 | P1 | Responsive layouts for player surfaces; remove desktop gate | S | B-027 |
