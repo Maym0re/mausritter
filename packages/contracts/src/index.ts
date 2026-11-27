@@ -5,6 +5,7 @@ import { mapContract } from './map';
 import { notesContract } from './notes';
 import { sitesContract } from './sites';
 import { tablesContract } from './tables';
+import { generatorsContract } from './generators';
 
 export * from './common';
 export * from './campaign';
@@ -15,6 +16,7 @@ export * from './map-constants';
 export * from './notes';
 export * from './sites';
 export * from './tables';
+export * from './generators';
 export { ROOM_TYPES_LIST } from './sites-constants';
 export * from './events';
 
@@ -28,5 +30,6 @@ export const contract = {
   notes: notesContract,
   sites: sitesContract,
   tables: tablesContract,
+  generators: generatorsContract,
 };
 export type Contract = typeof contract;

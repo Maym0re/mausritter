@@ -32,6 +32,7 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'note.shared': 'table',
   'site.encounter': 'encounter',
   'table.roll': 'roll',
+  generator: 'table',
 };
 
 const ATTR: Record<string, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
@@ -226,6 +227,8 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
         result: num(p.roll),
         detail: str(p.entry),
       };
+    case 'generator':
+      return { ...base, title: str(p.title) ?? 'Generated', detail: str(p.summary) };
     case 'member.joined':
       return { ...base, title: `${actorName ?? 'Someone'} joined the table` };
     case 'map.generated':
