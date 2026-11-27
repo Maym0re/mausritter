@@ -24,6 +24,8 @@ import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, Field, Input, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
 import { CONDITION_LABEL, InventoryGrid } from './inventory-grid';
+import { SavePrompt } from './save-prompt';
+import { SpellsCard } from './spells-card';
 
 const ATTR: Record<Attribute, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
 
@@ -37,6 +39,12 @@ function ruleMessage(error: unknown): string {
       GRIT_SLOT_UNAVAILABLE: 'Not enough grit at this level.',
       ATTRIBUTE_REQUIRED: 'HP is already full: choose an attribute to restore.',
       MOUSE_DEAD: 'This mouse is dead.',
+      NOT_IN_PAW: 'Hold the spell in a paw to cast it.',
+      SPELL_DEPLETED: 'That spell is depleted. Recharge it first.',
+      POWER_OUT_OF_RANGE: 'Power can be at most the charges left on the spell.',
+      BAD_DICE: 'Enter one d6 result (1–6) for each point of power.',
+      UNKNOWN_SPELL: 'That spell is not on the SRD list.',
+      NOT_A_SPELL: 'That item is not a spell.',
     };
     return (rule && messages[rule]) ?? 'That breaks a rule.';
   }
@@ -207,14 +215,18 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
                 onApply={(amount, useArmour) => damage.mutate({ ...ref, amount, useArmour })}
               />
               {savePrompt ? (
-                <StrSavePrompt
+                <SavePrompt
                   campaignId={campaignId}
                   characterId={characterId}
-                  str={s.attributes.str.current}
+                  attribute="str"
+                  score={s.attributes.str.current}
                   disadvantage={sheet.derived.encumbered}
+                  label="after STR damage"
                   busy={strSave.isPending}
                   onResolve={(passed) => strSave.mutate({ ...ref, passed })}
-                />
+                >
+                  STR damage taken. On a failure: Injured and incapacitated.
+                </SavePrompt>
               ) : null}
               <RestControls
                 busy={rest.isPending}
@@ -223,6 +235,14 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
               />
             </Card>
           ) : null}
+          <SpellsCard
+            sheet={sheet}
+            campaignId={campaignId}
+            characterId={characterId}
+            onSheet={apply}
+            onError={onError}
+            onMessage={setMessage}
+          />
           {sheet.hirelings.length > 0 ? (
             <Card>
               <h2 className="font-display text-xl">Hirelings</h2>
@@ -482,74 +502,6 @@ function DamageForm({
         Take damage
       </Button>
     </form>
-  );
-}
-
-function StrSavePrompt({
-  campaignId,
-  characterId,
-  str,
-  disadvantage,
-  busy,
-  onResolve,
-}: {
-  campaignId: string;
-  characterId: string;
-  str: number;
-  disadvantage: boolean;
-  busy: boolean;
-  onResolve: (passed: boolean) => void;
-}) {
-  // Rolled on the server and written to the shared log, so the table sees the same result.
-  const roll = useMutation(orpc.play.rollSave.mutationOptions());
-  const result = roll.data
-    ? { rolls: roll.data.detail?.split(' vs ')[0] ?? '', success: roll.data.success }
-    : null;
-  return (
-    <div
-      className="mt-3 rounded-[var(--radius-card)] border border-danger p-3 text-sm"
-      role="alertdialog"
-      aria-label="STR save"
-    >
-      <p className="font-medium">
-        STR damage taken — make a STR save (d20 ≤ {str}
-        {disadvantage ? ', with Disadvantage' : ''}). On a failure: Injured and incapacitated.
-      </p>
-      {result ? (
-        <p className="mt-2">
-          Rolled {result.rolls} → <strong>{result.success ? 'passed' : 'failed'}</strong>
-        </p>
-      ) : null}
-      <div className="mt-2 flex flex-wrap gap-2">
-        {result ? (
-          <Button busy={busy} onClick={() => onResolve(result.success)}>
-            Apply result
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            busy={roll.isPending}
-            onClick={() =>
-              roll.mutate({
-                campaignId,
-                characterId,
-                attribute: 'str',
-                mode: disadvantage ? 'disadvantage' : 'normal',
-                label: 'after STR damage',
-              })
-            }
-          >
-            Roll for me
-          </Button>
-        )}
-        <Button variant="ghost" busy={busy} onClick={() => onResolve(true)}>
-          I rolled: passed
-        </Button>
-        <Button variant="ghost" busy={busy} onClick={() => onResolve(false)}>
-          I rolled: failed
-        </Button>
-      </div>
-    </div>
   );
 }
 

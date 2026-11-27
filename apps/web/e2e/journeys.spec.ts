@@ -214,3 +214,45 @@ test('(e) clock: +3 Turns raises the encounter-check reminder', async () => {
   await gm.getByRole('button', { name: '+3 Turns' }).click();
   await expect(gm.getByRole('button', { name: 'Roll encounter check' })).toBeVisible();
 });
+
+test('(f) magic: cast a spell from a paw; a 6 is a miscast → WIL save → Drained; the GM log shows it', async () => {
+  await gm.goto(`/c/${campaignId}/table`);
+  await player.goto(`/c/${campaignId}/m/${characterId}`);
+  await player.getByLabel('Add a spell').selectOption('heal');
+  await player.getByRole('button', { name: 'Add spell' }).click();
+  const spell = player.getByRole('listitem', { name: 'Spell: Heal' });
+  await expect(spell).toContainText('Hold it in a paw to cast it.');
+
+  // Free the off paw if something is there, then take the tablet in it (via the "Move to" menu).
+  const offPaw = player.locator('[aria-label^="Off paw slot: "]');
+  if (await offPaw.count()) {
+    const name = (await offPaw.first().getAttribute('aria-label'))!.replace('Off paw slot: ', '');
+    await player
+      .getByRole('button', { name: new RegExp(`^${name}`) })
+      .first()
+      .click();
+    const menu = player.getByRole('dialog', { name }).getByLabel('Move to');
+    const labels = await menu.locator('option:not([disabled])').allTextContents();
+    await menu.selectOption({ label: labels.find((l) => l.startsWith('pack')) ?? 'Carry without a slot' });
+    await expect(offPaw).toHaveCount(0);
+  }
+  await player.getByRole('button', { name: /^Heal/ }).first().click();
+  await player.getByRole('dialog', { name: 'Heal' }).getByLabel('Move to').selectOption({ label: 'off paw' });
+  await expect(spell).toContainText('in paw');
+
+  await spell.getByRole('button', { name: 'Cast…' }).click();
+  await spell.getByLabel('I rolled physical dice').check();
+  await spell.getByLabel('Die 1').fill('6');
+  await spell.getByRole('button', { name: 'Cast Heal' }).click();
+  await expect(spell.getByRole('status')).toContainText('Miscast (1 × 6)');
+  await expect(spell.getByRole('status')).toContainText('Heal 6 STR damage');
+
+  const save = player.getByRole('alertdialog', { name: 'WIL save' });
+  await save.getByRole('button', { name: 'I rolled: failed' }).click();
+  await expect(save).toBeHidden();
+  await expect(player.getByRole('button', { name: /^Drained/ }).first()).toBeVisible();
+
+  const log = gm.getByRole('list', { name: 'Campaign log' });
+  await expect(log.getByText('Bramble casts Heal at power 1')).toBeVisible();
+  await expect(log.getByText('Bramble fails the WIL save — Drained')).toBeVisible();
+});

@@ -170,7 +170,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-036 | P1 ✅ | Responsive layouts for player surfaces; remove desktop gate | S | B-027 |
 | B-037 | P1 ✅ | Playwright E2E for journeys (a)–(e) | S | B-033, B-030 |
 | B-038 | P1 | One-off import of old campaigns/hexes (only if Q-D1 = yes) | S | B-032 |
-| B-050 | P2 | Magic: cast with power, usage marking, miscast WIL damage + Drained prompt, recharge, spell loot roll | S | B-024 |
+| B-050 | P2 ✅ | Magic: cast with power, usage marking, miscast WIL damage + Drained prompt, recharge, spell loot roll | S | B-024 |
 | B-051 | P2 | Hirelings: recruit (save or 20p, availability by type), sheet (6 slots), wages, morale prompt, XP | M | B-027 |
 | B-052 | P2 | Notes & handouts with visibility (GM, party, specific members), linked to hexes/settlements | M | B-009 |
 | B-053 | P2 | Map annotations: markers (icons), images via R2 presigned upload, per-object visibility, quotas | M | B-032 |
