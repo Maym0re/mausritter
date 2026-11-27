@@ -3,6 +3,7 @@ import { characterContract } from './character';
 import { playContract } from './play';
 import { mapContract } from './map';
 import { notesContract } from './notes';
+import { sitesContract } from './sites';
 
 export * from './common';
 export * from './campaign';
@@ -11,6 +12,8 @@ export * from './play';
 export * from './map';
 export * from './map-constants';
 export * from './notes';
+export * from './sites';
+export { ROOM_TYPES_LIST } from './sites-constants';
 export * from './events';
 
 export const contract = {
@@ -21,5 +24,6 @@ export const contract = {
   play: playContract,
   map: mapContract,
   notes: notesContract,
+  sites: sitesContract,
 };
 export type Contract = typeof contract;

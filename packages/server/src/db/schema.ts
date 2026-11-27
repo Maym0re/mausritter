@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { InventoryDocument } from '@mausritter/rules';
+import type { InventoryDocument, SiteDocument } from '@mausritter/rules';
 import {
   bigint,
   bigserial,
@@ -378,6 +378,32 @@ export const mapObject = pgTable(
   ],
 );
 
+// ---------- Adventure sites (docs/rules/adventure-sites.md)
+
+/** GM prep: a generated adventure site (theme, stocked rooms, encounter table), optionally placed on a hex. */
+export const adventureSite = pgTable(
+  'adventure_site',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    seed: text('seed').notNull(),
+    hexQ: integer('hex_q'),
+    hexR: integer('hex_r'),
+    document: jsonb('document').$type<SiteDocument>().notNull(),
+    version: integer('version').notNull().default(0),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('adventure_site_campaign_idx').on(t.campaignId),
+    check('adventure_site_name_length', sql`char_length(${t.name}) between 1 and 80`),
+    check('adventure_site_hex', sql`(${t.hexQ} is null) = (${t.hexR} is null)`),
+  ],
+);
+
 // ---------- Notes and handouts (docs/rules/notes.md)
 
 export const NOTE_VISIBILITIES = ['private', 'gm', 'members', 'party'] as const;
@@ -442,5 +468,6 @@ export const schema = {
   noteReader,
   asset,
   mapObject,
+  adventureSite,
 };
 export type Schema = typeof schema;
