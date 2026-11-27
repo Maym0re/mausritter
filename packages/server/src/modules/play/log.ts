@@ -29,6 +29,7 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'member.joined': 'table',
   'map.generated': 'table',
   'map.revealed': 'table',
+  'note.shared': 'table',
 };
 
 const ATTR: Record<string, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
@@ -207,6 +208,8 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
         detail: num(p.xp) ? `+${num(p.xp)} XP` : 'no XP (not above the daily wage)',
         tone: 'good',
       };
+    case 'note.shared':
+      return { ...base, title: `${actorName ?? 'Someone'} shares a note: ${str(p.title) ?? ''}` };
     case 'member.joined':
       return { ...base, title: `${actorName ?? 'Someone'} joined the table` };
     case 'map.generated':

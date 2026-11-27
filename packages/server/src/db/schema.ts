@@ -309,6 +309,56 @@ export const hex = pgTable(
 );
 
 export const authSchema = { user, session, account, verification, rateLimit };
+// ---------- Notes and handouts (docs/rules/notes.md)
+
+export const NOTE_VISIBILITIES = ['private', 'gm', 'members', 'party'] as const;
+
+/**
+ * A note or handout. Readers by visibility: private = author; gm = author + GMs; members = author + listed members
+ * + GMs; party = everyone. A note can link to one hex (by coordinates on the campaign map) or one settlement.
+ */
+export const note = pgTable(
+  'note',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    authorUserId: text('author_user_id').references(() => user.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    body: text('body').notNull().default(''),
+    visibility: text('visibility').notNull(),
+    hexQ: integer('hex_q'),
+    hexR: integer('hex_r'),
+    settlementId: uuid('settlement_id').references(() => settlement.id, { onDelete: 'set null' }),
+    version: integer('version').notNull().default(0),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('note_campaign_idx').on(t.campaignId),
+    check('note_visibility', sql`${t.visibility} in ('private', 'gm', 'members', 'party')`),
+    check('note_title_length', sql`char_length(${t.title}) between 1 and 120`),
+    check('note_body_length', sql`char_length(${t.body}) <= 20000`),
+    check('note_hex_link', sql`(${t.hexQ} is null) = (${t.hexR} is null)`),
+    check('note_single_link', sql`${t.hexQ} is null or ${t.settlementId} is null`),
+  ],
+);
+
+/** Members a `members` note is shared with (besides its author and the GMs). */
+export const noteReader = pgTable(
+  'note_reader',
+  {
+    noteId: uuid('note_id')
+      .notNull()
+      .references(() => note.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.noteId, t.userId] })],
+);
+
 export const schema = {
   ...authSchema,
   campaign,
@@ -319,5 +369,7 @@ export const schema = {
   hexMap,
   hex,
   settlement,
+  note,
+  noteReader,
 };
 export type Schema = typeof schema;

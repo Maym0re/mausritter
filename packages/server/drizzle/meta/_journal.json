@@ -43,6 +43,13 @@
       "when": 1795817625141,
       "tag": "0005_hirelings",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795818193283,
+      "tag": "0006_notes",
+      "breakpoints": true
     }
   ]
 }

@@ -11,7 +11,8 @@ export type AppErrorCode =
   | 'LAST_GM'
   | 'RULE_VIOLATION'
   | 'BAD_NOTATION'
-  | 'MAP_RULE';
+  | 'MAP_RULE'
+  | 'NOTE_RULE';
 
 export class AppError extends Error {
   constructor(
