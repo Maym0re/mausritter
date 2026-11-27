@@ -484,3 +484,28 @@ test('(l) generators: a hidden NPC saved as a GM note, a morale check, and a sha
     .poll(async () => (await playerLog()).some((e) => e.title === seedTitle && !e.hidden))
     .toBe(true);
 });
+
+test('(m) travel: place the party, forage, then travel to a neighbouring hex; the player sees where the party is', async () => {
+  await gm.goto(`/c/${campaignId}/map?hex=0,0`);
+  const travel = gm.getByRole('complementary', { name: 'Hex details' });
+  await travel.getByRole('button', { name: 'Place the party here' }).click();
+  await expect(travel.getByText('The party is here.')).toBeVisible();
+
+  await travel.getByRole('button', { name: 'Forage (1 Watch)' }).click();
+  await expect(travel.getByRole('status').filter({ hasText: 'Foraged for a Watch' })).toContainText(
+    /found [1-3] uses? of rations/,
+  );
+
+  await gm.goto(`/c/${campaignId}/map?hex=1,0`);
+  await gm.getByRole('button', { name: /^Travel here \([12] Watch(es)?\)$/ }).click();
+  await expect(gm.getByRole('status').filter({ hasText: 'Travelled' })).toContainText(
+    /^Travelled [12] Watch/,
+  );
+
+  await expect
+    .poll(async () => (await rpc<{ party: unknown }>(player, 'map/get', { campaignId })).party)
+    .toEqual({ q: 1, r: 0 });
+  const log = await rpc<Array<{ title: string }>>(player, 'play/log', { campaignId });
+  expect(log.some((e) => e.title.startsWith('The party travels to'))).toBe(true);
+  expect(log.some((e) => e.title.startsWith('The party forages'))).toBe(true);
+});

@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ORPCError } from '@orpc/client';
 import type { HexDto, MapDto, MapObjectDto, SettlementDto } from '@mausritter/contracts';
 import { MAP_QUOTAS, MARKER_ICONS, TERRAIN_LIST } from '@mausritter/contracts';
-import { axialToPixel, hexKey, type Axial } from '@mausritter/rules';
+import { axialToPixel, hexKey, planRoute, type Axial } from '@mausritter/rules';
 import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from '@/shared/ui';
@@ -16,6 +16,7 @@ import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
 import type { MapTool } from './hex-canvas';
 import { TERRAIN_STYLE, hexLabel } from './terrain';
 import { MARKER_STYLE } from './markers';
+import { TravelCard } from './travel-card';
 
 type MarkerIcon = (typeof MARKER_ICONS)[number];
 
@@ -86,6 +87,9 @@ export function MapPage({ campaignId }: { campaignId: string }) {
   const data = map.data;
   const selectedObject = data.objects.find((o) => o.id === selectedObjectId) ?? null;
   const isGm = data.role === 'gm';
+  // GM route preview from the party to the selected hex (TRAVEL-2).
+  const planned = isGm && data.party && selected ? planRoute(data.hexes, data.party, selected) : null;
+  const plannedRoute = planned && data.party ? [data.party, ...planned.path] : [];
   const hex = selected ? (data.hexes.find((h) => h.q === selected.q && h.r === selected.r) ?? null) : null;
   const commandError = add.error ?? reveal.error ?? marker.error ?? image.error ?? move.error;
 
@@ -226,6 +230,8 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                   })
                 }
                 onReveal={(hexes, revealed) => reveal.mutate({ hexes, revealed })}
+                party={data.party}
+                route={plannedRoute}
                 objects={data.objects}
                 selectedObjectId={selectedObject?.id ?? null}
                 onSelectObject={setSelectedObjectId}
@@ -277,6 +283,12 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                   <Legend />
                 </Card>
               )}
+              {/* Outside the inspector, which remounts when the hex's version changes (travel reveals hexes). */}
+              {isGm && hex && !selectedObject ? (
+                <div className="mt-4">
+                  <TravelCard key={hexKey(hex)} campaignId={campaignId} map={data} hex={hex} />
+                </div>
+              ) : null}
             </aside>
           </div>
         </>
@@ -430,6 +442,7 @@ type HexForm = {
   landmark: string;
   detail: string;
   gmNotes: string;
+  difficult: boolean;
 };
 
 function Inspector({
@@ -453,6 +466,7 @@ function Inspector({
     landmark: hex.landmark ?? '',
     detail: hex.detail ?? '',
     gmNotes: hex.gmNotes ?? '',
+    difficult: hex.difficult,
   };
   const [form, setForm] = useState(initial);
   const [notes, setNotes] = useState(hex.playerNotes);
@@ -523,6 +537,14 @@ function Inspector({
                 ))}
               </select>
             </Field>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.difficult}
+                onChange={(e) => setForm({ ...form, difficult: e.target.checked })}
+              />
+              Difficult terrain (two Watches to cross)
+            </label>
             <Field label="Landmark" htmlFor="hex-landmark">
               <Input
                 id="hex-landmark"

@@ -248,6 +248,8 @@ export function HexCanvas({
   onSelectObject,
   onPlaceMarker,
   onMoveObject,
+  party,
+  route,
 }: {
   hexes: HexDto[];
   settlementNames: Map<string, string>;
@@ -265,6 +267,10 @@ export function HexCanvas({
   /** Marker tool: place at a position in hex units. */
   onPlaceMarker: (x: number, y: number) => void;
   onMoveObject: (id: string, x: number, y: number) => void;
+  /** The party's hex (TRAVEL-1). */
+  party: Axial | null;
+  /** Planned route from the party, including its start, to draw on the map. */
+  route: Axial[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -508,6 +514,51 @@ export function HexCanvas({
                     onMove={(x, y) => onMoveObject(o.id, x, y)}
                   />
                 ))}
+            </Layer>
+            {/* Travel on top: difficult marks, the planned route and the party. */}
+            <Layer listening={false}>
+              {hexes
+                .filter((h) => h.difficult)
+                .map((h) => {
+                  const { x, y } = axialToPixel(h, SIZE);
+                  return (
+                    <Text
+                      key={`difficult-${hexKey(h)}`}
+                      x={x - SIZE * 0.5}
+                      y={y - SIZE * 0.72}
+                      text="▲▲"
+                      fontSize={10}
+                      fill="#fffaf0"
+                      stroke="#2a2118"
+                      strokeWidth={0.4}
+                    />
+                  );
+                })}
+              {route.length > 1 ? (
+                <Line
+                  points={route.flatMap((h) => {
+                    const { x, y } = axialToPixel(h, SIZE);
+                    return [x, y];
+                  })}
+                  stroke="#8c3b2a"
+                  strokeWidth={4}
+                  dash={[10, 6]}
+                  lineCap="round"
+                  lineJoin="round"
+                  opacity={0.85}
+                />
+              ) : null}
+              {party
+                ? (() => {
+                    const { x, y } = axialToPixel(party, SIZE);
+                    return (
+                      <Group x={x} y={y - SIZE * 0.15}>
+                        <Circle radius={17} fill="#fffaf0" stroke="#4f6b3a" strokeWidth={4} />
+                        <Text text="🐭" x={-12} y={-11} width={24} align="center" fontSize={18} />
+                      </Group>
+                    );
+                  })()
+                : null}
             </Layer>
           </Stage>
         ) : null}
