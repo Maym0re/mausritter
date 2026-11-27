@@ -404,6 +404,32 @@ export const adventureSite = pgTable(
   ],
 );
 
+// ---------- Custom roll tables (docs/rules/tables.md)
+
+/** A GM's own roll table: one entry per face of a single die (TABLE-1). */
+export const customTable = pgTable(
+  'custom_table',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    kind: text('kind').notNull().default('other'),
+    die: text('die').notNull(),
+    entries: jsonb('entries').$type<string[]>().notNull(),
+    version: integer('version').notNull().default(0),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('custom_table_campaign_idx').on(t.campaignId),
+    check('custom_table_name_length', sql`char_length(${t.name}) between 1 and 80`),
+    check('custom_table_kind', sql`${t.kind} in ('encounter', 'rumour', 'other')`),
+    check('custom_table_die', sql`${t.die} in ('d4', 'd6', 'd8', 'd10', 'd12', 'd20')`),
+  ],
+);
+
 // ---------- Notes and handouts (docs/rules/notes.md)
 
 export const NOTE_VISIBILITIES = ['private', 'gm', 'members', 'party'] as const;
@@ -469,5 +495,6 @@ export const schema = {
   asset,
   mapObject,
   adventureSite,
+  customTable,
 };
 export type Schema = typeof schema;

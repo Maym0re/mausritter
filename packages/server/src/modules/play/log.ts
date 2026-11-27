@@ -31,6 +31,7 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'map.revealed': 'table',
   'note.shared': 'table',
   'site.encounter': 'encounter',
+  'table.roll': 'roll',
 };
 
 const ATTR: Record<string, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
@@ -215,6 +216,13 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
       return {
         ...base,
         title: `Encounter table — ${str(p.siteName) ?? 'site'}`,
+        result: num(p.roll),
+        detail: str(p.entry),
+      };
+    case 'table.roll':
+      return {
+        ...base,
+        title: `${str(p.tableName) ?? 'Table'} (${str(p.die) ?? 'd6'})`,
         result: num(p.roll),
         detail: str(p.entry),
       };

@@ -13,7 +13,8 @@ export type AppErrorCode =
   | 'BAD_NOTATION'
   | 'MAP_RULE'
   | 'NOTE_RULE'
-  | 'SITE_RULE';
+  | 'SITE_RULE'
+  | 'TABLE_RULE';
 
 export class AppError extends Error {
   constructor(

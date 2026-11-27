@@ -7,6 +7,7 @@ import { playProcedures } from './modules/play/procedures';
 import { mapProcedures } from './modules/map/procedures';
 import { notesProcedures } from './modules/notes/procedures';
 import { sitesProcedures } from './modules/sites/procedures';
+import { tablesProcedures } from './modules/tables/procedures';
 
 const meProcedures = {
   get: authed.me.get.handler(async ({ context, errors }) => {
@@ -29,6 +30,7 @@ export const router = pub.router({
   map: mapProcedures,
   notes: notesProcedures,
   sites: sitesProcedures,
+  tables: tablesProcedures,
 });
 
 export type Router = typeof router;
