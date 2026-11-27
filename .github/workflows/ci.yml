@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main, rebuild]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Unit tests (with coverage threshold on packages/rules)
+        run: pnpm vitest run --project rules --project contracts --project server-unit --coverage
+      - name: Integration tests (in-memory Postgres)
+        run: pnpm test:integration
+      - name: Migrations are up to date with the schema
+        run: |
+          pnpm db:generate
+          git diff --exit-code -- packages/server/drizzle
+          test -z "$(git status --porcelain -- packages/server/drizzle)"
+      - name: Build web app
+        run: pnpm build
+        env:
+          BETTER_AUTH_SECRET: ci-only-secret-ci-only-secret-ci-only

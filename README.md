@@ -1,87 +1,46 @@
-# Mausritter Campaign Toolkit
+# Burrow — a table companion for Mausritter
 
-Interactive web toolkit for running Mausritter campaigns: hex map builder, character management, time & travel tracker, markers, images overlay and demo access without registration.
+Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps for the Mausritter tabletop RPG.
 
-Live demo / production: https://mausritter.vercel.app/
+> **Status:** rebuild in progress on the `rebuild` branch. The previous app stays on `main` until this one reaches the MVP.
+> Plan, audit and decisions: [`docs/rebuild/`](docs/rebuild/README.md) · ADRs: [`docs/adr/`](docs/adr/README.md) · Working agreement: [`CLAUDE.md`](CLAUDE.md)
 
-## Contents
-- Overview
-- Key Features
-- Tech Stack
-- Getting Started
-- Environment Variables
-- Available Scripts
-- i18n
-- Deployment
-- License
+## What works today (milestone M1)
 
-## Overview
-This application helps GMs and players manage a Mausritter campaign in the browser. It focuses on fast map interaction, lightweight persistence and an accessible demo mode. The UI is optimized for desktop / tablet (mobile WIP).
+- Accounts (email + password, Better Auth, database sessions)
+- Campaigns: create, rename, season, delete; GM/player roles
+- Invites: hashed, expiring, revocable links with optional use limits; join flow; remove member / leave; last-GM protection
+- Live updates (server-sent events) with polling fallback
+- `packages/rules`: dice and saves with injected RNG, SRD 2.3 tables with completeness tests, inventory model (slots, size-2 items, conditions, grit, encumbrance, pip purse), level progression
 
-## Key Features
-- Hex Map Builder (add, edit, label, reveal, random generation helpers)
-- Drag & drop / paste images onto the map (clipboard image pasting supported)
-- Markers system with pointer icons and z-order
-- Character manager & character generator (rules-inspired random generation)
-- Time & Travel tracker (round / turn / watch, weather events)
-- Context menu for quick actions (e.g., paste image)
-- Demo campaign (no auth) for instant trial
-- Dice roller with log & multiple color themes
-- GM / Player role separation (visibility & editing constraints)
-- Persistent notes (player + GM master notes)
-- Clipboard image storage size limits and marker count limits with toasts
+## Structure
 
-## Tech Stack
-- Framework: Next.js (App Router)
-- Language: TypeScript
-- UI: React + Tailwind CSS + custom components
-- Canvas / Rendering: Konva (react-konva)
-- Hex math: honeycomb-grid
-- Auth: NextAuth (GitHub / Google + credentials)
-- ORM / DB: Prisma + (likely PostgreSQL/SQLite depending on deployment)
-- i18n: simple key-based module (src/i18n)
-- Build / Deploy: Vercel
-- Package manager: pnpm
+```
+apps/web            Next.js app (host only: pages + /rpc, /api/auth, /api/realtime)
+packages/rules      pure game rules and SRD data (no I/O)
+packages/contracts  Zod schemas and the oRPC API contract
+packages/server     Drizzle schema + migrations, auth, policy, services, projections
+docs/               rebuild plan, ADRs, glossary, rules specs
+```
 
-## Getting Started
-Install dependencies:
+## Local development
+
+Requirements: Node 22+ and pnpm 10. No database install needed: local dev uses PGlite (Postgres compiled to WebAssembly) stored in `apps/web/.data/`.
+
 ```bash
 pnpm install
-```
-Run development server:
-```bash
-pnpm dev
-```
-Open http://localhost:3000
-
-Generate Prisma client (after editing schema):
-```bash
-pnpm prisma generate
-```
-Run initial seed (optional demo data):
-```bash
-pnpm ts-node prisma/seed.ts
+cp apps/web/.env.example apps/web/.env.local   # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
+pnpm dev                                      # http://localhost:3000
+pnpm test && pnpm test:integration
 ```
 
-## Available Scripts
-- pnpm dev – start dev server
-- pnpm build – production build
-- pnpm start – run built app
-- pnpm lint – lint sources
-- pnpm prisma generate – regenerate Prisma client
-- pnpm prisma migrate dev – create/apply migrations
+## Deployment (Vercel + Neon)
 
-## i18n
-Currently English keys; structure allows extension. To add another language create a file similar to en.ts and update i18n/index.ts export logic.
+1. Vercel project: set the root directory to `apps/web` (framework: Next.js, install command `pnpm install`).
+2. Environment: `DATABASE_URL` (Neon connection string), `BETTER_AUTH_SECRET`, `APP_URL` (public origin).
+3. Apply migrations before promoting a deployment: `DATABASE_URL=<neon url> pnpm db:migrate` (drizzle-kit; not yet exercised against Neon — verify on a Neon branch first).
+4. Realtime across serverless instances needs the hosted broker adapter (ADR 0007); until then clients poll every 15 s.
 
-Refer to prisma/schema.prisma for authoritative definitions.
+## Licence notices
 
-## Deployment
-Deployed via Vercel (build: next build). Ensure DATABASE_URL and NEXTAUTH secrets configured in project settings. For production OAuth, set provider callback URLs to your Vercel domain.
-
-
-## License
-Insert chosen license (e.g., MIT) here. If using Mausritter IP, respect original game licensing; this toolkit is fan-made and unaffiliated.
-
----
-Feel free to open issues for bugs, feature suggestions or performance regressions.
+See [`NOTICE.md`](NOTICE.md). Burrow is an independent production and is not affiliated with Losing Games. Mausritter is copyright Losing Games; SRD content is used under CC BY 4.0.

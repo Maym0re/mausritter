@@ -1,0 +1,13 @@
+# Architecture Decision Records
+
+One file per decision; supersede rather than edit accepted ADRs.
+
+- [0001 — Clean rebuild with a salvage list](0001-clean-rebuild.md) — Accepted (2026-11-27)
+- [0002 — pnpm monorepo and dependency rules](0002-monorepo-and-boundaries.md) — Accepted
+- [0003 — Next.js + React, used as a host](0003-nextjs-react-host.md) — Accepted (decision Q-A1)
+- [0004 — oRPC contract-first API with intent commands and typed errors](0004-orpc-contract-first.md) — Accepted
+- [0005 — PostgreSQL + Drizzle with committed SQL migrations](0005-postgres-drizzle.md) — Accepted (Q-A2: Drizzle)
+- [0006 — Better Auth with database sessions](0006-better-auth.md) — Accepted
+- [0007 — Notification-only realtime behind a port](0007-realtime-notifications.md) — Accepted; production broker pending (spike S-5)
+- [0008 — Reference data in code, with SRD attribution](0008-reference-data-in-code.md) — Accepted
+- [0009 — Injected randomness; server-authoritative shared rolls](0009-randomness.md) — Accepted
