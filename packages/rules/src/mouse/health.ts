@@ -1,6 +1,6 @@
 import type { Rng } from '../dice/rng';
 import { err, ok, type Result } from '../result';
-import { MOUSE_LAYOUT } from '../inventory/model';
+import { MOUSE_LAYOUT, type SlotLayout } from '../inventory/model';
 import { addEntry } from '../inventory/operations';
 import type { Attribute, MouseState } from './model';
 
@@ -54,12 +54,13 @@ export function resolveStrSave(
   passed: boolean,
   newId: () => string,
   level = state.level,
+  layout: SlotLayout = MOUSE_LAYOUT,
 ): MouseState {
   if (passed || state.status === 'dead') return state;
   const added = addEntry(
     state.inventory,
     { id: newId(), kind: 'condition', conditionKey: 'injured', slots: [] },
-    { layout: MOUSE_LAYOUT, level },
+    { layout, level },
   );
   return { ...state, status: 'incapacitated', inventory: added.ok ? added.value : state.inventory };
 }

@@ -1,7 +1,7 @@
 import type { Rng } from '../dice/rng';
 import { err, ok, type Result } from '../result';
 import { rollOnTable } from '../tables/engine';
-import { MOUSE_LAYOUT, type ItemEntry } from '../inventory/model';
+import { MOUSE_LAYOUT, type ItemEntry, type SlotLayout } from '../inventory/model';
 import { addEntry } from '../inventory/operations';
 import { itemFromTemplate } from '../inventory/catalog';
 import { SPELLS, SPELLS_BY_KEY, type Spell } from '../srd/magic';
@@ -67,11 +67,11 @@ export function remainingUsage(entry: Pick<ItemEntry, 'usage' | 'maxUsage'>): nu
 }
 
 /** Adds a Drained condition (to a free slot, or carried if none is free). */
-function addDrained(state: MouseState, newId: () => string): MouseState {
+function addDrained(state: MouseState, newId: () => string, layout: SlotLayout): MouseState {
   const added = addEntry(
     state.inventory,
     { id: newId(), kind: 'condition', conditionKey: 'drained', slots: [] },
-    { layout: MOUSE_LAYOUT, level: state.level },
+    { layout, level: state.level },
   );
   return added.ok ? { ...state, inventory: added.value } : state;
 }
@@ -84,6 +84,7 @@ export function castSpell(
   input: { entryId: string; power: number; dice?: readonly number[] },
   rng: Rng,
   newId: () => string,
+  layout: SlotLayout = MOUSE_LAYOUT,
 ): Result<CastOutcome, CastError> {
   const found = findSpell(state, input.entryId);
   if (!found.ok) return found;
@@ -124,7 +125,7 @@ export function castSpell(
     },
   };
   const autoDrained = sixes > 0 && wil === 0;
-  if (autoDrained) next = addDrained(next, newId);
+  if (autoDrained) next = addDrained(next, newId, layout);
 
   const srd = spell.spellKey ? SPELLS_BY_KEY.get(spell.spellKey) : undefined;
   return ok({
@@ -146,8 +147,13 @@ export function castSpell(
 }
 
 /** MAGIC-5: resolve the WIL save after a miscast. Failure adds Drained. */
-export function resolveMiscast(state: MouseState, passed: boolean, newId: () => string): MouseState {
-  return passed ? state : addDrained(state, newId);
+export function resolveMiscast(
+  state: MouseState,
+  passed: boolean,
+  newId: () => string,
+  layout: SlotLayout = MOUSE_LAYOUT,
+): MouseState {
+  return passed ? state : addDrained(state, newId, layout);
 }
 
 /** MAGIC-6: the recharge requirement was met; clear all usage dots. */

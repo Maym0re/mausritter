@@ -1,4 +1,4 @@
-"""Step 2: write packages/rules/src/srd/{character,magic,seasons,encounters,hexcrawl,settlements}.ts
+"""Step 2: write packages/rules/src/srd/{character,magic,seasons,encounters,hexcrawl,settlements,hirelings}.ts
 from tables.json. Tables are located by their line number in SRD 2.3 (see generate.sh, which checks the version).
 
 Usage: python3 emit.py <tables.json> <out-dir>
@@ -110,4 +110,15 @@ s += table('SETTLEMENT_NAME_SEEDS','settlement-name-seeds','d12',[(*rng(r[0]), f
 s += "export type TavernSeed = { readonly nameA: string; readonly nameB: string; readonly specialty: string };\n"
 s += table('TAVERNS','taverns','d12',[(*rng(r[0]), f"{{ nameA: {js(clean(r[1]))}, nameB: {js(clean(r[2]))}, specialty: {js(clean(r[3]))} }}") for r in tv['rows']],'Hexcrawl toolbox › Mouse settlements › Taverns and inns','TavernSeed')
 open(f"{out}/settlements.ts","w").write(s)
+# ---------- hirelings.ts
+hr = find(575)
+def wage(cell):
+    m = re.fullmatch(r'(\d+)p', cell.strip()); return int(m.group(1))
+s = HDR + "\n/** SRD \"Recruiting hirelings\": how many are looking for work (`number`, a die) and wages per day in pips. */\n"
+s += "export type HirelingType = { readonly key: string; readonly name: string; readonly number: string; readonly wage: number };\n\n"
+s += "export const HIRELING_TYPES: readonly HirelingType[] = [\n"
+s += "".join(f"  {{ key: {js(slug(r[0]))}, name: {js(clean(r[0]))}, number: {js(r[1].strip())}, wage: {wage(r[2])} }},\n" for r in hr['rows'])
+s += "];\n\nexport const HIRELING_TYPES_BY_KEY: ReadonlyMap<string, HirelingType> = new Map(HIRELING_TYPES.map((t) => [t.key, t]));\n"
+open(f"{out}/hirelings.ts","w").write(s)
+
 print("emitted")
