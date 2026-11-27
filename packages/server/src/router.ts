@@ -3,6 +3,7 @@ import { user } from './db/schema';
 import { authed, pub } from './orpc';
 import { campaignProcedures, inviteProcedures } from './modules/campaigns/procedures';
 import { characterProcedures } from './modules/characters/procedures';
+import { playProcedures } from './modules/play/procedures';
 
 const meProcedures = {
   get: authed.me.get.handler(async ({ context, errors }) => {
@@ -21,6 +22,7 @@ export const router = pub.router({
   campaign: campaignProcedures,
   invite: inviteProcedures,
   character: characterProcedures,
+  play: playProcedures,
 });
 
 export type Router = typeof router;

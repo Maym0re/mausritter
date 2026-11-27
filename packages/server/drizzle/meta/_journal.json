@@ -15,6 +15,13 @@
       "when": 1795812041138,
       "tag": "0001_characters",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795812937188,
+      "tag": "0002_clock",
+      "breakpoints": true
     }
   ]
 }

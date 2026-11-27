@@ -87,10 +87,18 @@ export const campaign = pgTable(
     season: text('season').notNull().default('spring'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     version: integer('version').notNull().default(0),
+    /** Session clock (docs/rules/time.md): total Turns elapsed and the current exploration mode. */
+    elapsedTurns: integer('elapsed_turns').notNull().default(0),
+    clockMode: text('clock_mode').notNull().default('site'),
+    /** Weather rolled for `weatherDay` (null until first rolled). */
+    weatherDay: integer('weather_day'),
+    weatherText: text('weather_text'),
+    weatherPoor: boolean('weather_poor').notNull().default(false),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [
+    check('campaign_clock', sql`${t.elapsedTurns} >= 0 and ${t.clockMode} in ('site', 'wilderness')`),
     check('campaign_name_length', sql`char_length(${t.name}) between 1 and 80`),
     check(
       'campaign_description_length',

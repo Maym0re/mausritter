@@ -1,0 +1,185 @@
+import { and, desc, eq, inArray, lt } from 'drizzle-orm';
+import type { LogEntryDto } from '@mausritter/contracts';
+import type { Db, Tx } from '../../db/client';
+import { campaignLog, character, user } from '../../db/schema';
+
+type Conn = Db | Tx;
+type LogRow = typeof campaignLog.$inferSelect;
+
+/** Log types shown in the campaign log, mapped to a display kind. Other entries are audit-only. */
+const SHOWN: Record<string, LogEntryDto['kind']> = {
+  roll: 'roll',
+  save: 'save',
+  luck: 'luck',
+  reaction: 'reaction',
+  encounter: 'encounter',
+  weather: 'weather',
+  clock: 'clock',
+  'character.created': 'character',
+  'character.damaged': 'character',
+  'character.str-save': 'character',
+  'character.rest': 'character',
+  'member.joined': 'table',
+};
+
+const ATTR: Record<string, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
+
+type P = Record<string, unknown>;
+const num = (v: unknown) => (typeof v === 'number' ? v : null);
+const str = (v: unknown) => (typeof v === 'string' ? v : null);
+
+/** Turns a raw log row into a display line. Unknown payload shapes degrade to a generic line. */
+export function describe(row: LogRow, actorName: string | null, characterName: string | null): LogEntryDto {
+  const p = row.payload as P;
+  const base = {
+    id: row.id,
+    at: row.at.toISOString(),
+    kind: SHOWN[row.type] ?? 'table',
+    actorName,
+    hidden: row.visibility === 'gm',
+    detail: null as string | null,
+    result: null as number | null,
+    tone: 'neutral' as LogEntryDto['tone'],
+  };
+  const who = characterName ?? 'A mouse';
+  switch (row.type) {
+    case 'roll': {
+      const dice = Array.isArray(p.dice) ? (p.dice as number[]) : [];
+      return {
+        ...base,
+        title: `${str(p.label) ?? 'Roll'}: ${str(p.notation) ?? ''}`,
+        result: num(p.total),
+        detail: dice.length ? dice.join(', ') : null,
+      };
+    }
+    case 'save': {
+      const rolls = Array.isArray(p.rolls) ? (p.rolls as number[]) : [];
+      const mode =
+        p.mode === 'advantage' ? ' with Advantage' : p.mode === 'disadvantage' ? ' with Disadvantage' : '';
+      return {
+        ...base,
+        title: `${str(p.characterName) ?? who}: ${ATTR[String(p.attribute)] ?? ''} save${mode}${p.label ? ` (${String(p.label)})` : ''}`,
+        result: num(p.used),
+        detail: `${rolls.join(' & ')} vs ${num(p.target) ?? '?'} → ${p.success ? 'success' : 'failure'}`,
+        tone: p.success ? 'good' : 'bad',
+      };
+    }
+    case 'luck':
+      return {
+        ...base,
+        title: `${str(p.label) ?? 'Luck'} (${num(p.chance) ?? '?'}-in-6)`,
+        result: num(p.roll),
+        detail: p.happens ? 'It happens' : 'It doesn’t happen',
+        tone: p.happens ? 'good' : 'neutral',
+      };
+    case 'reaction':
+      return {
+        ...base,
+        title: `Reaction: ${str(p.label) ?? '?'}`,
+        result: num(p.roll),
+        detail: str(p.prompt),
+      };
+    case 'encounter': {
+      const result = str(p.result);
+      const text =
+        result === 'encounter'
+          ? `Encounter!${num(p.hour) ? ` In hour ${num(p.hour)}.` : ''}`
+          : result === 'omen'
+            ? 'An omen — signs of an encounter'
+            : 'All quiet';
+      return {
+        ...base,
+        title: 'Encounter check',
+        result: num(p.roll),
+        detail: text,
+        tone: result === 'none' ? 'neutral' : 'bad',
+      };
+    }
+    case 'weather':
+      return {
+        ...base,
+        title: `Day ${num(p.day) ?? '?'}: ${str(p.text) ?? '?'}`,
+        result: num(p.roll),
+        detail: p.poor ? 'Poor weather: STR save per Watch of travel, or Exhausted' : null,
+        tone: p.poor ? 'bad' : 'neutral',
+      };
+    case 'clock':
+      return { ...base, title: `Time passes: +${num(p.by) ?? '?'} Turns`, detail: str(p.reading) };
+    case 'character.created':
+      return { ...base, title: `${str(p.name) ?? who} joins the party` };
+    case 'character.damaged': {
+      const total = (num(p.hpLost) ?? 0) + (num(p.strLost) ?? 0);
+      const parts = [
+        num(p.prevented) ? `${num(p.prevented)} stopped by armour` : null,
+        num(p.strLost) ? `${num(p.strLost)} to STR` : null,
+      ].filter(Boolean);
+      return {
+        ...base,
+        title: p.died ? `${who} has died` : `${who} takes ${total} damage`,
+        detail: parts.join(', ') || null,
+        tone: 'bad',
+      };
+    }
+    case 'character.str-save':
+      return {
+        ...base,
+        title: p.passed ? `${who} passes the STR save` : `${who} fails the STR save — Injured`,
+        tone: p.passed ? 'good' : 'bad',
+      };
+    case 'character.rest':
+      return {
+        ...base,
+        title: `${who} takes a ${str(p.kind) ?? ''} rest`,
+        detail: num(p.restored) !== null ? `restored ${num(p.restored)}` : null,
+        tone: 'good',
+      };
+    case 'member.joined':
+      return { ...base, title: `${actorName ?? 'Someone'} joined the table` };
+    default:
+      return { ...base, title: row.type };
+  }
+}
+
+export async function listLog(
+  db: Conn,
+  campaignId: string,
+  opts: { includeHidden: boolean; before?: number; limit: number },
+): Promise<LogEntryDto[]> {
+  const conditions = [eq(campaignLog.campaignId, campaignId), inArray(campaignLog.type, Object.keys(SHOWN))];
+  if (!opts.includeHidden) conditions.push(eq(campaignLog.visibility, 'all'));
+  if (opts.before) conditions.push(lt(campaignLog.id, opts.before));
+  const rows = await db
+    .select({ row: campaignLog, actorName: user.name })
+    .from(campaignLog)
+    .leftJoin(user, eq(user.id, campaignLog.actorUserId))
+    .where(and(...conditions))
+    .orderBy(desc(campaignLog.id))
+    .limit(opts.limit);
+  const ids = [
+    ...new Set(
+      rows.map((r) => (r.row.payload as P).characterId).filter((v): v is string => typeof v === 'string'),
+    ),
+  ];
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const chars = await db
+      .select({ id: character.id, name: character.name })
+      .from(character)
+      .where(inArray(character.id, ids));
+    for (const c of chars) names.set(c.id, c.name);
+  }
+  return rows.map((r) =>
+    describe(r.row, r.actorName, names.get(String((r.row.payload as P).characterId)) ?? null),
+  );
+}
+
+export async function getLogEntry(db: Conn, id: number): Promise<LogEntryDto | null> {
+  const rows = await db
+    .select({ row: campaignLog, actorName: user.name })
+    .from(campaignLog)
+    .leftJoin(user, eq(user.id, campaignLog.actorUserId))
+    .where(eq(campaignLog.id, id))
+    .limit(1);
+  const r = rows[0];
+  return r ? describe(r.row, r.actorName, null) : null;
+}

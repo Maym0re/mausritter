@@ -10,4 +10,5 @@ export * from './inventory/catalog';
 export * from './mouse/model';
 export * from './mouse/create';
 export * from './mouse/health';
+export * from './time/clock';
 export * as srd from './srd';

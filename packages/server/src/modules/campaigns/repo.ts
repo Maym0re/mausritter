@@ -221,13 +221,17 @@ export async function appendLog(
     visibility?: 'all' | 'gm';
     at: Date;
   },
-): Promise<void> {
-  await tx.insert(campaignLog).values({
-    campaignId: entry.campaignId,
-    actorUserId: entry.actorUserId,
-    type: entry.type,
-    payload: entry.payload ?? {},
-    visibility: entry.visibility ?? 'all',
-    at: entry.at,
-  });
+): Promise<number> {
+  const rows = await tx
+    .insert(campaignLog)
+    .values({
+      campaignId: entry.campaignId,
+      actorUserId: entry.actorUserId,
+      type: entry.type,
+      payload: entry.payload ?? {},
+      visibility: entry.visibility ?? 'all',
+      at: entry.at,
+    })
+    .returning({ id: campaignLog.id });
+  return rows[0]!.id;
 }
