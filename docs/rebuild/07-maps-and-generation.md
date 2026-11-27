@@ -28,7 +28,7 @@ flowchart LR
     TE[tables/engine.ts<br/>RollTable, d66, 2d6-keep-low…]
     SRD[srd/hexcrawl.ts · srd/settlement.ts<br/>data]
   end
-  subgraph server["apps/server/modules/world"]
+  subgraph server["packages/server/modules/world"]
     WS[service: generate, edit, reveal]
     WP[projections: GM vs player]
     WR[repo: hex_map, hex, settlement, map_object]
@@ -37,7 +37,7 @@ flowchart LR
     MR[MapRenderer<br/>Konva stage, layers]
     MT[tools: select, add-hex, paint terrain,<br/>reveal brush, marker, image, measure]
     MI[Inspector panel<br/>hex details + reroll buttons]
-    MS["MapStore (signals)"]
+    MS["map store (Zustand) + TanStack Query data"]
   end
   HG --> HC & TE & SRD
   WS --> HG
@@ -88,7 +88,7 @@ Enforced by server projections (`toPlayerHexDto`), covered by authorization test
 
 ### 2.5 Rendering
 
-* **Konva**, used imperatively from an Angular component. Signals drive a diff-and-patch of nodes rather than recreating the scene.
+* **react-konva**, ported from the current `HexGridCanvas` rendering pieces but split into small components (`TerrainLayer`, `OverlayLayer`, `ObjectsLayer`, `LabelsLayer`) fed by selectors, so a hover or selection change re-renders only the overlay. Hexes are memoised per `(q, r, version)`.
 * Layers: `terrain` (static, `cache()`d to a bitmap and rebuilt only on terrain changes) · `overlay` (selection, hover, fog) · `objects` (markers, images) · `labels`.
 * One `Shape` per hex with a custom `sceneFunc` drawing the clipped tile pattern (`fillPatternImage`), instead of a Group plus clip per hex.
 * Hover highlight on the overlay layer only, so hovering never re-renders terrain.

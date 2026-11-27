@@ -16,7 +16,7 @@ flowchart TB
     HEX[hex coords & generation]
     SETTLE[settlement & site generators]
   end
-  subgraph Server["apps/server — modules (one folder each)"]
+  subgraph Server["packages/server — modules (one folder each), mounted by Next.js route handlers"]
     ID[identity<br/>Better Auth]
     CAMP[campaigns<br/>membership, invites, policy]
     CHR[characters]
@@ -266,7 +266,7 @@ The same `character` table with `kind = 'hireling'` (6 slots: 2 paw, 2 body, 2 p
 ## 8. Permission policy (single module, unit-tested)
 
 ```ts
-// apps/server/src/modules/campaigns/policy.ts
+// packages/server/src/modules/campaigns/policy.ts
 export const can = {
   viewCampaign: (m: Member | null) => m !== null,
   editCampaign: (m) => m?.role === 'gm',

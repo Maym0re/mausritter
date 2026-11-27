@@ -2,30 +2,33 @@
 
 ## 1. What actually needs to be live?
 
-A Mausritter table is 1 GM + 2–5 players, usually in the same room or on a voice call. The app supplements the conversation; it does not replace it. Latency targets are therefore "feels immediate" (< 1 s), not game-loop real time.
+A Mausritter table is 1 GM + 2–5 players, usually in the same room or on a voice call. The app supplements the conversation; it does not replace it. Latency targets are therefore "feels immediate" (< 1–2 s), not game-loop real time.
 
 | Interaction | Who writes → who reads | Frequency during play | Needs push? | Mechanism |
 |---|---|---|---|---|
-| Shared dice roll / save result in the log | anyone → everyone | High (dozens per session) | **Yes**, the point is everyone seeing it | SSE event + log append |
-| GM applies damage or a condition to a mouse | GM → owner + party | Medium | **Yes** | SSE `character.updated` → refetch sheet |
-| Player changes own inventory / HP | player → GM dashboard | Medium | **Yes** (GM dashboard) | SSE |
-| GM reveals hexes / edits a revealed hex | GM → players | Medium | **Yes** | SSE `map.updated` → refetch changed hexes |
-| Clock advanced, weather rolled, encounter check | GM → everyone | Medium | Yes | SSE `campaign.updated` |
+| Shared dice roll / save result in the log | anyone → everyone | High (dozens per session) | **Yes**, the point is everyone seeing it | Realtime event + log append |
+| GM applies damage or a condition to a mouse | GM → owner + party | Medium | **Yes** | `character.updated` → refetch sheet |
+| Player changes own inventory / HP | player → GM dashboard | Medium | **Yes** (GM dashboard) | Realtime event |
+| GM reveals hexes / edits a revealed hex | GM → players | Medium | **Yes** | `map.updated` → refetch changed hexes |
+| Clock advanced, weather rolled, encounter check | GM → everyone | Medium | Yes | `campaign.updated` |
 | GM prepares hidden content (unrevealed hexes, GM notes) | GM → nobody | Low | No | — |
-| Campaign settings, membership changes | GM → members | Rare | Nice to have | SSE or refetch on focus |
+| Campaign settings, membership changes | GM → members | Rare | Nice to have | Realtime event or refetch on focus |
 | Character creation, notes editing | single user | Rare | No | Plain request/response |
 | Cursor sharing, collaborative text editing | — | — | **Not needed** | — |
 
 Conclusion: a **server → client notification channel** plus ordinary HTTP commands is sufficient. Nothing requires client-to-client streaming, CRDTs or a game server.
 
-## 2. Options
+## 2. Options on the chosen stack (Next.js on Vercel)
+
+Vercel functions can stream responses, but only for a bounded time (300 s on Hobby, up to 800 s on Pro by default, per Vercel's limits page). Each function instance also has its own memory. An in-process event bus therefore cannot fan out between instances: the publisher and the subscriber's stream usually run in different instances. A shared broker is required.
 
 | Option | Pros | Cons | Verdict |
 |---|---|---|---|
-| Polling (e.g. every 3–5 s for an active campaign) | Trivial, works on serverless | Wasteful, laggy for dice, battery on phones | Fallback only (e.g. if SSE is blocked by a proxy) |
-| **Server-Sent Events** from the API process | One-way push is exactly the need; HTTP/1.1 and HTTP/2 friendly; native `EventSource` auto-reconnect and `Last-Event-ID`; trivial in Hono | Needs a long-running server (not Vercel functions); one connection per tab | ✅ **Chosen** |
-| WebSockets | Bidirectional | Commands already go over HTTP; more moving parts (heartbeats, auth upgrade, reconnection) | Not needed |
-| Managed real-time (Ably, Pusher, Supabase Realtime, Liveblocks) | Works with serverless hosting | Third service, cost, data leaves your stack; authz on channels to configure | Only if you choose Option A hosting |
+| Polling (TanStack Query `refetchInterval` 3–5 s while a campaign is open) | Zero infrastructure | Laggy dice, wasted requests, phone battery | Fallback and early stopgap |
+| **Upstash Realtime** (Redis streams + SSE from a Next route handler; Zod-typed events; message history) | Built for Next.js on Vercel; works with Fluid compute; history enables resume; one more free-tier service, no new SDK paradigm | Newer library (validate in spike S-5); vendor | ✅ **Chosen** |
+| Ably / Pusher Channels | Mature, generous free tiers, presence built in | Channel auth to configure; another vendor's SDK on the client | Fallback if S-5 fails |
+| Self-hosted SSE (Next.js `output: 'standalone'` in a container on Fly.io/Railway, in-process bus) | No broker; simplest code | Leaves Vercel; you run the server | Keep possible via the `RealtimePublisher` interface |
+| WebSockets | Bidirectional | Commands already go over HTTP; unsupported on Vercel functions | Not needed |
 
 ## 3. Design
 
@@ -33,48 +36,54 @@ Conclusion: a **server → client notification channel** plus ordinary HTTP comm
 sequenceDiagram
   participant GM as GM browser
   participant P as Player browser
-  participant S as API (Hono)
+  participant RT as /api/realtime (route handler)
+  participant RPC as /rpc (oRPC)
   participant DB as Postgres
-  P->>S: GET /campaigns/:id/events (EventSource, cookie auth)
-  S->>S: verify membership, register subscriber {campaignId, member, role}
-  S-->>P: event: hello {serverVersion, lastLogId}
-  GM->>S: POST rpc character.applyDamage
-  S->>DB: tx: update character, insert campaign_log (id=812)
-  S->>S: bus.publish({id:812, type:'character.updated', characterId, version:17, visibility:'all'})
-  S-->>P: id: 812 / event: character.updated / data: {characterId, version:17}
-  P->>S: rpc character.getSheet (if version > local)
-  S-->>P: CharacterSheetDto (role projection)
+  participant R as Upstash Redis stream
+  P->>RT: subscribe campaign:{id} (cookie auth)
+  RT->>RT: verify membership → allowed channels: campaign:{id}, campaign:{id}:gm if GM
+  RT-->>P: SSE stream (reconnects with last event id)
+  GM->>RPC: character.applyDamage
+  RPC->>DB: tx: update character, insert campaign_log (id=812)
+  RPC->>R: publish campaign:{id} {logId:812, type:'character.updated', characterId, version:17}
+  R-->>RT: new message
+  RT-->>P: event character.updated
+  P->>RPC: character.getSheet (TanStack Query invalidation, if version > cached)
+  RPC-->>P: CharacterSheetDto (role projection)
 ```
 
 Rules:
 
-1. **Events are notifications, not data.** They carry `{type, campaignId, entityId, version}` and never payloads, except log entries that are visible to everyone. The client refetches through the normal, projected, authorised query, so the SSE channel cannot leak GM-only fields.
-2. **Visibility filter at fan-out.** Events marked `visibility: 'gm'` (e.g. GM edited an unrevealed hex) are delivered only to GM subscribers.
-3. **Ordering and resume.** Event ids are `campaign_log.id` (bigserial). On reconnect, the browser sends `Last-Event-ID`. The server replays later log rows for that campaign if there are few (≤ 200), otherwise sends `resync`, which makes the client refetch its active views. Events not backed by log rows (rare) use `resync` semantics too.
-4. **Heartbeat** comment every 20–25 s to keep proxies from closing the stream. The client shows a subtle "reconnecting…" pill.
-5. **Single instance first.** An in-memory `Map<campaignId, Set<Subscriber>>`. If you ever run more than one instance, publish via Postgres `NOTIFY campaign_events, '<json>'` and have every instance `LISTEN`. That needs one direct (non-pooled) Postgres connection per instance, which Neon supports.
-6. **Presence (P2).** The subscriber registry yields "who is online"; broadcast `presence.changed`.
+1. **Events are notifications, not data.** They carry `{type, campaignId, entityId, version, logId}`, plus full payloads only for log entries visible to everyone. The client refetches through the normal, projected, authorised query, so the realtime channel cannot leak GM-only fields.
+2. **Channels per audience:** `campaign:{id}` for everyone, `campaign:{id}:gm` for GM-only events (e.g. "GM edited an unrevealed hex"). The subscribe handler authorises channels by role.
+3. **Client handling:** one `useCampaignEvents(campaignId)` hook maps event types to TanStack Query keys and calls `invalidateQueries`; the dice log appends directly.
+4. **Ordering and resume:** stream history covers short disconnects. After a longer gap, or on `visibilitychange` back to visible, the client invalidates every campaign query (`resync`). `campaign_log.id` stays the canonical order for the log UI.
+5. **Publish after commit**, outside the DB transaction. If publishing fails, log it and continue: the data is safe, and clients converge on the next focus refetch.
+6. **Abstraction:** `packages/server` depends on `interface RealtimePublisher { publish(channel, event): Promise<void> }`. Swapping Upstash for Ably, Pusher or an in-process bus (if you self-host) touches one adapter and the client hook.
+7. **Presence (P2):** "who is online" via the realtime provider's features or a heartbeat key in Redis with TTL.
 
 ## 4. Consistency model
 
 * **Server-authoritative state.** Clients never send "the new state of X"; they send commands. The server applies them to the latest row inside a transaction (see [04 §6](04-domain-model.md#6-concurrency)).
-* **Optimistic UI** for the acting user's own commands, computed with the same `rules` functions, then reconciled with the server response. Rollback plus message on error.
-* **Version check** only where blind overwrite would lose someone's text (notes, multi-field forms): `VERSION_CONFLICT` → the UI reloads and highlights the field.
-* **Idempotency** for retries over flaky mobile connections: commands carry a client-generated `commandId` (UUID). The server keeps recent ids in `campaign_log.payload` and returns the original result for a duplicate within ~10 minutes. This is P2: the MVP can tolerate rare duplicates.
+* **Optimistic UI** for the acting user's own commands (TanStack Query `onMutate`), computed with the same `rules` functions, then reconciled with the server response. Rollback plus message on error.
+* **Version check** only where blind overwrite would lose someone's text (notes, multi-field forms): `VERSION_CONFLICT` → refetch and highlight.
+* **Idempotency** for retries over flaky mobile connections: commands carry a client-generated `commandId`; the server returns the original result for a duplicate within ~10 minutes. P2: the MVP can tolerate rare duplicates.
 * **Dice:** authoritative shared rolls happen on the server with crypto RNG. "Rolled physical dice" entries are logged as manual. The log is append-only; the GM can hide (not delete) entries.
 
 ## 5. Failure and recovery behaviour
 
 | Situation | Behaviour |
 |---|---|
-| Player's phone sleeps, wakes 10 min later | `EventSource` reconnects with `Last-Event-ID` → replay or `resync` → views refetch. Also refetch on `visibilitychange`. |
-| Server restarts (deploy) | All streams drop; clients reconnect with backoff; `hello.serverVersion` differs → "new version — reload" banner if the build changed. |
-| Two users edit the same mouse | Intent commands serialise on the row lock; both apply. Text edits → version conflict for the second. |
-| GM offline | Players keep working on their own sheets; nothing depends on GM presence. |
-| Network down at the table | P3: read-only cached sheet (service worker). Writes queue only if you implement idempotent commands first. |
+| Player's phone sleeps, wakes 10 min later | SSE reconnects; on `visibilitychange` the client invalidates campaign queries → fresh state |
+| Streaming function hits its max duration | The connection closes and `EventSource` reconnects transparently; history fills the gap |
+| Redis/realtime provider outage | No live updates; the UI shows "live updates paused" and falls back to polling every 10 s; writes still succeed |
+| New deployment | Clients reconnect to the new deployment; an `X-App-Version` mismatch shows "new version — reload" |
+| Two users edit the same mouse | Intent commands serialise on the row lock; both apply. Text edits → version conflict for the second |
+| GM offline | Players keep working on their own sheets; nothing depends on GM presence |
+| Network down at the table | P3: read-only cached sheet (service worker). Queued writes only after idempotent commands exist |
 
 ## 6. Testing multiplayer behaviour
 
-* Unit: the bus filters by visibility and campaign.
-* Integration: two subscribers with different roles; a GM-only edit must not produce an event for the player; event ids are monotonic per campaign.
-* E2E (Playwright, two browser contexts): GM reveals a hex → the player sees it within 2 s; the player moves an item → the GM dashboard updates; the player's network payloads never contain a GM-notes sentinel string.
+* Unit: event → query-key mapping; channel authorisation by role.
+* Integration: a GM-only edit publishes only to the `:gm` channel (fake publisher records calls); publish happens after commit only.
+* E2E (Playwright, two browser contexts, against a preview deployment with a real Upstash dev database): GM reveals a hex → the player sees it within 2 s; the player moves an item → the GM dashboard updates; the player's network payloads never contain a GM-notes sentinel string.

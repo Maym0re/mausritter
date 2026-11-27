@@ -13,9 +13,9 @@ Planning documents for rebuilding the Mausritter companion app. This is an **inv
 3. **Broken flows.** Player hex notes always fail (silently). Generating a settlement breaks the whole hex save. Fields can't be cleared. Random generators deviate from the SRD tables.
 4. **Type safety is an illusion.** 2,256 generated schema files back 3 type imports; no request is validated at runtime; the frontend hand-copies ORM response shapes.
 
-**Recommendation.** **Rebuild cleanly**, using the current app as a product reference and an explicit salvage list (verified SRD tables, hex art if licence-clean, map interaction patterns, dice integration). Target architecture: a **TypeScript monorepo** with a pure, fully tested **`rules` package**; a **`contracts` package** (Zod + oRPC, contract-first, typed errors, no codegen); an **Angular SPA**; a **Hono/Node API** with Drizzle on **PostgreSQL**, **Better Auth**, and **SSE** for live updates; deployed as **one container**. The MVP is "run one real session": mice and inventory first, then the GM table and clock, then the hexcrawl with real fog of war.
+**Recommendation.** **Rebuild cleanly**, using the current app as a product reference and an explicit salvage list (verified SRD tables, hex art if licence-clean, map interaction patterns, dice integration). Target architecture: a **TypeScript monorepo** with a pure, fully tested **`rules` package**; a **`contracts` package** (Zod + oRPC, contract-first, typed errors, no codegen); a framework-free **`server` package** (procedures → services → repositories → role-based projections) with Drizzle on **PostgreSQL** and **Better Auth**; and **Next.js + React** (decided 2026‑11‑27) as the host and UI, with TanStack Query and notification-only live updates via a managed SSE channel (Upstash Realtime) on **Vercel**. The MVP is "run one real session": mice and inventory first, then the GM table and clock, then the hexcrawl with real fog of war.
 
-**Before anything else:** patch or freeze the live app's campaign update endpoint (C1), and dump the production database. Both need your go-ahead.
+**Done 2026‑11‑27:** the live app's campaign update endpoint (C1) is patched and deployed (`6c25c22`). **Still to do before the rebuild:** dump the production database.
 
 ## Documents
 
@@ -29,8 +29,8 @@ Planning documents for rebuilding the Mausritter companion app. This is an **inv
 | 6 | Mausritter ruleset coverage matrix (+ licensing) | [03-ruleset-coverage.md](03-ruleset-coverage.md) |
 | 7 | Domain model and proposed boundaries | [04-domain-model.md](04-domain-model.md) |
 | 8 | Rewrite strategy comparison and recommendation | [05 §1](05-strategy-and-architecture.md#1-rewrite-strategy) |
-| 9 | Technology stack comparison | [05 §2](05-strategy-and-architecture.md#2-technology-options) |
-| 10 | Recommended target architecture | [05 §3](05-strategy-and-architecture.md#3-recommended-target-architecture) |
+| 9 | Technology stack comparison | [05 §2](05-strategy-and-architecture.md#2-technology-options-for-the-record) |
+| 10 | Recommended target architecture | [05 §3](05-strategy-and-architecture.md#3-target-architecture) |
 | 11 | Proposed database and entity model | [04 §7](04-domain-model.md#7-proposed-data-model-postgresql) |
 | 12 | End-to-end type-safety strategy | [06-type-safety.md](06-type-safety.md) |
 | 13 | Map and procedural generation strategy | [07-maps-and-generation.md](07-maps-and-generation.md) |
@@ -51,21 +51,21 @@ Planning documents for rebuilding the Mausritter companion app. This is an **inv
 * Traced journeys end to end: register → campaign → invite → join; GM hex edit; player hex note; dice roll.
 * Compared all game tables and procedures against the local SRD 2.3 copy (`mausritter-srd-2.3.md` in the main checkout, git-ignored) and the online SRD; read the Third Party Licence page.
 * Viewed the live landing and demo pages for the UX review (no sign-in, no data entered).
-* Checked current framework facts: Next 16 removed `next lint`; Prisma 7 defaults to the TS-only client; Drizzle 1.0 was still RC in Oct 2026; Auth.js is maintained by the Better Auth team, which recommends Better Auth for new projects; Angular ships an MCP server and AI best-practices guidance; oRPC supports contract-first definitions with typed errors and optional OpenAPI.
+* Checked current framework facts: Next 16 removed `next lint`; Prisma 7 defaults to the TS-only client; Drizzle 1.0 was still RC in Oct 2026; Auth.js is maintained by the Better Auth team, which recommends Better Auth for new projects; oRPC supports contract-first definitions with typed errors, a Next.js route-handler setup and a TanStack Query integration; Vercel functions stream for at most 300 s (Hobby) / 800 s (Pro), so live updates need a broker; Upstash Realtime provides Zod-typed SSE over Redis streams for Next.js on Vercel; dnd-kit supports React 19 with keyboard DnD.
 
 ## Recommended direction and the decisions to make together
 
 1. **Rebuild strategy** — clean rebuild with salvage (ADR 0001). *Your call:* confirm, or argue for a partial rewrite.
-2. **Frontend framework** — Angular (Q-A1). The rest of the architecture is identical with React; this is about your speed and review confidence.
+2. **Frontend framework** — **decided: Next.js + React** (Q-A1). Next is used as a host only: no domain logic in server components or server actions (ADR 0003).
 3. **Persistence** — PostgreSQL + Drizzle, committed migrations, inventory as a validated JSONB document, reference data in code (Q-A2, ADRs 0005/0008).
 4. **API contract** — oRPC contract-first with intent commands; no generic PATCH; no codegen (Q-A4).
-5. **Hosting** — one long-running container plus managed Postgres, to get SSE without a third-party real-time service (Q-A3).
+5. **Hosting and realtime** — Vercel + Neon + Upstash Redis + Blob/R2; plan tier and budget (Q-A3); realtime provider validated in spike S-5 (ADR 0007).
 6. **Scope and order of the MVP** — characters → table/clock → hexcrawl (Q-P2), and which house rules to support (Q-R4).
 7. **Licensing** — product name, artwork provenance, attribution, and the official item card art (Q-L1…Q-L3).
 8. **Rules gaps** — condition card definitions (Q-R1) and four interpretations (Q-R2).
 
 ## Proposed first milestone
 
-**M1 — Walking skeleton + rules seed** (≈ 2 focused weeks): monorepo with CI/CD; Postgres, Drizzle and migrations; Better Auth; oRPC contracts with an Angular API client; SSE; design tokens and app shell; campaigns with expiring, revocable invites and live membership; the authorization matrix harness; and the inventory core of the rules package with property tests. Full acceptance criteria are in [11 §4](11-roadmap-and-backlog.md#4-proposed-first-implementation-milestone--m1-walking-skeleton--rules-seed).
+**M1 — Walking skeleton + rules seed** (≈ 2 focused weeks): monorepo on a `rebuild` branch with CI/CD and Vercel previews; Postgres, Drizzle and migrations; Better Auth; oRPC contracts mounted in Next with a TanStack Query client; realtime notifications; design tokens and app shell; campaigns with expiring, revocable invites and live membership; the authorization matrix harness; and the inventory core of the rules package with property tests. Full acceptance criteria are in [11 §4](11-roadmap-and-backlog.md#4-proposed-first-implementation-milestone--m1-walking-skeleton--rules-seed).
 
 **No implementation will start until you explicitly approve the direction and M1.**

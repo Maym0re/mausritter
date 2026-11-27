@@ -56,17 +56,17 @@ flowchart LR
 ### Phase 1 — Walking skeleton (P0, M)
 
 * **Objective:** an end-to-end, deployed, tested thin slice proving every architectural seam.
-* **Scope:** monorepo, CI/CD, DB + migrations, auth, contracts/RPC, SSE, design tokens/shell, campaigns + invites + join.
+* **Scope:** restructure the repo into a pnpm monorepo on a `rebuild` branch (Next.js app in `apps/web`), CI/CD with Vercel previews, DB + migrations, auth, contracts/RPC, realtime, design tokens/shell, campaigns + invites + join.
 * **Prerequisites:** Phase 0 decisions (framework, ORM, hosting).
-* **Tasks:** B-004 … B-013 (below), spikes **S-1** (oRPC client inside Angular signals/resource; typed errors) and **S-4** (Better Auth + Hono + Drizzle on Postgres).
-* **Deliverables:** staging URL; a GM creates a campaign and an invite, a second user joins, both see the member list update live via SSE.
+* **Tasks:** B-004 … B-013 (below), spikes **S-1** (oRPC route handler in Next.js + `@orpc/tanstack-query`; typed errors), **S-4** (Better Auth + Next.js + Drizzle on Neon) and **S-5** (Upstash Realtime on Vercel: auth per channel, reconnect/history, cost).
+* **Deliverables:** a Vercel preview URL for the `rebuild` branch; a GM creates a campaign and an invite, a second user joins, both see the member list update live via SSE.
 * **Acceptance:**
-  * CI runs lint, typecheck, unit, integration and build on every push; staging deploys on `main`.
+  * CI runs lint, typecheck, unit, integration and build on every push; Vercel builds a preview for every push to `rebuild`.
   * Migrations committed and applied by the pipeline.
   * Authorization matrix test exists and covers all campaign procedures.
   * Invite links expire, can be revoked, and do not expose member emails.
   * `CLAUDE.md`, glossary and NOTICE exist.
-* **Risks:** integration friction (oRPC ↔ Angular, Better Auth ↔ Hono) → the spikes come first; fallback to tRPC or a hand-written typed fetch.
+* **Risks:** integration friction (oRPC ↔ Next route handlers, Better Auth ↔ Next, realtime on serverless) → the spikes come first; fallbacks: tRPC; Ably/Pusher or polling for realtime.
 
 ### Phase 2 — Rules core (P0→P1, M)
 
@@ -86,7 +86,7 @@ flowchart LR
 * **Tasks:** B-026, B-027, B-036 (sheet part), B-037 journeys (a)–(c).
 * **Deliverables:** usable sheet on phone and desktop.
 * **Acceptance:** create a mouse by full SRD procedure in < 2 min; all inventory placements from the SRD representable (incl. light armour, size-2 items, overflow → encumbered); GM damage on a player's mouse appears on the player's phone in < 2 s; no player can edit another player's mouse (authz test).
-* **Risks:** DnD on touch devices (CDK + custom touch handling), so the tap-to-move fallback ships first.
+* **Risks:** DnD on touch devices (dnd-kit touch/pointer sensors), so the tap-to-move fallback ships first.
 
 ### Phase 4 — Table and session tools (P1, M)
 
@@ -127,14 +127,14 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-001 | P0 | Patch C1 in the old app or freeze it. **Patched in working tree 2026‑11‑27; deploy pending** | XS | — |
 | B-002 | P0 | Production DB dump; data-migration decision | XS | — |
 | B-003 | P0 | ADRs 0001–0008 (see [12](12-open-questions.md)) | S | — |
-| B-004 | P0 | Monorepo scaffold (pnpm, TS strict, ESLint flat + boundaries, Prettier, Vitest, lefthook) + GitHub Actions | S | B-003 |
-| B-005 | P0 | Postgres (docker compose) + Drizzle + committed migrations + env schema | S | B-004 |
+| B-004 | P0 | Monorepo scaffold on `rebuild` branch (pnpm; `apps/web` Next.js; `packages/rules`, `contracts`, `server`; TS strict; ESLint flat + boundaries; Prettier; Vitest; lefthook) + GitHub Actions | S | B-003 |
+| B-005 | P0 | Postgres (local docker compose; Neon dev branch) + Drizzle + committed migrations + env schema | S | B-004 |
 | B-006 | P0 | Better Auth (email/password), session middleware, rate limits, auth pages | S | B-005 |
-| B-007 | P0 | `contracts` package + oRPC server + Angular `ApiClient` + error interceptor + app-version check (spike S-1) | S | B-004 |
+| B-007 | P0 | `contracts` package + oRPC router in `packages/server` mounted at `app/rpc` + TanStack Query client + global error handling + app-version check (spike S-1) | S | B-004 |
 | B-008 | P0 | Campaigns: create/list/rename/delete, members, invites (hash, expiry, revoke, uses), join, leave, remove member | M | B-006, B-007, B-009 |
 | B-009 | P0 | Policy module + projection helpers + authz matrix harness + GM-sentinel test | S | B-005 |
-| B-010 | P0 | Realtime: bus, SSE endpoint (auth, heartbeat, Last-Event-ID), client service | S | B-007 |
-| B-011 | P0 | Docker image, staging deploy, migrations on release, pino logs, Sentry, health checks, backups | S | B-005 |
+| B-010 | P0 | Realtime: `RealtimePublisher` interface + Upstash adapter, `app/api/realtime` SSE route with per-channel auth, `useCampaignEvents` hook → query invalidation, polling fallback (spike S-5) | S | B-007 |
+| B-011 | P0 | Vercel project for the monorepo (previews from `rebuild`), migrations in CI before promote, structured logs, Sentry, health route, backup policy (Neon PITR); remove the failing `mausritter-b2u9` and duplicate Vercel projects | S | B-005 |
 | B-012 | P0 | Design tokens, app shell (rail/tab bar), base components (button, card, dialog, drawer, toast, menu) | S | B-004 |
 | B-013 | P0 | NOTICE.md + in-app attribution/footer (SRD CC BY + Third Party Licence) | XS | Q-L2 |
 | B-020 | P1 | rules: rng (seeded + crypto), dice notation parser/roller, table engine + coverage tests | S | B-004 |
@@ -144,7 +144,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-024 | P1 | rules: saves (adv/dis), luck, damage cascade (HP→STR→save→Injured/incapacitated), death/zero-attribute states, rests, usage marking helpers | S | B-023 |
 | B-025 | P1 | rules: XP thresholds, level-up procedure, grit capacity | S | B-024 |
 | B-026 | P1 | Create-a-mouse wizard (roll/choose per step, instant mouse) + manual entry | M | B-022, B-008 |
-| B-027 | P1 | Character sheet + inventory (CDK DnD, Move-to, usage dots, conditions, grit) + commands + live updates | L | B-023, B-024, B-010 |
+| B-027 | P1 | Character sheet + inventory (dnd-kit, Move-to, usage dots, conditions, grit) + commands + live updates | L | B-023, B-024, B-010 |
 | B-028 | P1 | GM Table dashboard (party cards, apply damage/condition, tend incapacitated) | M | B-027 |
 | B-029 | P1 | Server rolls + roll purposes + log UI + dice animation (spike S-2) | M | B-010, B-020 |
 | B-030 | P1 | Clock (Turns/Watches/days, combat rounds), prompts (encounters, torches, Morning/Evening checks, Exhausted, 6-Turn death timer), season + daily weather | M | B-020, B-028 |
@@ -170,7 +170,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-061 | P2 | Presence + idempotent commands (`commandId`) | S | B-010 |
 | B-062 | P2 | Bestiary (SRD creatures) + quick NPC/creature sheets | M | B-027 |
 | B-063 | P2 | Game sessions (numbered) + recap generated from the log | S | B-029 |
-| B-064 | P2 | No-login demo sandbox (local repository behind the same stores) | S | Phase 5 |
+| B-064 | P2 | No-login demo sandbox (local in-browser repository behind the same hooks) | S | Phase 5 |
 | B-065 | P2 | Factions with goal progress tracks | S | B-052 |
 | B-080 | P3 | Warbands (scale flag, battle rules, upkeep) | M | B-051 |
 | B-081 | P3 | Constructions calculator | S | — |
@@ -181,18 +181,18 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-086 | P3 | Dungeon/adventure-site room map editor | XL | B-054 |
 | B-087 | P3 | Public read-only campaign/map share links | S | B-033 |
 
-**Rough total to MVP (Phases 1–6):** about 10–14 focused weeks. Treat this as an order-of-magnitude estimate. The largest uncertainties are spikes S-1 to S-3 and how much map polish you want before playtesting.
+**Rough total to MVP (Phases 1–6):** about 10–14 focused weeks. Treat this as an order-of-magnitude estimate. The largest uncertainties are spikes S-1 to S-5 and how much map polish you want before playtesting.
 
 ## 4. Proposed first implementation milestone — "M1: Walking skeleton + rules seed"
 
 **Contents:** Phase 0 tasks you approve, plus B-004 … B-012, plus B-020 and the inventory core of B-023 (model, move, encumbrance, property tests). No UI beyond auth, campaigns, invites and the shell.
 
-**Why this first:** it proves every risky seam (Angular ↔ typed RPC, auth, DB migrations, SSE, deploy) and the hardest rules invariant (inventory) before any feature work. Every later slice copies its patterns.
+**Why this first:** it proves every risky seam (typed RPC inside Next.js, auth, DB migrations, realtime on Vercel, deploy) and the hardest rules invariant (inventory) before any feature work. Every later slice copies its patterns.
 
 **Acceptance criteria:**
 
 1. `pnpm i && pnpm dev` brings up web, server and Postgres locally; `pnpm test` and `pnpm test:integration` pass; CI is green.
-2. On staging: user A registers, creates a campaign, creates an invite (expiring, revocable); user B registers, opens the invite, joins; A sees B appear without reloading (SSE).
+2. On the `rebuild` preview deployment: user A registers, creates a campaign, creates an invite (expiring, revocable); user B registers, opens the invite, joins; A sees B appear without reloading (realtime).
 3. Revoked or expired invites fail. Member emails never appear in non-member responses (test).
 4. Authorization matrix covers every campaign procedure. A GM cannot change anything outside their campaign (test that replays the C1 attack shape).
 5. `packages/rules` ships `moveEntry`/`addEntry`/`removeEntry`/`isEncumbered` with property tests and rule ids in `docs/rules/inventory.md`.

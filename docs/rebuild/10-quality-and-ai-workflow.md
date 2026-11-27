@@ -14,7 +14,7 @@
 | 6 | **Service integration tests** | Vitest + Postgres (Testcontainers locally, a service container in CI; PGlite as a fast option for repo tests if compatible) | Commands end to end through repo and DB: transactions, row locks, version conflicts, JSONB round-trip, log append, event publish | Catches mapping and SQL issues the unit tests can't |
 | 7 | **Contract conformance** | Type system + a few runtime tests | oRPC `implement(contract)` makes drift a compile error; tests that inputs with unknown keys are rejected (`strictObject`) | Mostly free |
 | 8 | **E2E critical journeys** | Playwright | (a) GM creates a campaign → invite → player joins → creates a mouse. (b) Player moves an item and marks usage → GM dashboard updates live. (c) GM applies damage → STR save prompt → Injured. (d) GM reveals a hex → player sees it; player network responses never contain a GM-notes sentinel. (e) Clock: +3 Turns → encounter prompt | Proves the slices work together; keep it to ~5–8 tests |
-| 9 | **Component tests** | Angular's test runner (Vitest) + Testing Library | Only for complex UI logic: slot grid DnD mapping, damage numpad, wizard step logic | UI churns; test behaviour, not markup |
+| 9 | **Component tests** | Vitest + React Testing Library | Only for complex UI logic: slot grid DnD mapping, damage numpad, wizard step logic | UI churns; test behaviour, not markup |
 | 10 | **Multiplayer consistency** | Integration + Playwright two contexts | Event visibility filtering, ordering, resume after reconnect | See [08 §6](08-multiplayer.md#6-testing-multiplayer-behaviour) |
 
 **Coverage targets:** `packages/rules` ≥ 90 % lines/branches (enforced in CI); server modules ≥ 70 % via integration tests; no target for UI. Coverage is a floor for the rules package, not a goal elsewhere.
@@ -62,7 +62,7 @@ Goal: make the *repository itself* teach the assistant the right patterns, and m
 | File | Purpose | Size guideline |
 |---|---|---|
 | `CLAUDE.md` (root) | How to work in this repo: commands, architecture in 15 lines, the slice recipe, the dependency rules, definition of done, "never do" list | ≤ 150 lines |
-| `apps/web/CLAUDE.md`, `apps/server/CLAUDE.md`, `packages/rules/CLAUDE.md` | Local conventions only (e.g. "rules: no I/O, inject Rng, return Result") | ≤ 50 lines each |
+| `apps/web/CLAUDE.md`, `packages/server/CLAUDE.md`, `packages/rules/CLAUDE.md` | Local conventions only (e.g. "rules: no I/O, inject Rng, return Result") | ≤ 50 lines each |
 | `docs/glossary.md` | Mausritter terms → code names ([04 §9](04-domain-model.md#9-glossary-seed-becomes-docsglossarymd)) | 1 page |
 | `docs/rules/*.md` | One file per mechanic area with rule ids, SRD references, our interpretation, and the open/unverified flags | Grows with features |
 | `docs/adr/NNNN-title.md` | Architecture Decision Records (context, decision, consequences). Seed list in [12](12-open-questions.md) | ½ page each |
@@ -82,12 +82,13 @@ pnpm dev · pnpm test · pnpm test:integration · pnpm lint · pnpm typecheck ·
 ## Architecture (read docs/rebuild/05 for the why)
 - packages/rules: pure game logic. No I/O, no Date.now, no Math.random (inject Rng). Return Result<T, RuleError>.
 - packages/contracts: Zod + oRPC contract. Inputs are z.strictObject, intent-shaped. No DB types.
-- apps/server/modules/<m>: procedures (thin) → service (tx: lock → policy → rules → save → log) → repo (Drizzle) → projections (role-based DTOs).
-- apps/web/features/<f>: signal store + standalone components. Talk to the server only through ApiClient.
+- packages/server/modules/<m>: procedures (thin) → service (tx: lock → policy → rules → save → log; publish after commit) → repo (Drizzle) → projections (role-based DTOs).
+- apps/web: Next.js is a host. Route handlers only mount packages/server (rpc, auth, realtime). No business logic in server components; no server actions for domain mutations.
+- apps/web/src/features/<f>: client components + query/mutation hooks (TanStack Query via the oRPC client). Never fetch() directly.
 
 ## Slice recipe (follow in order)
 1. Spec in docs/features/ (acceptance criteria) 2. Rules function + tests (rule ids) 3. Contract
-4. Service/repo/projection + integration test incl. authz matrix rows 5. Store + component 6. E2E if critical journey
+4. Service/repo/projection + integration test incl. authz matrix rows 5. Query/mutation hooks + components 6. E2E if critical journey
 
 ## Definition of done
 lint, typecheck, unit + integration tests green; new rules have rule ids and tests; no new dependency without an ADR;
@@ -102,12 +103,12 @@ GM-only data covered by a projection test; docs/rules updated if behaviour chang
 
 ### B.4 Automated architectural checks
 
-* **Import boundaries** with `eslint-plugin-boundaries` or `dependency-cruiser`: `rules` imports nothing from apps or frameworks; `contracts` only `zod`, `@orpc/contract` and `rules`; `web` never imports `server`; `server/modules/a` never imports `server/modules/b/repo` (go through `b/service`).
-* **Banned APIs** via `no-restricted-syntax`/`no-restricted-imports`: `Math.random`, `Date.now` in `packages/rules`; `fetch` in `apps/web/features/**` (use `ApiClient`); `as any`; `any` in exported signatures.
+* **Import boundaries** with `eslint-plugin-boundaries` or `dependency-cruiser`: `rules` imports nothing from apps or frameworks; `contracts` only `zod`, `@orpc/contract` and `rules`; client code in `web` never imports `packages/server` (only the three route-handler files may); `server/modules/a` never imports `server/modules/b/repo` (go through `b/service`).
+* **Banned APIs** via `no-restricted-syntax`/`no-restricted-imports`: `Math.random`, `Date.now` in `packages/rules`; `fetch` in `apps/web/src/features/**` (use the oRPC client); server actions (`"use server"`) outside auth pages; `as any`; `any` in exported signatures.
 * **Schema guard:** a test asserting every procedure input in the contract is a `strictObject` (walk the contract).
 * **Projection guard:** an integration test seeds a sentinel string (`__GM_SECRET__`) into every GM-only field and asserts no player-facing procedure response contains it.
 * **Migration guard:** CI fails if `drizzle-kit generate` would produce a diff (schema changed without a migration).
-* Angular-specific: the Angular CLI MCP server and the official AI best-practices file give the assistant current Angular idioms (signals, control flow, standalone).
+* Next.js-specific: give the assistant current Next.js idioms through the official Next.js documentation for the pinned major version (and Next.js' own development MCP tooling, if available for that version; check current docs), and lint `"use client"`/`"use server"` placement: `packages/server` may only be imported from `app/rpc`, `app/api/auth` and `app/api/realtime` route files.
 
 ### B.5 Working with the assistant
 

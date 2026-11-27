@@ -18,7 +18,7 @@
 | tRPC (router-first) | Server router + Zod inputs | Inputs only (outputs inferred) | No | Medium: the client imports the server's router *type* | ✅ Viable fallback |
 | **oRPC contract-first** | Contract package (Zod in/out + error map) | Inputs and outputs (output validation optional) | No (OpenAPI optional) | **Low**: server implements the contract, client consumes it | ✅ **Chosen** |
 | OpenAPI + generated client | YAML/JSON spec or server annotations | Server side | Yes | Low | ❌ Ceremony without benefit for a single TS client |
-| Framework-native (Next server actions, Angular has none) | Function signatures | Manual | No | High | ❌ Not applicable to Option B |
+| Next.js server actions | Function signatures | Manual (Zod inside each action) | No | High: UI imports server functions directly | ❌ Not as the main path: weak error typing and a second mutation path next to the RPC layer |
 
 ## 3. Sources of truth
 
@@ -26,11 +26,11 @@
 |---|---|---|---|---|
 | Game concepts (slots, conditions, inventory document, attributes, table entries) | **TS types + Zod schemas in `rules`** | `packages/rules` | When crossing a boundary (API input, JSONB read) | Domain-first: the rules package defines what an inventory *is* |
 | SRD reference data | **`as const` data modules** | `packages/rules/src/srd` | Unit tests check completeness (e.g. every d20 face covered) | Never in the DB |
-| Persistence | **Drizzle table definitions** | `apps/server/src/db/schema` | Postgres constraints; JSONB parsed with the `rules` schema on read | Server-internal. Row types never leave `repo.ts`/`projections.ts` |
+| Persistence | **Drizzle table definitions** | `packages/server/src/db/schema` | Postgres constraints; JSONB parsed with the `rules` schema on read | Server-internal. Row types never leave `repo.ts`/`projections.ts` |
 | API (commands, queries, DTOs, errors) | **oRPC contract with Zod** | `packages/contracts` | Server: every input (strict objects), optionally outputs in dev/test. Client: trusts the typed response (same deploy) | Intent-shaped inputs, role-shaped outputs |
-| Real-time events | Zod discriminated union | `packages/contracts/events.ts` | Client parses each SSE message | Small: `{type, campaignId, id, version}` |
-| UI view models | Plain TS types | `apps/web/src/app/features/*` | No | Derived from DTOs (`computed()` signals) |
-| Configuration | Zod `EnvSchema` | `apps/server/src/env.ts` | At boot, fail fast | |
+| Real-time events | Zod discriminated union | `packages/contracts/events.ts` | Client parses each SSE message (Upstash Realtime validates with the same Zod schema) | Small: `{type, campaignId, id, version}` |
+| UI view models | Plain TS types | `apps/web/src/features/*` | No | Derived from DTOs (`useMemo`/`select` in queries) |
+| Configuration | Zod `EnvSchema` | `packages/server/src/env.ts` | At startup, fail fast | |
 
 ## 4. Rules for writing schemas
 
@@ -46,7 +46,7 @@
 
 ## 5. Evolution
 
-* Web and server ship in **one container from one commit**, so the contract never has to support two client versions for long. Additive changes are free; breaking changes are just refactors that the compiler drives across both apps.
+* Web and server ship in **one Vercel deployment from one commit**, so the contract never has to support two client versions for long. Additive changes are free; breaking changes are just refactors that the compiler drives across both apps.
 * The only skew is a stale browser tab. The server sends `X-App-Version`; the client compares on every response and shows "A new version is available — reload" on mismatch.
 * JSONB documents carry `schemaVersion`. Upgrades are pure functions in `rules` (`upgradeInventory(v1) → v2`) applied on read, with a test per upgrade; a background job can rewrite rows later.
 * If a third-party client ever appears (Discord bot, mobile), generate OpenAPI from the oRPC contract at that point, not before.
@@ -70,18 +70,18 @@ The user drags *Torches* from `pack3` into `offPaw`.
 ```mermaid
 sequenceDiagram
   actor Player
-  participant C as InventoryComponent (CDK drop)
-  participant S as CharacterSheetStore (signals)
+  participant C as InventoryGrid (dnd-kit drop)
+  participant S as useMoveEntry (TanStack mutation)
   participant R as rules.moveEntry (client copy)
   participant API as oRPC client
   participant P as server: moveInventoryEntry
   participant DB as Postgres
-  participant BUS as event bus → SSE
+  participant BUS as realtime channel (SSE)
   Player->>C: drop on offPaw
   C->>S: move(entryId, ['offPaw'])
   S->>R: moveEntry(sheet.inventory, entryId, ['offPaw'])
   R-->>S: ok(newInventory)  (or err SLOT_OCCUPIED → shake + message, no request)
-  S->>S: optimistic set
+  S->>S: onMutate: optimistic cache update
   S->>API: character.moveInventoryEntry({campaignId, characterId, entryId, to, expectedVersion})
   API->>P: POST /rpc (validated against contract)
   P->>DB: BEGIN, then SELECT … FOR UPDATE
@@ -91,8 +91,8 @@ sequenceDiagram
   P->>DB: COMMIT
   P->>BUS: {type:'character.updated', id, version}
   P-->>API: CharacterSheetDto
-  API-->>S: reconcile (server state wins)
-  BUS-->>S: (other clients) refetch sheet if version > local
+  API-->>S: onSuccess: set cache to server DTO (server wins)
+  BUS-->>S: (other clients) invalidate sheet query if version > cached
 ```
 
 ### 7.1 `packages/rules` — the meaning
@@ -175,15 +175,27 @@ export const characterContract = {
 };
 ```
 
-### 7.3 `apps/server` — authority
+### 7.3 `packages/server` — authority
 
 ```ts
-// apps/server/src/modules/characters/procedures.ts
+// apps/web/src/app/rpc/[[...rest]]/route.ts — the only place Next.js touches the API
+import { RPCHandler } from '@orpc/server/fetch';
+import { router, createContext } from '@mausritter/server';
+const handler = new RPCHandler(router);
+async function handle(request: Request) {
+  const { response } = await handler.handle(request, { prefix: '/rpc', context: await createContext(request) });
+  return response ?? new Response('Not found', { status: 404 });
+}
+export { handle as GET, handle as POST };
+```
+
+```ts
+// packages/server/src/modules/characters/procedures.ts
 export const moveInventoryEntry = implement(contract.character.moveInventoryEntry)
   .use(requireMember)                                     // ctx.member from campaignId
   .handler(({ input, context, errors }) => characterService.moveEntry(context, input, errors));
 
-// apps/server/src/modules/characters/service.ts
+// packages/server/src/modules/characters/service.ts
 export async function moveEntry(ctx: Ctx, input: MoveInventoryEntryInput, errors: Errors<'moveInventoryEntry'>) {
   const result = await ctx.db.transaction(async (tx) => {
     const row = await characterRepo.lockById(tx, input.campaignId, input.characterId);   // parses inventory JSONB with InventoryDocumentSchema
@@ -197,13 +209,14 @@ export async function moveEntry(ctx: Ctx, input: MoveInventoryEntryInput, errors
                                payload: { entryId: input.entryId, to: input.to } });
     return saved;
   });
-  ctx.bus.publish({ type: 'character.updated', campaignId: result.campaignId, id: result.id, version: result.version });
+  // after commit; a failed publish is logged, not fatal (clients converge on next refetch)
+  await ctx.realtime.publish(`campaign:${result.campaignId}`, { type: 'character.updated', id: result.id, version: result.version });
   return projections.toSheetDto(result, ctx.member);                                        // drops gmNotes for non-GM
 }
 ```
 
 ```ts
-// apps/server/src/db/schema/character.ts (Drizzle)
+// packages/server/src/db/schema/character.ts (Drizzle)
 export const character = pgTable('character', {
   id: uuid().primaryKey().defaultRandom(),
   campaignId: uuid().notNull().references(() => campaign.id, { onDelete: 'cascade' }),
@@ -214,29 +227,40 @@ export const character = pgTable('character', {
 }, (t) => [index().on(t.campaignId), check('attr_non_negative', sql`${t.str} >= 0 AND ${t.dex} >= 0 AND ${t.wil} >= 0`)]);
 ```
 
-### 7.4 `apps/web` — the UI
+### 7.4 `apps/web` — the UI (React + TanStack Query)
 
-```ts
-// apps/web/src/app/features/character/character-sheet.store.ts
-@Injectable()
-export class CharacterSheetStore {
-  private api = inject(ApiClient);                       // typed from packages/contracts
-  readonly sheet = signal<CharacterSheetDto | null>(null);
-  readonly slots = computed(() => toSlotGrid(this.sheet()?.inventory));   // UI view model
+```tsx
+// apps/web/src/features/character/use-move-entry.ts
+export function useMoveEntry(campaignId: CampaignId, characterId: CharacterId) {
+  const qc = useQueryClient();
+  const key = orpc.character.getSheet.queryKey({ input: { campaignId, characterId } });
+  return useMutation(orpc.character.moveInventoryEntry.mutationOptions({
+    onMutate: async (input) => {
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<CharacterSheetDto>(key);
+      if (prev) {
+        const preview = moveEntry(prev.inventory, input.entryId, input.to);   // same rules function as the server
+        if (preview.ok) qc.setQueryData(key, { ...prev, inventory: preview.value });
+      }
+      return { prev };
+    },
+    onError: (error, _input, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev);                          // roll back
+      if (isDefinedError(error) && error.code === 'VERSION_CONFLICT') return qc.invalidateQueries({ queryKey: key });
+      showRpcError(error);
+    },
+    onSuccess: (sheet) => qc.setQueryData(key, sheet),                        // server wins
+  }));
+}
 
-  async move(entryId: string, to: SlotId[]) {
-    const prev = this.sheet(); if (!prev) return;
-    const preview = moveEntry(prev.inventory, entryId, to);              // same rules function as the server
-    if (!preview.ok) return this.feedback.inventoryError(preview.error); // instant, no round-trip
-    this.sheet.set({ ...prev, inventory: preview.value });               // optimistic
-
-    const [error, data] = await safe(this.api.character.moveInventoryEntry({
-      campaignId: this.campaignId, characterId: prev.id, entryId, to, expectedVersion: prev.version }));
-    if (!error) return this.sheet.set(data);
-    this.sheet.set(prev);                                                // roll back
-    if (isDefinedError(error) && error.code === 'VERSION_CONFLICT') return this.reload();  // someone else changed it
-    this.feedback.fromRpcError(error);
-  }
+// apps/web/src/features/character/inventory-grid.tsx (excerpt)
+const sheet = useSuspenseQuery(orpc.character.getSheet.queryOptions({ input: { campaignId, characterId } })).data;
+const move = useMoveEntry(campaignId, characterId);
+const slots = useMemo(() => toSlotGrid(sheet.inventory), [sheet.inventory]);  // UI view model
+function onDragEnd(entryId: string, to: SlotId[]) {
+  const preview = moveEntry(sheet.inventory, entryId, to);                     // instant feedback, no round-trip
+  if (!preview.ok) return showInventoryError(preview.error);
+  move.mutate({ campaignId, characterId, entryId, to, expectedVersion: sheet.version });
 }
 ```
 
