@@ -28,3 +28,14 @@ Source: Mausritter SRD 2.3 "Hexcrawl toolbox" ("Making a hexcrawl", "Hex content
 - Players receive only revealed hexes, only settlements on revealed hexes, no seed and no GM notes. This is enforced in the server projection, not hidden in the UI.
 - Changes to hidden hexes are announced only on the GM's realtime channel, so players can't infer that something changed.
 - Players can write party notes on revealed hexes; GMs can write them anywhere.
+
+## Annotations (markers and images)
+
+Not SRD rules; the app's map tools (backlog B-053, [ADR 0012](../adr/0012-image-storage.md)).
+
+- **Who:** only GMs place, move, edit and delete annotations. Players see them read-only.
+- **Visibility:** each annotation is _GM only_ (the default) or _shown_. Players receive a shown annotation only when it sits on a hex revealed to them, so annotations never leak the fog of war. Moving a shown marker onto a hidden hex removes it for players at once.
+- **Markers:** seven icons drawn by the app (pin, party, danger, treasure, camp, mystery, flag) with an optional label of up to 40 characters.
+- **Images:** PNG, JPEG or WebP. The browser shrinks them to at most 2048 px and re-encodes them as WebP; the server checks the actual bytes, not the declared type. Images are served only to campaign members, and to players only when visible to them (a hidden image answers 404, like a missing one).
+- **Quotas:** 200 markers per map; 20 images and 20 MB of images per campaign; 2 MB and 4096 px per image.
+- **Storage:** images live in Postgres for now behind an asset-store port; an object-storage (R2) adapter can replace it when an account exists (Q-A3).

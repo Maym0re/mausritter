@@ -173,7 +173,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-050 | P2 ✅ | Magic: cast with power, usage marking, miscast WIL damage + Drained prompt, recharge, spell loot roll | S | B-024 |
 | B-051 | P2 ✅ | Hirelings: recruit (save or 20p, availability by type), sheet (6 slots), wages, morale prompt, XP | M | B-027 |
 | B-052 | P2 ✅ | Notes & handouts with visibility (GM, party, specific members), linked to hexes/settlements | M | B-009 |
-| B-053 | P2 | Map annotations: markers (icons), images via R2 presigned upload, per-object visibility, quotas | M | B-032 |
+| B-053 | P2 ✅ | Map annotations: markers (icons), images via R2 presigned upload, per-object visibility, quotas | M | B-032 |
 | B-054 | P2 | Adventure sites: theme generator (history, ruination, denizens, secret), room stocking, treasure | M | B-031 |
 | B-055 | P2 | Custom d6 tables (encounters, rumours) + roll from table into the log | S | B-029 |
 | B-056 | P2 | Quick generators: reaction, morale, NPC mouse, adventure seeds, treasure, magic swords, taverns | M | B-020 |

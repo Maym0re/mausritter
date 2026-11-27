@@ -249,14 +249,21 @@ test('(f) magic: cast a spell from a paw; a 6 is a miscast → WIL save → Drai
   await expect(spell.getByRole('status')).toContainText('Miscast (1 × 6)');
   await expect(spell.getByRole('status')).toContainText('Deal 6 + 1 damage');
 
+  // The miscast's d6 WIL damage is rolled by the server. If it drops WIL to 0 the save can't succeed and Drained
+  // is applied directly (docs/rules/magic.md); otherwise the WIL save prompt appears.
   const save = player.getByRole('alertdialog', { name: 'WIL save' });
-  await save.getByRole('button', { name: 'I rolled: failed' }).click();
-  await expect(save).toBeHidden();
+  const wilZero = spell.getByRole('status').getByText('WIL is 0: Drained.');
+  await expect(save.or(wilZero)).toBeVisible();
+  const prompted = await save.isVisible();
+  if (prompted) {
+    await save.getByRole('button', { name: 'I rolled: failed' }).click();
+    await expect(save).toBeHidden();
+  }
   await expect(player.getByRole('button', { name: /^Drained/ }).first()).toBeVisible();
 
   const log = gm.getByRole('list', { name: 'Campaign log' });
   await expect(log.getByText('Bramble casts Fireball at power 1')).toBeVisible();
-  await expect(log.getByText('Bramble fails the WIL save — Drained')).toBeVisible();
+  if (prompted) await expect(log.getByText('Bramble fails the WIL save — Drained')).toBeVisible();
 });
 
 test('(g) hirelings: recruit with a WIL save, open the 6-slot sheet, pay wages, check morale', async () => {
@@ -317,4 +324,65 @@ test('(h) notes: a GM-only handout stays hidden until shared, then appears live;
   await gm.reload();
   await expect(gm.getByRole('article', { name: 'The old map' })).toBeVisible();
   await expect(gm.getByRole('article', { name: 'My secret plan' })).toHaveCount(0);
+});
+
+test('(i) annotations: a GM marker and an uploaded image stay hidden until shown on a revealed hex', async () => {
+  type Obj = {
+    id: string;
+    kind: string;
+    icon: string | null;
+    visibility: string;
+    image: { url: string } | null;
+  };
+  const playerObjects = async () =>
+    (await rpc<{ objects: Obj[] }>(player, 'map/get', { campaignId })).objects;
+  await gm.goto(`/c/${campaignId}/map`);
+
+  // Marker tool: pick the Party icon and click the middle of the map (the revealed starting hex).
+  await gm.getByRole('radio', { name: 'Marker' }).click();
+  await gm.getByRole('radio', { name: 'Party' }).click();
+  const canvas = gm.locator('canvas').first();
+  const box = (await canvas.boundingBox())!;
+  await gm.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const inspector = gm.getByRole('complementary', { name: 'Hex details' });
+  await expect(inspector.getByRole('heading', { name: 'Party marker' })).toBeVisible();
+  expect(await playerObjects()).toEqual([]);
+
+  await inspector.getByRole('button', { name: 'Show to players' }).click();
+  await expect(inspector.getByText('Shown')).toBeVisible();
+  await expect.poll(async () => (await playerObjects()).map((o) => o.icon)).toEqual(['party']);
+
+  // Upload an image: the browser re-encodes it as WebP; the server checks the bytes.
+  const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await gm.getByRole('radio', { name: 'Select' }).click();
+  await gm
+    .getByLabel('Add image to the map')
+    .setInputFiles({ name: 'sketch.png', mimeType: 'image/png', buffer: PNG });
+  await expect
+    .poll(async () => (await rpc<{ objects: Obj[] }>(gm, 'map/get', { campaignId })).objects.length)
+    .toBe(2);
+  const image = (await rpc<{ objects: Obj[] }>(gm, 'map/get', { campaignId })).objects.find(
+    (o) => o.kind === 'image',
+  )!;
+  expect((await gm.request.get(image.image!.url)).headers()['content-type']).toBe('image/webp');
+
+  // Hidden from players: not in their map, and the file itself answers 404.
+  expect((await playerObjects()).some((o) => o.kind === 'image')).toBe(false);
+  expect((await player.request.get(image.image!.url)).status()).toBe(404);
+
+  const imageVersion = (
+    await rpc<{ objects: (Obj & { version: number })[] }>(gm, 'map/get', { campaignId })
+  ).objects.find((o) => o.id === image.id)!.version;
+  await rpc(gm, 'map/updateObject', {
+    campaignId,
+    objectId: image.id,
+    expectedVersion: imageVersion,
+    x: 0,
+    y: 0,
+    visibility: 'all',
+  });
+  expect((await player.request.get(image.image!.url)).status()).toBe(200);
 });

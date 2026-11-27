@@ -5,15 +5,19 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { HexDto, MapDto, SettlementDto } from '@mausritter/contracts';
-import { TERRAIN_LIST } from '@mausritter/contracts';
-import { hexKey, type Axial } from '@mausritter/rules';
+import { ORPCError } from '@orpc/client';
+import type { HexDto, MapDto, MapObjectDto, SettlementDto } from '@mausritter/contracts';
+import { MAP_QUOTAS, MARKER_ICONS, TERRAIN_LIST } from '@mausritter/contracts';
+import { axialToPixel, hexKey, type Axial } from '@mausritter/rules';
 import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
 import type { MapTool } from './hex-canvas';
 import { TERRAIN_STYLE, hexLabel } from './terrain';
+import { MARKER_STYLE } from './markers';
+
+type MarkerIcon = (typeof MARKER_ICONS)[number];
 
 // Konva needs the DOM; render it on the client only.
 const HexCanvas = dynamic(() => import('./hex-canvas').then((m) => m.HexCanvas), {
@@ -44,6 +48,19 @@ export function MapPage({ campaignId }: { campaignId: string }) {
   const [view, setView] = useState<'map' | 'list'>('map');
 
   const add = useMapCommand(campaignId, (input: Axial) => orpc.map.addHex.call({ campaignId, ...input }));
+  const [markerIcon, setMarkerIcon] = useState<MarkerIcon>('pin');
+  const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+  const marker = useMapCommand(campaignId, (input: { x: number; y: number; icon: MarkerIcon }) =>
+    orpc.map.addMarker.call({ campaignId, ...input }),
+  );
+  const image = useMapCommand(campaignId, async (input: { file: File; x: number; y: number }) =>
+    orpc.map.addImage.call({ campaignId, file: await shrinkImage(input.file), x: input.x, y: input.y }),
+  );
+  const move = useMapCommand(
+    campaignId,
+    (input: { objectId: string; expectedVersion: number; x: number; y: number }) =>
+      orpc.map.updateObject.call({ campaignId, ...input }),
+  );
   const reveal = useMapCommand(campaignId, (input: { hexes: Axial[]; revealed: boolean }) =>
     orpc.map.setRevealed.call({ campaignId, ...input }),
   );
@@ -67,9 +84,10 @@ export function MapPage({ campaignId }: { campaignId: string }) {
   }
 
   const data = map.data;
+  const selectedObject = data.objects.find((o) => o.id === selectedObjectId) ?? null;
   const isGm = data.role === 'gm';
   const hex = selected ? (data.hexes.find((h) => h.q === selected.q && h.r === selected.r) ?? null) : null;
-  const commandError = add.error ?? reveal.error;
+  const commandError = add.error ?? reveal.error ?? marker.error ?? image.error ?? move.error;
 
   return (
     <div className="space-y-4">
@@ -121,6 +139,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                     ['select', 'Select'],
                     ['add', 'Add hex'],
                     ['reveal', 'Reveal brush'],
+                    ['marker', 'Marker'],
                   ] as const
                 ).map(([t, label]) => (
                   <button
@@ -141,8 +160,48 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                 ? 'Click a dashed hex to add it (content is rolled).'
                 : tool === 'reveal' && isGm
                   ? 'Click or drag across hexes to reveal or hide them for players.'
-                  : 'Drag to pan, scroll or use + and − to zoom, tap a hex for details.'}
+                  : tool === 'marker' && isGm
+                    ? 'Click the map to drop a marker (hidden from players until you show it).'
+                    : 'Drag to pan, scroll or use + and − to zoom, tap a hex for details.'}
             </p>
+            {isGm && view === 'map' && tool === 'marker' ? (
+              <div role="radiogroup" aria-label="Marker icon" className="flex gap-1">
+                {MARKER_ICONS.map((icon) => (
+                  <button
+                    key={icon}
+                    type="button"
+                    role="radio"
+                    aria-checked={markerIcon === icon}
+                    aria-label={MARKER_STYLE[icon].label}
+                    title={MARKER_STYLE[icon].label}
+                    onClick={() => setMarkerIcon(icon)}
+                    className={`h-8 w-8 rounded-full text-sm text-white ${markerIcon === icon ? 'ring-2 ring-accent ring-offset-2 ring-offset-paper' : ''}`}
+                    style={{ background: MARKER_STYLE[icon].colour }}
+                  >
+                    {MARKER_STYLE[icon].symbol}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {isGm && view === 'map' ? (
+              <label className="cursor-pointer rounded-[var(--radius-card)] border border-rule px-3 py-1.5 text-sm text-ink-muted hover:text-ink">
+                {image.isPending ? 'Uploading…' : 'Add image'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  aria-label="Add image to the map"
+                  disabled={image.isPending}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    const at = selected ? axialToPixel(selected, 1) : { x: 0, y: 0 };
+                    image.mutate({ file, ...at });
+                  }}
+                />
+              </label>
+            ) : null}
             {isGm ? (
               <span className="ml-auto text-xs text-ink-muted">
                 {data.hexes.filter((h) => h.revealed).length}/{data.hexes.length} revealed
@@ -150,7 +209,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
               </span>
             ) : null}
           </div>
-          <ErrorText>{commandError ? errorMessage(commandError) : null}</ErrorText>
+          <ErrorText>{commandError ? mapError(commandError) : null}</ErrorText>
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
             {view === 'map' ? (
@@ -167,6 +226,19 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                   })
                 }
                 onReveal={(hexes, revealed) => reveal.mutate({ hexes, revealed })}
+                objects={data.objects}
+                selectedObjectId={selectedObject?.id ?? null}
+                onSelectObject={setSelectedObjectId}
+                onPlaceMarker={(x, y) =>
+                  marker.mutate(
+                    { x, y, icon: markerIcon },
+                    { onSuccess: (m) => setSelectedObjectId(m.objects.at(-1)?.id ?? null) },
+                  )
+                }
+                onMoveObject={(id, x, y) => {
+                  const o = data.objects.find((obj) => obj.id === id);
+                  if (o) move.mutate({ objectId: id, expectedVersion: o.version, x, y });
+                }}
               />
             ) : (
               <HexList
@@ -178,7 +250,15 @@ export function MapPage({ campaignId }: { campaignId: string }) {
               />
             )}
             <aside aria-label="Hex details">
-              {hex ? (
+              {selectedObject ? (
+                <ObjectInspector
+                  key={`${selectedObject.id}:${selectedObject.version}`}
+                  campaignId={campaignId}
+                  obj={selectedObject}
+                  isGm={isGm}
+                  onClose={() => setSelectedObjectId(null)}
+                />
+              ) : hex ? (
                 <Inspector
                   key={`${hexKey(hex)}:${hex.version}`}
                   campaignId={campaignId}
@@ -775,4 +855,157 @@ function HexNotes({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
       )}
     </Card>
   );
+}
+
+/**
+ * Downscale to at most 2048 px on the long side and re-encode as WebP before upload (ADR 0012). The server
+ * still checks the bytes and the size.
+ */
+async function shrinkImage(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  for (const quality of [0.85, 0.7, 0.5]) {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+    if (blob && blob.size <= MAP_QUOTAS.imageBytes)
+      return new File([blob], 'map-image.webp', { type: 'image/webp' });
+  }
+  throw new Error('That image is too large even after shrinking it. Try a smaller one.');
+}
+
+function ObjectInspector({
+  campaignId,
+  obj,
+  isGm,
+  onClose,
+}: {
+  campaignId: string;
+  obj: MapObjectDto;
+  isGm: boolean;
+  onClose: () => void;
+}) {
+  const [label, setLabel] = useState(obj.label ?? '');
+  const [icon, setIcon] = useState<MarkerIcon>(obj.icon ?? 'pin');
+  const [width, setWidth] = useState(obj.image?.width ?? 3);
+  const save = useMapCommand(
+    campaignId,
+    (patch: Partial<{ label: string | null; icon: MarkerIcon; visibility: 'all' | 'gm'; width: number }>) =>
+      orpc.map.updateObject.call({ campaignId, objectId: obj.id, expectedVersion: obj.version, ...patch }),
+  );
+  const remove = useMapCommand(campaignId, () =>
+    orpc.map.deleteObject.call({ campaignId, objectId: obj.id }),
+  );
+  const title = obj.kind === 'image' ? 'Image' : `${MARKER_STYLE[obj.icon ?? 'pin'].label} marker`;
+
+  if (!isGm) {
+    return (
+      <Card>
+        <h2 className="font-display text-xl">{obj.label ?? title}</h2>
+        {obj.label ? <p className="text-xs text-ink-muted">{title}</p> : null}
+        <Button variant="ghost" className="mt-2 px-2 py-1 text-xs" onClick={onClose}>
+          Close
+        </Button>
+      </Card>
+    );
+  }
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="font-display text-xl">{title}</h2>
+        {obj.visibility === 'all' ? <Badge tone="ok">Shown</Badge> : <Badge>GM only</Badge>}
+      </div>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate({ label: label.trim() || null, ...(obj.kind === 'marker' ? { icon } : { width }) });
+        }}
+      >
+        <Field label="Label" htmlFor="object-label">
+          <Input
+            id="object-label"
+            value={label}
+            maxLength={40}
+            placeholder="(none)"
+            onChange={(e) => setLabel(e.target.value)}
+          />
+        </Field>
+        {obj.kind === 'marker' ? (
+          <Field label="Icon" htmlFor="object-icon">
+            <select
+              id="object-icon"
+              value={icon}
+              onChange={(e) => setIcon(e.target.value as MarkerIcon)}
+              className="w-full rounded-[var(--radius-card)] border border-rule bg-paper-raised px-3 py-2 text-sm text-ink"
+            >
+              {MARKER_ICONS.map((i) => (
+                <option key={i} value={i}>
+                  {MARKER_STYLE[i].symbol} {MARKER_STYLE[i].label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <Field label={`Width: ${width} hexes`} htmlFor="object-width">
+            <input
+              id="object-width"
+              type="range"
+              min={0.5}
+              max={20}
+              step={0.5}
+              value={width}
+              onChange={(e) => setWidth(Number(e.target.value))}
+              className="w-full"
+            />
+          </Field>
+        )}
+        <Button type="submit" busy={save.isPending}>
+          Save
+        </Button>
+      </form>
+      <div className="flex flex-wrap gap-2 border-t border-rule pt-3">
+        <Button
+          variant="secondary"
+          busy={save.isPending}
+          onClick={() => save.mutate({ visibility: obj.visibility === 'all' ? 'gm' : 'all' })}
+        >
+          {obj.visibility === 'all' ? 'Hide from players' : 'Show to players'}
+        </Button>
+        <Button
+          variant="danger"
+          busy={remove.isPending}
+          onClick={() => remove.mutate(undefined, { onSuccess: onClose })}
+        >
+          Delete
+        </Button>
+        <Button variant="ghost" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+      <p className="text-xs text-ink-muted">
+        Players see shown {obj.kind === 'image' ? 'images' : 'markers'} only on hexes revealed to them. Drag
+        on the map to move it.
+      </p>
+      <ErrorText>
+        {save.error ? errorMessage(save.error) : remove.error ? errorMessage(remove.error) : null}
+      </ErrorText>
+    </Card>
+  );
+}
+
+/** Friendlier text for map rule errors (quotas and images, ADR 0012). */
+function mapError(error: unknown): string {
+  if (error instanceof ORPCError && error.code === 'MAP_RULE') {
+    const rule = (error.data as { rule?: string } | undefined)?.rule;
+    if (rule === 'QUOTA_EXCEEDED')
+      return `This map is full: up to ${MAP_QUOTAS.markersPerMap} markers, and ${MAP_QUOTAS.imagesPerCampaign} images or ${MAP_QUOTAS.campaignImageBytes / 1024 / 1024} MB of images per campaign. Delete some to add more.`;
+    if (rule === 'BAD_IMAGE') return 'That file is not a PNG, JPEG or WebP image (or it is too large).';
+  }
+  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT')
+    return 'Someone else changed this first. The map is up to date now; try again.';
+  return errorMessage(error);
 }

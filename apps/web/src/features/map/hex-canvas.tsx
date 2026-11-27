@@ -1,13 +1,14 @@
 'use client';
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Group, Layer, Line, Rect, Stage, Text } from 'react-konva';
+import { Circle, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
 import type Konva from 'konva';
-import type { HexDto } from '@mausritter/contracts';
+import type { HexDto, MapObjectDto } from '@mausritter/contracts';
 import { axialToPixel, frontier, hexCorners, hexKey, pixelToAxial, type Axial } from '@mausritter/rules';
 import { TERRAIN_STYLE, hexLabel } from './terrain';
+import { MARKER_STYLE } from './markers';
 
-export type MapTool = 'select' | 'add' | 'reveal';
+export type MapTool = 'select' | 'add' | 'reveal' | 'marker';
 
 const SIZE = 48;
 const CORNERS = hexCorners(SIZE);
@@ -110,6 +111,129 @@ function Label({ hex, settlementName }: { hex: HexDto; settlementName: string | 
   );
 }
 
+/** Loads map images by URL (same origin, so the session cookie authorises them). */
+function useLoadedImages(urls: string[]) {
+  const [loaded, setLoaded] = useState<Record<string, HTMLImageElement>>({});
+  const key = urls.join('|');
+  useEffect(() => {
+    let alive = true;
+    for (const url of key ? key.split('|') : []) {
+      const img = new window.Image();
+      img.onload = () => alive && setLoaded((prev) => (prev[url] ? prev : { ...prev, [url]: img }));
+      img.src = url;
+    }
+    return () => {
+      alive = false;
+    };
+  }, [key]);
+  return loaded;
+}
+
+function MapObjectShape({
+  obj,
+  image,
+  selected,
+  draggable,
+  onSelect,
+  onMove,
+}: {
+  obj: MapObjectDto;
+  image: HTMLImageElement | undefined;
+  selected: boolean;
+  draggable: boolean;
+  onSelect: () => void;
+  onMove: (x: number, y: number) => void;
+}) {
+  const hiddenFromPlayers = obj.visibility === 'gm';
+  const common = {
+    x: obj.x * SIZE,
+    y: obj.y * SIZE,
+    draggable,
+    opacity: hiddenFromPlayers ? 0.65 : 1,
+    onClick: (e: Konva.KonvaEventObject<MouseEvent>) => {
+      e.cancelBubble = true;
+      onSelect();
+    },
+    onTap: (e: Konva.KonvaEventObject<Event>) => {
+      e.cancelBubble = true;
+      onSelect();
+    },
+    onDragStart: (e: Konva.KonvaEventObject<DragEvent>) => {
+      e.cancelBubble = true;
+    },
+    onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => {
+      e.cancelBubble = true;
+      onMove(e.target.x() / SIZE, e.target.y() / SIZE);
+    },
+  };
+  if (obj.kind === 'image' && obj.image) {
+    const w = obj.image.width * SIZE;
+    const h = obj.image.height * SIZE;
+    return (
+      <Group {...common}>
+        {image ? (
+          <KonvaImage image={image} x={-w / 2} y={-h / 2} width={w} height={h} />
+        ) : (
+          <Rect x={-w / 2} y={-h / 2} width={w} height={h} fill="rgba(255,250,240,0.4)" />
+        )}
+        <Rect
+          x={-w / 2}
+          y={-h / 2}
+          width={w}
+          height={h}
+          stroke={selected ? '#8c3b2a' : hiddenFromPlayers ? '#fffaf0' : undefined}
+          strokeWidth={selected ? 4 : 1.5}
+          dash={hiddenFromPlayers ? [6, 4] : undefined}
+        />
+      </Group>
+    );
+  }
+  const style = MARKER_STYLE[obj.icon ?? 'pin'];
+  return (
+    <Group {...common}>
+      <Circle
+        radius={14}
+        fill={style.colour}
+        stroke={selected ? '#fffaf0' : '#2a2118'}
+        strokeWidth={selected ? 4 : 2}
+        dash={hiddenFromPlayers ? [4, 3] : undefined}
+      />
+      <Text
+        text={style.symbol}
+        x={-14}
+        y={-8}
+        width={28}
+        align="center"
+        fontSize={16}
+        fill="#fffaf0"
+        listening={false}
+      />
+      {obj.label ? (
+        <Group y={18} listening={false}>
+          <Rect
+            x={-Math.max(30, obj.label.length * 3.4 + 8)}
+            y={0}
+            width={Math.max(60, obj.label.length * 6.8 + 16)}
+            height={16}
+            cornerRadius={3}
+            fill="#2a2118"
+            opacity={0.85}
+          />
+          <Text
+            text={obj.label}
+            x={-Math.max(30, obj.label.length * 3.4 + 8)}
+            y={3}
+            width={Math.max(60, obj.label.length * 6.8 + 16)}
+            align="center"
+            fontSize={10}
+            fill="#fffaf0"
+          />
+        </Group>
+      ) : null}
+    </Group>
+  );
+}
+
 export function HexCanvas({
   hexes,
   settlementNames,
@@ -119,6 +243,11 @@ export function HexCanvas({
   onSelect,
   onAdd,
   onReveal,
+  objects,
+  selectedObjectId,
+  onSelectObject,
+  onPlaceMarker,
+  onMoveObject,
 }: {
   hexes: HexDto[];
   settlementNames: Map<string, string>;
@@ -129,6 +258,13 @@ export function HexCanvas({
   onAdd: (hex: Axial) => void;
   /** Reveal brush: toggles a batch of hexes to the opposite of the first hex's state. */
   onReveal: (hexes: Axial[], revealed: boolean) => void;
+  /** Markers and images (positions in hex units). */
+  objects: MapObjectDto[];
+  selectedObjectId: string | null;
+  onSelectObject: (id: string | null) => void;
+  /** Marker tool: place at a position in hex units. */
+  onPlaceMarker: (x: number, y: number) => void;
+  onMoveObject: (id: string, x: number, y: number) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -137,7 +273,9 @@ export function HexCanvas({
   const [hover, setHover] = useState<string | null>(null);
   const brush = useRef<{ target: boolean; keys: Set<string> } | null>(null);
   const [brushView, setBrushView] = useState<{ target: boolean; keys: string[] } | null>(null);
-  const images = useTileImages();
+  const tiles = useTileImages();
+  const imageUrls = useMemo(() => objects.flatMap((o) => (o.image ? [o.image.url] : [])), [objects]);
+  const images = useLoadedImages(imageUrls);
 
   const byKey = useMemo(() => new Map(hexes.map((h) => [hexKey(h), h])), [hexes]);
   // Players see a faint ring of "unexplored" hexes around what they know; it reveals nothing the GM hasn't.
@@ -217,6 +355,17 @@ export function HexCanvas({
 
   const handleClick = () => {
     if (tool === 'reveal') return;
+    if (tool === 'marker' && isGm) {
+      const stage = stageRef.current;
+      const pos = stage?.getPointerPosition();
+      if (stage && pos)
+        onPlaceMarker(
+          (pos.x - stage.x()) / stage.scaleX() / SIZE,
+          (pos.y - stage.y()) / stage.scaleY() / SIZE,
+        );
+      return;
+    }
+    onSelectObject(null);
     const h = pointerHex();
     if (!h) return;
     const key = hexKey(h);
@@ -288,7 +437,7 @@ export function HexCanvas({
                   })
                 : null}
               {hexes.map((h) => (
-                <HexShape key={hexKey(h)} hex={h} image={images[h.terrain]} dim={isGm && !h.revealed} />
+                <HexShape key={hexKey(h)} hex={h} image={tiles[h.terrain]} dim={isGm && !h.revealed} />
               ))}
             </Layer>
             <Layer listening={false}>
@@ -343,6 +492,22 @@ export function HexCanvas({
                   settlementName={h.settlementId ? (settlementNames.get(h.settlementId) ?? null) : null}
                 />
               ))}
+            </Layer>
+            <Layer>
+              {/* Images under markers, whatever order they were added in. */}
+              {[...objects]
+                .sort((a, b) => Number(a.kind === 'marker') - Number(b.kind === 'marker'))
+                .map((o) => (
+                  <MapObjectShape
+                    key={o.id}
+                    obj={o}
+                    image={o.image ? images[o.image.url] : undefined}
+                    selected={o.id === selectedObjectId}
+                    draggable={isGm && tool === 'select'}
+                    onSelect={() => onSelectObject(o.id)}
+                    onMove={(x, y) => onMoveObject(o.id, x, y)}
+                  />
+                ))}
             </Layer>
           </Stage>
         ) : null}
