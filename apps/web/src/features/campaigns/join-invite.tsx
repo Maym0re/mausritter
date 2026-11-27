@@ -30,7 +30,10 @@ export function JoinInvite({ token }: { token: string }) {
 
   if (preview.isPending) return <p className="text-center text-ink-muted">Checking invite…</p>;
   if (preview.isError) {
-    const reason = isDefinedError(preview.error) && preview.error.code === 'INVITE_INVALID' ? reasons[preview.error.data.reason] : null;
+    const reason =
+      isDefinedError(preview.error) && preview.error.code === 'INVITE_INVALID'
+        ? reasons[preview.error.data.reason]
+        : null;
     return (
       <Card className="mx-auto max-w-md text-center">
         <p className="font-display text-xl">Invite not valid</p>
@@ -45,12 +48,15 @@ export function JoinInvite({ token }: { token: string }) {
       <p className="text-sm text-ink-muted">You are invited to join</p>
       <h1 className="font-display text-3xl">{p.campaignName}</h1>
       <p className="mt-2 text-sm text-ink-muted">
-        GM: {p.gmNames.join(', ') || '—'} · {p.memberCount} {p.memberCount === 1 ? 'member' : 'members'} · you join as{' '}
-        {p.role === 'gm' ? 'co-GM' : 'player'}
+        GM: {p.gmNames.join(', ') || '—'} · {p.memberCount} {p.memberCount === 1 ? 'member' : 'members'} · you
+        join as {p.role === 'gm' ? 'co-GM' : 'player'}
       </p>
       <div className="mt-5 flex gap-2">
         {p.alreadyMember && p.campaignId ? (
-          <Link href={`/c/${p.campaignId}`} className="rounded-[var(--radius-card)] bg-accent px-4 py-2 text-on-accent">
+          <Link
+            href={`/c/${p.campaignId}`}
+            className="rounded-[var(--radius-card)] bg-accent px-4 py-2 text-on-accent"
+          >
             You’re already a member — open campaign
           </Link>
         ) : (

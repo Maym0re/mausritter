@@ -15,12 +15,16 @@ export function findMigrationsFolder(cwd: string = process.cwd()): string {
     path.join(cwd, '..', '..', 'packages', 'server', 'drizzle'),
   ].filter((p): p is string => Boolean(p));
   const found = candidates.find((p) => existsSync(path.join(p, 'meta', '_journal.json')));
-  if (!found) throw new Error(`Migrations folder not found (looked in: ${candidates.join(', ')}). Set MIGRATIONS_DIR.`);
+  if (!found)
+    throw new Error(`Migrations folder not found (looked in: ${candidates.join(', ')}). Set MIGRATIONS_DIR.`);
   return found;
 }
 
 /** Applies committed SQL migrations from packages/server/drizzle. */
-export async function migrateDb(handle: DbHandle, migrationsFolder: string = findMigrationsFolder()): Promise<void> {
+export async function migrateDb(
+  handle: DbHandle,
+  migrationsFolder: string = findMigrationsFolder(),
+): Promise<void> {
   if (handle.kind === 'pglite') {
     const { migrate } = await import('drizzle-orm/pglite/migrator');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- driver-specific type, same runtime object

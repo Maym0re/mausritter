@@ -6,7 +6,10 @@ import { createContext } from '@/server/runtime';
 const handler = new RPCHandler(router);
 
 async function handle(request: Request) {
-  const { matched, response } = await handler.handle(request, { prefix: '/rpc', context: await createContext(request) });
+  const { matched, response } = await handler.handle(request, {
+    prefix: '/rpc',
+    context: await createContext(request),
+  });
   return matched ? response : new Response('Not found', { status: 404 });
 }
 

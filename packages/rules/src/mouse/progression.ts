@@ -40,5 +40,6 @@ export function hitDiceCount(level: number): number {
 }
 
 function assertLevel(level: number): void {
-  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) throw new RangeError(`Invalid level ${level}`);
+  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL)
+    throw new RangeError(`Invalid level ${level}`);
 }

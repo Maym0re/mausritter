@@ -7,7 +7,11 @@ import { AccountMenu } from './account-menu';
 import './globals.css';
 
 const fell = IM_Fell_English_SC({ weight: '400', subsets: ['latin'], variable: '--font-fell' });
-const alegreya = Alegreya_Sans({ weight: ['400', '500', '700'], subsets: ['latin'], variable: '--font-alegreya' });
+const alegreya = Alegreya_Sans({
+  weight: ['400', '500', '700'],
+  subsets: ['latin'],
+  variable: '--font-alegreya',
+});
 
 export const metadata: Metadata = {
   title: { default: `${APP_NAME} — ${APP_TAGLINE}`, template: `%s · ${APP_NAME}` },
@@ -31,8 +35,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="border-t border-rule px-4 py-6 text-xs leading-relaxed text-ink-muted">
             <div className="mx-auto max-w-5xl space-y-1">
               <p>
-                {APP_NAME} is an independent production and is not affiliated with Losing Games. It is published under the Mausritter Third Party
-                Licence. Mausritter is copyright Losing Games.
+                {APP_NAME} is an independent production and is not affiliated with Losing Games. It is
+                published under the Mausritter Third Party Licence. Mausritter is copyright Losing Games.
               </p>
               <p>
                 This work is based on{' '}
@@ -40,7 +44,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   Mausritter
                 </a>
                 , a product of Losing Games and Isaac Williams, and is licensed for use under the{' '}
-                <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer" target="_blank">
+                <a
+                  className="underline"
+                  href="https://creativecommons.org/licenses/by/4.0/"
+                  rel="noreferrer"
+                  target="_blank"
+                >
                   Creative Commons Attribution 4.0 International (CC BY 4.0)
                 </a>{' '}
                 licence.

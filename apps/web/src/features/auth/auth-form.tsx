@@ -42,7 +42,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const other = mode === 'login' ? '/register' : '/login';
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="mb-6 text-center font-display text-3xl">{mode === 'login' ? 'Sign in' : 'Create an account'}</h1>
+      <h1 className="mb-6 text-center font-display text-3xl">
+        {mode === 'login' ? 'Sign in' : 'Create an account'}
+      </h1>
       <Card>
         <form onSubmit={onSubmit} className="space-y-4" noValidate={false}>
           {mode === 'register' ? (
@@ -53,7 +55,11 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           <Field label="Email" htmlFor="email">
             <Input id="email" name="email" type="email" required autoComplete="email" />
           </Field>
-          <Field label="Password" htmlFor="password" hint={mode === 'register' ? 'At least 8 characters.' : undefined}>
+          <Field
+            label="Password"
+            htmlFor="password"
+            hint={mode === 'register' ? 'At least 8 characters.' : undefined}
+          >
             <Input
               id="password"
               name="password"

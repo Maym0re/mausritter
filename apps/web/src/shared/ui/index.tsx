@@ -29,7 +29,12 @@ export function Button({
         className,
       )}
     >
-      {busy ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden /> : null}
+      {busy ? (
+        <span
+          className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent"
+          aria-hidden
+        />
+      ) : null}
       {children}
     </button>
   );
@@ -46,7 +51,17 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={cx(fieldClass, 'min-h-20', props.className)} />;
 }
 
-export function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: ReactNode }) {
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="space-y-1">
       <label htmlFor={htmlFor} className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
@@ -60,20 +75,40 @@ export function Field({ label, htmlFor, hint, children }: { label: string; htmlF
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <section className={cx('rounded-[var(--radius-card)] border border-rule bg-paper-raised p-5 shadow-[var(--shadow-card)]', className)}>
+    <section
+      className={cx(
+        'rounded-[var(--radius-card)] border border-rule bg-paper-raised p-5 shadow-[var(--shadow-card)]',
+        className,
+      )}
+    >
       {children}
     </section>
   );
 }
 
-export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'gm' | 'ok' | 'warn' }) {
+export function Badge({
+  children,
+  tone = 'neutral',
+}: {
+  children: ReactNode;
+  tone?: 'neutral' | 'gm' | 'ok' | 'warn';
+}) {
   const tones = {
     neutral: 'border-rule text-ink-muted',
     gm: 'border-dusk text-dusk',
     ok: 'border-moss text-moss',
     warn: 'border-warn text-warn',
   } as const;
-  return <span className={cx('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>;
+  return (
+    <span
+      className={cx(
+        'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium',
+        tones[tone],
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {

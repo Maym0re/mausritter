@@ -29,8 +29,12 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
     const notFound = isDefinedError(campaign.error) && campaign.error.code === 'NOT_FOUND';
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{notFound ? 'Campaign not found' : 'Could not load the campaign'}</p>
-        <p className="mt-1 text-sm text-ink-muted">{notFound ? 'It may have been deleted, or you are not a member.' : errorMessage(campaign.error)}</p>
+        <p className="font-display text-xl">
+          {notFound ? 'Campaign not found' : 'Could not load the campaign'}
+        </p>
+        <p className="mt-1 text-sm text-ink-muted">
+          {notFound ? 'It may have been deleted, or you are not a member.' : errorMessage(campaign.error)}
+        </p>
         <Link className="mt-4 inline-block text-accent underline" href="/campaigns">
           Back to your campaigns
         </Link>
@@ -56,7 +60,14 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <Members campaignId={campaignId} isGm={isGm} />
-        {isGm ? <Invites campaignId={campaignId} /> : <Card><p className="font-display text-xl">Coming next</p><p className="mt-1 text-sm text-ink-muted">Your mouse’s sheet and inventory will live here.</p></Card>}
+        {isGm ? (
+          <Invites campaignId={campaignId} />
+        ) : (
+          <Card>
+            <p className="font-display text-xl">Coming next</p>
+            <p className="mt-1 text-sm text-ink-muted">Your mouse’s sheet and inventory will live here.</p>
+          </Card>
+        )}
       </div>
       {isGm ? <Settings campaign={c} /> : <LeaveCampaign campaignId={campaignId} />}
     </div>
@@ -68,14 +79,17 @@ function Members({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
   const members = useQuery(orpc.campaign.members.queryOptions({ input: { campaignId } }));
   const remove = useMutation(
     orpc.campaign.removeMember.mutationOptions({
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: orpc.campaign.members.key({ input: { campaignId } }) }),
+      onSuccess: () =>
+        queryClient.invalidateQueries({ queryKey: orpc.campaign.members.key({ input: { campaignId } }) }),
     }),
   );
   return (
     <Card>
       <h2 className="mb-3 font-display text-xl">Table</h2>
       {members.isPending ? <p className="text-sm text-ink-muted">Loading…</p> : null}
-      <ErrorText>{members.isError ? errorMessage(members.error) : remove.isError ? errorMessage(remove.error) : null}</ErrorText>
+      <ErrorText>
+        {members.isError ? errorMessage(members.error) : remove.isError ? errorMessage(remove.error) : null}
+      </ErrorText>
       <ul className="divide-y divide-rule">
         {members.data?.map((m) => (
           <li key={m.userId} className="flex items-center justify-between gap-3 py-2">
@@ -91,7 +105,8 @@ function Members({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
                   className="px-2 py-1 text-xs"
                   busy={remove.isPending && remove.variables?.userId === m.userId}
                   onClick={() => {
-                    if (confirm(`Remove ${m.displayName} from the campaign?`)) remove.mutate({ campaignId, userId: m.userId });
+                    if (confirm(`Remove ${m.displayName} from the campaign?`))
+                      remove.mutate({ campaignId, userId: m.userId });
                   }}
                 >
                   Remove
@@ -135,9 +150,17 @@ function Invites({ campaignId }: { campaignId: string }) {
       </div>
       {fresh ? (
         <div className="mb-4 space-y-2 rounded-[var(--radius-card)] border border-moss p-3">
-          <p className="text-sm">Share this link with your players. It is shown only once, expires in 7 days, and can be revoked below.</p>
+          <p className="text-sm">
+            Share this link with your players. It is shown only once, expires in 7 days, and can be revoked
+            below.
+          </p>
           <div className="flex gap-2">
-            <Input readOnly value={fresh.url} aria-label="Invite link" onFocus={(e) => e.currentTarget.select()} />
+            <Input
+              readOnly
+              value={fresh.url}
+              aria-label="Invite link"
+              onFocus={(e) => e.currentTarget.select()}
+            />
             <Button
               variant="secondary"
               onClick={async () => {
@@ -150,7 +173,9 @@ function Invites({ campaignId }: { campaignId: string }) {
           </div>
         </div>
       ) : null}
-      <ErrorText>{create.isError ? errorMessage(create.error) : revoke.isError ? errorMessage(revoke.error) : null}</ErrorText>
+      <ErrorText>
+        {create.isError ? errorMessage(create.error) : revoke.isError ? errorMessage(revoke.error) : null}
+      </ErrorText>
       {invites.data?.length === 0 ? <p className="text-sm text-ink-muted">No invites yet.</p> : null}
       <ul className="divide-y divide-rule text-sm">
         {invites.data?.map((i) => (
@@ -180,7 +205,8 @@ function InviteSummary({ invite }: { invite: InviteDto }) {
       <Badge tone={tone}>{invite.status}</Badge>
       <span className="text-ink-muted">
         {invite.role === 'gm' ? 'co-GM' : 'player'} · used {invite.uses}
-        {invite.maxUses ? `/${invite.maxUses}` : ''} · expires {new Date(invite.expiresAt).toLocaleDateString()}
+        {invite.maxUses ? `/${invite.maxUses}` : ''} · expires{' '}
+        {new Date(invite.expiresAt).toLocaleDateString()}
       </span>
     </span>
   );
@@ -199,8 +225,12 @@ function Settings({ campaign }: { campaign: CampaignDto }) {
       },
       onError: (error) => {
         if (isDefinedError(error) && error.code === 'VERSION_CONFLICT') {
-          void queryClient.invalidateQueries({ queryKey: orpc.campaign.get.key({ input: { campaignId: campaign.id } }) });
-          setMessage('Someone else saved changes first. The latest version is loaded; please review and save again.');
+          void queryClient.invalidateQueries({
+            queryKey: orpc.campaign.get.key({ input: { campaignId: campaign.id } }),
+          });
+          setMessage(
+            'Someone else saved changes first. The latest version is loaded; please review and save again.',
+          );
         }
       },
     }),
@@ -251,22 +281,36 @@ function Settings({ campaign }: { campaign: CampaignDto }) {
         </Field>
         <div className="sm:col-span-2">
           <Field label="Description" htmlFor="settings-description">
-            <Textarea id="settings-description" name="description" maxLength={2000} defaultValue={campaign.description ?? ''} />
+            <Textarea
+              id="settings-description"
+              name="description"
+              maxLength={2000}
+              defaultValue={campaign.description ?? ''}
+            />
           </Field>
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <Button type="submit" busy={update.isPending}>
             Save
           </Button>
-          {message ? <span className="text-sm text-ink-muted" role="status">{message}</span> : null}
-          <ErrorText>{update.isError && !(isDefinedError(update.error) && update.error.code === 'VERSION_CONFLICT') ? errorMessage(update.error) : null}</ErrorText>
+          {message ? (
+            <span className="text-sm text-ink-muted" role="status">
+              {message}
+            </span>
+          ) : null}
+          <ErrorText>
+            {update.isError && !(isDefinedError(update.error) && update.error.code === 'VERSION_CONFLICT')
+              ? errorMessage(update.error)
+              : null}
+          </ErrorText>
           <Button
             type="button"
             variant="danger"
             className="ml-auto"
             busy={remove.isPending}
             onClick={() => {
-              if (confirm(`Delete “${campaign.name}” for everyone? This cannot be undone.`)) remove.mutate({ campaignId: campaign.id });
+              if (confirm(`Delete “${campaign.name}” for everyone? This cannot be undone.`))
+                remove.mutate({ campaignId: campaign.id });
             }}
           >
             Delete campaign
@@ -290,7 +334,11 @@ function LeaveCampaign({ campaignId }: { campaignId: string }) {
   );
   return (
     <div className="flex items-center gap-3">
-      <Button variant="danger" busy={leave.isPending} onClick={() => confirm('Leave this campaign?') && leave.mutate({ campaignId })}>
+      <Button
+        variant="danger"
+        busy={leave.isPending}
+        onClick={() => confirm('Leave this campaign?') && leave.mutate({ campaignId })}
+      >
         Leave campaign
       </Button>
       <ErrorText>{leave.isError ? errorMessage(leave.error) : null}</ErrorText>

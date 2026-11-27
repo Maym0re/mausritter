@@ -12,7 +12,11 @@ export type MemberWithName = Member & { displayName: string; joinedAt: Date };
 
 export async function findMember(db: Conn, campaignId: string, userId: string): Promise<Member | null> {
   const rows = await db
-    .select({ campaignId: campaignMember.campaignId, userId: campaignMember.userId, role: campaignMember.role })
+    .select({
+      campaignId: campaignMember.campaignId,
+      userId: campaignMember.userId,
+      role: campaignMember.role,
+    })
     .from(campaignMember)
     .where(and(eq(campaignMember.campaignId, campaignId), eq(campaignMember.userId, userId)))
     .limit(1);
@@ -52,7 +56,13 @@ export async function insertCampaign(
 ): Promise<CampaignRow> {
   const rows = await tx
     .insert(campaign)
-    .values({ name: values.name, description: values.description, createdBy: values.createdBy, createdAt: values.now, updatedAt: values.now })
+    .values({
+      name: values.name,
+      description: values.description,
+      createdBy: values.createdBy,
+      createdAt: values.now,
+      updatedAt: values.now,
+    })
     .returning();
   return rows[0]!;
 }
@@ -101,7 +111,9 @@ export async function insertMember(tx: Tx, m: Member & { joinedAt: Date }): Prom
 }
 
 export async function deleteMember(tx: Tx, campaignId: string, userId: string): Promise<void> {
-  await tx.delete(campaignMember).where(and(eq(campaignMember.campaignId, campaignId), eq(campaignMember.userId, userId)));
+  await tx
+    .delete(campaignMember)
+    .where(and(eq(campaignMember.campaignId, campaignId), eq(campaignMember.userId, userId)));
 }
 
 export async function countGms(tx: Tx, campaignId: string): Promise<number> {
@@ -114,10 +126,21 @@ export async function countGms(tx: Tx, campaignId: string): Promise<number> {
 
 export async function insertInvite(
   tx: Tx,
-  values: { campaignId: string; tokenHash: string; role: MemberRole; expiresAt: Date; maxUses: number | null; createdBy: string; now: Date },
+  values: {
+    campaignId: string;
+    tokenHash: string;
+    role: MemberRole;
+    expiresAt: Date;
+    maxUses: number | null;
+    createdBy: string;
+    now: Date;
+  },
 ): Promise<InviteRow> {
   const { now, ...rest } = values;
-  const rows = await tx.insert(campaignInvite).values({ ...rest, createdAt: now }).returning();
+  const rows = await tx
+    .insert(campaignInvite)
+    .values({ ...rest, createdAt: now })
+    .returning();
   return rows[0]!;
 }
 
@@ -135,15 +158,31 @@ export async function findInviteByHash(db: Conn, tokenHash: string): Promise<Inv
 }
 
 export async function lockInviteByHash(tx: Tx, tokenHash: string): Promise<InviteRow | null> {
-  const rows = await tx.select().from(campaignInvite).where(eq(campaignInvite.tokenHash, tokenHash)).limit(1).for('update');
+  const rows = await tx
+    .select()
+    .from(campaignInvite)
+    .where(eq(campaignInvite.tokenHash, tokenHash))
+    .limit(1)
+    .for('update');
   return rows[0] ?? null;
 }
 
-export async function revokeInvite(tx: Tx, campaignId: string, inviteId: string, now: Date): Promise<boolean> {
+export async function revokeInvite(
+  tx: Tx,
+  campaignId: string,
+  inviteId: string,
+  now: Date,
+): Promise<boolean> {
   const rows = await tx
     .update(campaignInvite)
     .set({ revokedAt: now })
-    .where(and(eq(campaignInvite.id, inviteId), eq(campaignInvite.campaignId, campaignId), sql`${campaignInvite.revokedAt} is null`))
+    .where(
+      and(
+        eq(campaignInvite.id, inviteId),
+        eq(campaignInvite.campaignId, campaignId),
+        sql`${campaignInvite.revokedAt} is null`,
+      ),
+    )
     .returning({ id: campaignInvite.id });
   return rows.length > 0;
 }
@@ -165,13 +204,23 @@ export async function gmNames(db: Conn, campaignId: string): Promise<string[]> {
 }
 
 export async function memberCount(db: Conn, campaignId: string): Promise<number> {
-  const rows = await db.select({ n: count() }).from(campaignMember).where(eq(campaignMember.campaignId, campaignId));
+  const rows = await db
+    .select({ n: count() })
+    .from(campaignMember)
+    .where(eq(campaignMember.campaignId, campaignId));
   return rows[0]?.n ?? 0;
 }
 
 export async function appendLog(
   tx: Tx,
-  entry: { campaignId: string; actorUserId: string | null; type: string; payload?: Record<string, unknown>; visibility?: 'all' | 'gm'; at: Date },
+  entry: {
+    campaignId: string;
+    actorUserId: string | null;
+    type: string;
+    payload?: Record<string, unknown>;
+    visibility?: 'all' | 'gm';
+    at: Date;
+  },
 ): Promise<void> {
   await tx.insert(campaignLog).values({
     campaignId: entry.campaignId,

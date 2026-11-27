@@ -26,7 +26,12 @@ async function boot(): Promise<Runtime> {
   const env = readEnv();
   const db = await createDb(env.DATABASE_URL);
   if (env.AUTO_MIGRATE || db.kind === 'pglite') await migrateDb(db);
-  const auth = createAuth({ db: db.db, secret: env.BETTER_AUTH_SECRET, baseURL: env.APP_URL, production: env.NODE_ENV === 'production' });
+  const auth = createAuth({
+    db: db.db,
+    secret: env.BETTER_AUTH_SECRET,
+    baseURL: env.APP_URL,
+    production: env.NODE_ENV === 'production',
+  });
   return { db, auth, realtime: new InMemoryRealtime() };
 }
 

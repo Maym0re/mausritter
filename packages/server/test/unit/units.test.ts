@@ -60,7 +60,10 @@ describe('InMemoryRealtime', () => {
     });
     rt.subscribe('campaign:1', a);
     rt.subscribe('campaign:2', () => a('wrong'));
-    await rt.publish('campaign:1', { type: 'members.changed', campaignId: '7f1d9a2e-3b4c-4d5e-8f60-718293a4b5c6' });
+    await rt.publish('campaign:1', {
+      type: 'members.changed',
+      campaignId: '7f1d9a2e-3b4c-4d5e-8f60-718293a4b5c6',
+    });
     expect(a).toHaveBeenCalledTimes(1);
     off();
     expect(rt.subscriberCount('campaign:1')).toBe(1);
@@ -71,6 +74,10 @@ describe('env', () => {
   it('requires a long secret and applies defaults', () => {
     expect(() => readEnv({ BETTER_AUTH_SECRET: 'short' })).toThrow(/BETTER_AUTH_SECRET/);
     const env = readEnv({ BETTER_AUTH_SECRET: 'x'.repeat(32) });
-    expect(env).toMatchObject({ DATABASE_URL: 'pglite://./.data/dev', APP_URL: 'http://localhost:3000', AUTO_MIGRATE: false });
+    expect(env).toMatchObject({
+      DATABASE_URL: 'pglite://./.data/dev',
+      APP_URL: 'http://localhost:3000',
+      AUTO_MIGRATE: false,
+    });
   });
 });

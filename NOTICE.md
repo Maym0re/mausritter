@@ -12,11 +12,11 @@ SRD-derived data lives in `packages/rules/src/srd/` and was transcribed mechanic
 
 ## Assets
 
-| Asset | Location | Provenance |
-|---|---|---|
-| Hex tiles, title banner pieces | `apps/web/public/images/hexes` | Carried over from the previous app. **Provenance to be confirmed (open question Q-L1)** before public release. |
-| Map pins | `apps/web/public/images/pointers` | Same as above. |
-| 3D dice assets | `apps/web/public/dice-assets` | From `@3d-dice/dice-box` (MIT); confirm theme asset licence before redistributing a modified theme. |
-| Fonts | IM Fell English SC, Alegreya Sans via Google Fonts | SIL Open Font License |
+| Asset                          | Location                                           | Provenance                                                                                                     |
+| ------------------------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Hex tiles, title banner pieces | `apps/web/public/images/hexes`                     | Carried over from the previous app. **Provenance to be confirmed (open question Q-L1)** before public release. |
+| Map pins                       | `apps/web/public/images/pointers`                  | Same as above.                                                                                                 |
+| 3D dice assets                 | `apps/web/public/dice-assets`                      | From `@3d-dice/dice-box` (MIT); confirm theme asset licence before redistributing a modified theme.            |
+| Fonts                          | IM Fell English SC, Alegreya Sans via Google Fonts | SIL Open Font License                                                                                          |
 
 The parallax and demo artwork from the previous app was intentionally not carried over (provenance unknown).

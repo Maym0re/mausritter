@@ -4,8 +4,22 @@ export default defineConfig({
   test: {
     projects: [
       { test: { name: 'rules', root: './packages/rules', include: ['test/**/*.test.ts'] } },
-      { test: { name: 'contracts', root: './packages/contracts', include: ['test/**/*.test.ts'], passWithNoTests: true } },
-      { test: { name: 'server-unit', root: './packages/server', include: ['test/unit/**/*.test.ts'], passWithNoTests: true } },
+      {
+        test: {
+          name: 'contracts',
+          root: './packages/contracts',
+          include: ['test/**/*.test.ts'],
+          passWithNoTests: true,
+        },
+      },
+      {
+        test: {
+          name: 'server-unit',
+          root: './packages/server',
+          include: ['test/unit/**/*.test.ts'],
+          passWithNoTests: true,
+        },
+      },
       {
         test: {
           name: 'server-integration',
@@ -17,6 +31,10 @@ export default defineConfig({
         },
       },
     ],
-    coverage: { provider: 'v8', include: ['packages/rules/src/**'], thresholds: { 'packages/rules/src/**': { lines: 90, branches: 85 } } },
+    coverage: {
+      provider: 'v8',
+      include: ['packages/rules/src/**'],
+      thresholds: { 'packages/rules/src/**': { lines: 90, branches: 85 } },
+    },
   },
 });

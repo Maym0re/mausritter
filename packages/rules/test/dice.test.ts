@@ -23,14 +23,19 @@ describe('rng', () => {
 
   it('seeded and crypto rngs stay within bounds', () => {
     fc.assert(
-      fc.property(fc.string(), fc.integer({ min: -50, max: 50 }), fc.integer({ min: 0, max: 100 }), (seed, min, span) => {
-        const max = min + span;
-        for (const rng of [seededRng(seed), cryptoRng()]) {
-          const v = rng.int(min, max);
-          expect(v).toBeGreaterThanOrEqual(min);
-          expect(v).toBeLessThanOrEqual(max);
-        }
-      }),
+      fc.property(
+        fc.string(),
+        fc.integer({ min: -50, max: 50 }),
+        fc.integer({ min: 0, max: 100 }),
+        (seed, min, span) => {
+          const max = min + span;
+          for (const rng of [seededRng(seed), cryptoRng()]) {
+            const v = rng.int(min, max);
+            expect(v).toBeGreaterThanOrEqual(min);
+            expect(v).toBeLessThanOrEqual(max);
+          }
+        },
+      ),
     );
   });
 
@@ -79,14 +84,20 @@ describe('notation', () => {
 
   it('totals stay within the expression bounds', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 1, max: 10 }), fc.constantFrom(4, 6, 8, 10, 12, 20), fc.integer({ min: -5, max: 5 }), fc.string(), (n, s, m, seed) => {
-        const r = roll(seededRng(seed), `${n}d${s}${m >= 0 ? '+' : ''}${m}`);
-        expect(r.ok).toBe(true);
-        if (r.ok) {
-          expect(r.value.total).toBeGreaterThanOrEqual(n + m);
-          expect(r.value.total).toBeLessThanOrEqual(n * s + m);
-        }
-      }),
+      fc.property(
+        fc.integer({ min: 1, max: 10 }),
+        fc.constantFrom(4, 6, 8, 10, 12, 20),
+        fc.integer({ min: -5, max: 5 }),
+        fc.string(),
+        (n, s, m, seed) => {
+          const r = roll(seededRng(seed), `${n}d${s}${m >= 0 ? '+' : ''}${m}`);
+          expect(r.ok).toBe(true);
+          if (r.ok) {
+            expect(r.value.total).toBeGreaterThanOrEqual(n + m);
+            expect(r.value.total).toBeLessThanOrEqual(n * s + m);
+          }
+        },
+      ),
     );
   });
 });

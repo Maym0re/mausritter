@@ -20,7 +20,10 @@ describe('contract', () => {
       const probe = schema.safeParse({ __unexpected: true });
       expect(probe.success, `${name} accepted an unknown key`).toBe(false);
       if (!probe.success) {
-        expect(probe.error.issues.some((i) => i.code === 'unrecognized_keys' || i.code === 'invalid_type'), name).toBe(true);
+        expect(
+          probe.error.issues.some((i) => i.code === 'unrecognized_keys' || i.code === 'invalid_type'),
+          name,
+        ).toBe(true);
       }
     }
   });

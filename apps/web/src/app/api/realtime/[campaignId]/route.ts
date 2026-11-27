@@ -32,7 +32,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ camp
       };
       const onEvent = (event: CampaignEvent) => send(`data: ${JSON.stringify(event)}\n\n`);
       const unsubscribe = [runtime.realtime.subscribe(campaignChannel(campaignId), onEvent)];
-      if (member.role === 'gm') unsubscribe.push(runtime.realtime.subscribe(campaignChannel(campaignId, 'gm'), onEvent));
+      if (member.role === 'gm')
+        unsubscribe.push(runtime.realtime.subscribe(campaignChannel(campaignId, 'gm'), onEvent));
       const heartbeat = setInterval(() => send(': ping\n\n'), 20_000);
       cleanup = () => {
         clearInterval(heartbeat);

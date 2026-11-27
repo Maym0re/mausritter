@@ -5,7 +5,11 @@ import { campaignProcedures, inviteProcedures } from './modules/campaigns/proced
 
 const meProcedures = {
   get: authed.me.get.handler(async ({ context, errors }) => {
-    const rows = await context.db.select({ name: user.name }).from(user).where(eq(user.id, context.userId)).limit(1);
+    const rows = await context.db
+      .select({ name: user.name })
+      .from(user)
+      .where(eq(user.id, context.userId))
+      .limit(1);
     if (!rows[0]) throw errors.UNAUTHORIZED();
     return { userId: context.userId, displayName: rows[0].name };
   }),

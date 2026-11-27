@@ -1,13 +1,16 @@
 import type { Rng } from '../dice/rng';
 
 /** Where a table comes from. Every SRD table carries this for attribution and review. */
-export type TableSource = { readonly doc: 'Mausritter SRD 2.3'; readonly section: string } | { readonly doc: 'house' | 'custom'; readonly section?: string };
+export type TableSource =
+  | { readonly doc: 'Mausritter SRD 2.3'; readonly section: string }
+  | { readonly doc: 'house' | 'custom'; readonly section?: string };
 
 /**
  * The die a table is read with. A `{min,max}` range means the caller computes the roll
  * (e.g. SRD governance: d6 + settlement size) and uses `lookup`.
  */
-export type TableDie = 'd6' | 'd8' | 'd12' | 'd20' | 'd66' | '2d6' | '2d8' | { readonly min: number; readonly max: number };
+export type TableDie =
+  'd6' | 'd8' | 'd12' | 'd20' | 'd66' | '2d6' | '2d8' | { readonly min: number; readonly max: number };
 
 export type TableEntry<T> = { readonly min: number; readonly max: number; readonly value: T };
 

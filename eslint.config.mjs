@@ -10,7 +10,14 @@ import reactHooks from 'eslint-plugin-react-hooks';
 // - apps/web client code: never imports @mausritter/server (only the three route handlers may).
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/.next/**', '**/drizzle/**', '**/coverage/**', 'apps/web/public/**', '**/next-env.d.ts'],
+    ignores: [
+      '**/node_modules/**',
+      '**/.next/**',
+      '**/drizzle/**',
+      '**/coverage/**',
+      'apps/web/public/**',
+      '**/next-env.d.ts',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -27,14 +34,24 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['@mausritter/*', 'next', 'next/*', 'react', 'react-dom', 'drizzle-orm*', '@orpc/*'], message: 'packages/rules must stay framework-free.' }] },
+        {
+          patterns: [
+            {
+              group: ['@mausritter/*', 'next', 'next/*', 'react', 'react-dom', 'drizzle-orm*', '@orpc/*'],
+              message: 'packages/rules must stay framework-free.',
+            },
+          ],
+        },
       ],
       'no-restricted-properties': [
         'error',
         { object: 'Math', property: 'random', message: 'Inject an Rng (packages/rules/src/dice/rng.ts).' },
         { object: 'Date', property: 'now', message: 'Pass time in as a parameter.' },
       ],
-      'no-restricted-syntax': ['error', { selector: "NewExpression[callee.name='Date']", message: 'Pass time in as a parameter.' }],
+      'no-restricted-syntax': [
+        'error',
+        { selector: "NewExpression[callee.name='Date']", message: 'Pass time in as a parameter.' },
+      ],
     },
   },
   {
@@ -42,7 +59,14 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['@mausritter/server', 'next', 'next/*', 'react', 'drizzle-orm*', '@orpc/server*'], message: 'contracts may only depend on zod, @orpc/contract and @mausritter/rules.' }] },
+        {
+          patterns: [
+            {
+              group: ['@mausritter/server', 'next', 'next/*', 'react', 'drizzle-orm*', '@orpc/server*'],
+              message: 'contracts may only depend on zod, @orpc/contract and @mausritter/rules.',
+            },
+          ],
+        },
       ],
     },
   },
@@ -51,7 +75,14 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['next', 'next/*', 'react', 'react-dom'], message: 'packages/server must not depend on Next.js or React.' }] },
+        {
+          patterns: [
+            {
+              group: ['next', 'next/*', 'react', 'react-dom'],
+              message: 'packages/server must not depend on Next.js or React.',
+            },
+          ],
+        },
       ],
     },
   },
@@ -66,7 +97,14 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['@mausritter/server', '@mausritter/server/*'], message: 'Only route handlers and src/server may import @mausritter/server.' }] },
+        {
+          patterns: [
+            {
+              group: ['@mausritter/server', '@mausritter/server/*'],
+              message: 'Only route handlers and src/server may import @mausritter/server.',
+            },
+          ],
+        },
       ],
     },
   },

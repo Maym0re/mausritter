@@ -18,7 +18,10 @@ export function AccountMenu() {
         <Link className="px-2 py-1 text-ink-muted hover:text-ink" href="/login">
           Sign in
         </Link>
-        <Link className="rounded-[var(--radius-card)] bg-accent px-3 py-1.5 text-on-accent hover:bg-accent-hover" href="/register">
+        <Link
+          className="rounded-[var(--radius-card)] bg-accent px-3 py-1.5 text-on-accent hover:bg-accent-hover"
+          href="/register"
+        >
           Create account
         </Link>
       </nav>

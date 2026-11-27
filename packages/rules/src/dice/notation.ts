@@ -35,8 +35,10 @@ export function parseNotation(input: string): Result<DiceExpression, NotationErr
   if (!m) return err({ code: 'INVALID_NOTATION', message: `Cannot read "${input}"` });
   const count = m[1] ? Number(m[1]) : 1;
   const sides = m[2] === '%' ? 100 : Number(m[2]);
-  if (count < 1 || count > MAX_DICE) return err({ code: 'INVALID_NOTATION', message: `Roll 1–${MAX_DICE} dice` });
-  if (sides < 2 || sides > MAX_SIDES) return err({ code: 'INVALID_NOTATION', message: `Dice need 2–${MAX_SIDES} sides` });
+  if (count < 1 || count > MAX_DICE)
+    return err({ code: 'INVALID_NOTATION', message: `Roll 1–${MAX_DICE} dice` });
+  if (sides < 2 || sides > MAX_SIDES)
+    return err({ code: 'INVALID_NOTATION', message: `Dice need 2–${MAX_SIDES} sides` });
   const modifier = m[5] ? Number(m[5]) : 0;
   if (Math.abs(modifier) > 1000) return err({ code: 'INVALID_NOTATION', message: 'Modifier too large' });
   if (m[3]) {

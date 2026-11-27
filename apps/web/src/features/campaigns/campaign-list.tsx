@@ -14,7 +14,9 @@ export function CampaignList() {
 
   return (
     <div>
-      <PageTitle aside={!creating ? <Button onClick={() => setCreating(true)}>New campaign</Button> : null}>Your campaigns</PageTitle>
+      <PageTitle aside={!creating ? <Button onClick={() => setCreating(true)}>New campaign</Button> : null}>
+        Your campaigns
+      </PageTitle>
       {creating ? <CreateCampaignForm onDone={() => setCreating(false)} /> : null}
       {list.isPending ? <p className="text-ink-muted">Loading campaigns…</p> : null}
       <ErrorText>{list.isError ? errorMessage(list.error) : null}</ErrorText>
@@ -27,12 +29,17 @@ export function CampaignList() {
       <ul className="grid gap-4 sm:grid-cols-2">
         {list.data?.map((c) => (
           <li key={c.id}>
-            <Link href={`/c/${c.id}`} className="block h-full rounded-[var(--radius-card)] border border-rule bg-paper-raised p-5 hover:border-accent">
+            <Link
+              href={`/c/${c.id}`}
+              className="block h-full rounded-[var(--radius-card)] border border-rule bg-paper-raised p-5 hover:border-accent"
+            >
               <div className="flex items-start justify-between gap-3">
                 <h2 className="font-display text-2xl">{c.name}</h2>
                 <Badge tone={c.role === 'gm' ? 'gm' : 'neutral'}>{c.role === 'gm' ? 'GM' : 'Player'}</Badge>
               </div>
-              {c.description ? <p className="mt-2 line-clamp-2 text-sm text-ink-muted">{c.description}</p> : null}
+              {c.description ? (
+                <p className="mt-2 line-clamp-2 text-sm text-ink-muted">{c.description}</p>
+              ) : null}
               <p className="mt-3 text-xs text-ink-muted">
                 {c.memberCount} {c.memberCount === 1 ? 'member' : 'members'}
               </p>
@@ -67,9 +74,20 @@ function CreateCampaignForm({ onDone }: { onDone: () => void }) {
     <Card className="mb-6">
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="Name" htmlFor="campaign-name">
-          <Input id="campaign-name" name="name" required maxLength={80} autoFocus placeholder="e.g. The Stumps hexcrawl" />
+          <Input
+            id="campaign-name"
+            name="name"
+            required
+            maxLength={80}
+            autoFocus
+            placeholder="e.g. The Stumps hexcrawl"
+          />
         </Field>
-        <Field label="Description" htmlFor="campaign-description" hint="Optional. Players see this on the invite page.">
+        <Field
+          label="Description"
+          htmlFor="campaign-description"
+          hint="Optional. Players see this on the invite page."
+        >
           <Textarea id="campaign-description" name="description" maxLength={2000} />
         </Field>
         <ErrorText>{create.isError ? errorMessage(create.error) : null}</ErrorText>

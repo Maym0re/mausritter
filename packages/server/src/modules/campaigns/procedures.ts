@@ -4,7 +4,9 @@ import * as service from './service';
 // Thin handlers: validate (done by the contract), call the service, map errors.
 
 export const campaignProcedures = {
-  list: authed.campaign.list.handler(({ context, errors }) => run(errors, () => service.listCampaigns(asAuthed(context)))),
+  list: authed.campaign.list.handler(({ context, errors }) =>
+    run(errors, () => service.listCampaigns(asAuthed(context))),
+  ),
   create: authed.campaign.create.handler(({ context, input, errors }) =>
     run(errors, () => service.createCampaign(asAuthed(context), input)),
   ),

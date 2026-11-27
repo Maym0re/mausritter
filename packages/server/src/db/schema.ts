@@ -91,7 +91,10 @@ export const campaign = pgTable(
   },
   (t) => [
     check('campaign_name_length', sql`char_length(${t.name}) between 1 and 80`),
-    check('campaign_description_length', sql`${t.description} is null or char_length(${t.description}) <= 2000`),
+    check(
+      'campaign_description_length',
+      sql`${t.description} is null or char_length(${t.description}) <= 2000`,
+    ),
     check('campaign_season', sql`${t.season} in ('spring', 'summer', 'autumn', 'winter')`),
   ],
 );
@@ -135,7 +138,10 @@ export const campaignInvite = pgTable(
   (t) => [
     index('campaign_invite_campaign_idx').on(t.campaignId),
     check('campaign_invite_role', sql`${t.role} in ('gm', 'player')`),
-    check('campaign_invite_uses', sql`${t.uses} >= 0 and (${t.maxUses} is null or ${t.uses} <= ${t.maxUses})`),
+    check(
+      'campaign_invite_uses',
+      sql`${t.uses} >= 0 and (${t.maxUses} is null or ${t.uses} <= ${t.maxUses})`,
+    ),
   ],
 );
 

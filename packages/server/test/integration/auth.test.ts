@@ -9,13 +9,20 @@ let auth: Auth;
 
 beforeAll(async () => {
   env = await setupTestDb();
-  auth = createAuth({ db: env.handle.db, secret: 'test-secret-test-secret-test-secret-123', baseURL: 'http://localhost:3000', production: false });
+  auth = createAuth({
+    db: env.handle.db,
+    secret: 'test-secret-test-secret-test-secret-123',
+    baseURL: 'http://localhost:3000',
+    production: false,
+  });
 });
 afterAll(async () => env.handle.close());
 
 describe('Better Auth on our schema', () => {
   it('signs up with email and password; the password is stored hashed', async () => {
-    const res = await auth.api.signUpEmail({ body: { email: 'bramble@example.test', password: 'correct horse', name: 'Bramble' } });
+    const res = await auth.api.signUpEmail({
+      body: { email: 'bramble@example.test', password: 'correct horse', name: 'Bramble' },
+    });
     expect(res.user).toMatchObject({ email: 'bramble@example.test', name: 'Bramble' });
     const [acc] = await env.handle.db.select().from(account).where(eq(account.userId, res.user.id));
     expect(acc?.providerId).toBe('credential');
@@ -36,7 +43,11 @@ describe('Better Auth on our schema', () => {
   });
 
   it('rejects a wrong password and too-short passwords', async () => {
-    await expect(auth.api.signInEmail({ body: { email: 'bramble@example.test', password: 'wrong password' } })).rejects.toThrow();
-    await expect(auth.api.signUpEmail({ body: { email: 'short@example.test', password: 'short', name: 'S' } })).rejects.toThrow();
+    await expect(
+      auth.api.signInEmail({ body: { email: 'bramble@example.test', password: 'wrong password' } }),
+    ).rejects.toThrow();
+    await expect(
+      auth.api.signUpEmail({ body: { email: 'short@example.test', password: 'short', name: 'S' } }),
+    ).rejects.toThrow();
   });
 });

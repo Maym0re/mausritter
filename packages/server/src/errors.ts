@@ -3,12 +3,7 @@
  * errors declared in the contract, so services stay independent of the RPC framework.
  */
 export type AppErrorCode =
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
-  | 'NOT_FOUND'
-  | 'VERSION_CONFLICT'
-  | 'INVITE_INVALID'
-  | 'LAST_GM';
+  'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'VERSION_CONFLICT' | 'INVITE_INVALID' | 'LAST_GM';
 
 export class AppError extends Error {
   constructor(

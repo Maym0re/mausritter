@@ -25,7 +25,13 @@ export const CampaignDto = z.object({
 });
 export type CampaignDto = z.infer<typeof CampaignDto>;
 
-export const CampaignSummaryDto = CampaignDto.pick({ id: true, name: true, description: true, role: true, updatedAt: true }).extend({
+export const CampaignSummaryDto = CampaignDto.pick({
+  id: true,
+  name: true,
+  description: true,
+  role: true,
+  updatedAt: true,
+}).extend({
   memberCount: z.int(),
 });
 export type CampaignSummaryDto = z.infer<typeof CampaignSummaryDto>;

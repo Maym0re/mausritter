@@ -165,7 +165,8 @@ export function addEntry(
   entry: InventoryEntry,
   ctx: InventoryContext,
 ): Result<InventoryDocument, InventoryError> {
-  if (doc.entries.some((e) => e.id === entry.id)) return err({ code: 'DUPLICATE_ENTRY_ID', entryId: entry.id });
+  if (doc.entries.some((e) => e.id === entry.id))
+    return err({ code: 'DUPLICATE_ENTRY_ID', entryId: entry.id });
   if (entry.kind === 'item' && entry.usage > entry.maxUsage) {
     return err({ code: 'USAGE_OUT_OF_RANGE', entryId: entry.id });
   }
@@ -177,7 +178,10 @@ export function addEntry(
   return ok({ ...doc, entries: [...doc.entries, placed] });
 }
 
-export function removeEntry(doc: InventoryDocument, entryId: string): Result<InventoryDocument, InventoryError> {
+export function removeEntry(
+  doc: InventoryDocument,
+  entryId: string,
+): Result<InventoryDocument, InventoryError> {
   if (!doc.entries.some((e) => e.id === entryId)) return err({ code: 'ENTRY_NOT_FOUND', entryId });
   return ok({ ...doc, entries: doc.entries.filter((e) => e.id !== entryId) });
 }
@@ -211,7 +215,9 @@ export function pipSlots(pips: number): number {
 
 /** Rule INV-ENC-1. Conditions parked in grit don't count. */
 export function encumbrance(doc: InventoryDocument, ctx: InventoryContext, pips = 0): Encumbrance {
-  const carried = doc.entries.filter((e) => !(e.slots as readonly string[]).some((s) => s.startsWith('grit')));
+  const carried = doc.entries.filter(
+    (e) => !(e.slots as readonly string[]).some((s) => s.startsWith('grit')),
+  );
   const occupied = new Set(carried.flatMap((e) => e.slots as readonly string[]));
   const capacity = ctx.layout.slots.length;
   const pip = pipSlots(pips);

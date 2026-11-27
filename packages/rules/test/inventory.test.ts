@@ -63,26 +63,45 @@ describe('placement', () => {
   });
 
   it('INV-SLOT-1: a size-2 item needs exactly two slots', () => {
-    const doc = unwrap(addEntry(EMPTY_INVENTORY, item('spear', { size: 2, category: 'weapon', damage: 'd10' }), ctx));
+    const doc = unwrap(
+      addEntry(EMPTY_INVENTORY, item('spear', { size: 2, category: 'weapon', damage: 'd10' }), ctx),
+    );
     expect(moveEntry(doc, 'spear', ['mainPaw'], ctx).ok).toBe(false);
-    expect(unwrap(moveEntry(doc, 'spear', ['mainPaw', 'offPaw'], ctx)).entries[0]!.slots).toEqual(['mainPaw', 'offPaw']);
+    expect(unwrap(moveEntry(doc, 'spear', ['mainPaw', 'offPaw'], ctx)).entries[0]!.slots).toEqual([
+      'mainPaw',
+      'offPaw',
+    ]);
   });
 
   it('INV-SLOT-3: light armour can span off paw + a body slot; arbitrary pairs are rejected', () => {
-    const doc = unwrap(addEntry(EMPTY_INVENTORY, item('jerkin', { size: 2, category: 'armour', armour: 1 }), ctx));
+    const doc = unwrap(
+      addEntry(EMPTY_INVENTORY, item('jerkin', { size: 2, category: 'armour', armour: 1 }), ctx),
+    );
     expect(moveEntry(doc, 'jerkin', ['offPaw', 'body1'], ctx).ok).toBe(true);
-    expect(moveEntry(doc, 'jerkin', ['mainPaw', 'body1'], ctx)).toMatchObject({ ok: false, error: { code: 'INVALID_PAIR' } });
-    expect(moveEntry(doc, 'jerkin', ['pack1', 'pack6'], ctx)).toMatchObject({ ok: false, error: { code: 'INVALID_PAIR' } });
+    expect(moveEntry(doc, 'jerkin', ['mainPaw', 'body1'], ctx)).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_PAIR' },
+    });
+    expect(moveEntry(doc, 'jerkin', ['pack1', 'pack6'], ctx)).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_PAIR' },
+    });
   });
 
   it('INV-GRIT-1: grit holds conditions only, up to the level capacity', () => {
     let doc = unwrap(addEntry(EMPTY_INVENTORY, condition('ex'), ctx));
-    expect(moveEntry(doc, 'ex', ['grit1'], ctx)).toMatchObject({ ok: false, error: { code: 'GRIT_SLOT_UNAVAILABLE' } });
+    expect(moveEntry(doc, 'ex', ['grit1'], ctx)).toMatchObject({
+      ok: false,
+      error: { code: 'GRIT_SLOT_UNAVAILABLE' },
+    });
     const level2 = { layout: MOUSE_LAYOUT, level: 2 };
     doc = unwrap(moveEntry(doc, 'ex', ['grit1'], level2));
     expect(doc.entries[0]!.slots).toEqual(['grit1']);
     doc = unwrap(addEntry(doc, item('rope'), level2));
-    expect(moveEntry(doc, 'rope', ['grit1'], level2)).toMatchObject({ ok: false, error: { code: 'GRIT_ONLY_FOR_CONDITIONS' } });
+    expect(moveEntry(doc, 'rope', ['grit1'], level2)).toMatchObject({
+      ok: false,
+      error: { code: 'GRIT_ONLY_FOR_CONDITIONS' },
+    });
   });
 
   it('allows several copies of the same condition (SRD "Conditions")', () => {
@@ -94,7 +113,10 @@ describe('placement', () => {
   it('rejects unknown slots for the layout (hirelings have 6 slots)', () => {
     const hctx = { layout: HIRELING_LAYOUT, level: 1 };
     const doc = unwrap(addEntry(EMPTY_INVENTORY, item('a'), hctx));
-    expect(moveEntry(doc, 'a', ['pack5'], hctx)).toMatchObject({ ok: false, error: { code: 'UNKNOWN_SLOT' } });
+    expect(moveEntry(doc, 'a', ['pack5'], hctx)).toMatchObject({
+      ok: false,
+      error: { code: 'UNKNOWN_SLOT' },
+    });
   });
 });
 
@@ -145,7 +167,11 @@ describe('progression', () => {
 describe('invariants under random operation sequences (property-based)', () => {
   const allSlots: AnySlotId[] = [...SLOT_IDS, ...GRIT_SLOT_IDS];
   const op = fc.oneof(
-    fc.record({ t: fc.constant('add' as const), size: fc.constantFrom(1 as const, 2 as const), cond: fc.boolean() }),
+    fc.record({
+      t: fc.constant('add' as const),
+      size: fc.constantFrom(1 as const, 2 as const),
+      cond: fc.boolean(),
+    }),
     fc.record({
       t: fc.constant('move' as const),
       idx: fc.nat(30),

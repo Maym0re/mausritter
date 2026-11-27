@@ -102,17 +102,57 @@ describe('inventory validation edges', () => {
     const doc = {
       schemaVersion: 1,
       entries: [
-        { id: 'a', kind: 'item', name: 'a', category: 'gear', size: 1, usage: 4, maxUsage: 3, slots: ['pack1'] },
-        { id: 'a', kind: 'item', name: 'b', category: 'gear', size: 1, usage: 0, maxUsage: 3, slots: ['pack1'] },
-        { id: 'c', kind: 'item', name: 'c', category: 'gear', size: 1, usage: 0, maxUsage: 3, slots: ['grit1'] },
+        {
+          id: 'a',
+          kind: 'item',
+          name: 'a',
+          category: 'gear',
+          size: 1,
+          usage: 4,
+          maxUsage: 3,
+          slots: ['pack1'],
+        },
+        {
+          id: 'a',
+          kind: 'item',
+          name: 'b',
+          category: 'gear',
+          size: 1,
+          usage: 0,
+          maxUsage: 3,
+          slots: ['pack1'],
+        },
+        {
+          id: 'c',
+          kind: 'item',
+          name: 'c',
+          category: 'gear',
+          size: 1,
+          usage: 0,
+          maxUsage: 3,
+          slots: ['grit1'],
+        },
       ],
     } as unknown as InventoryDocument;
     const codes = validateInventory(doc, ctx).map((p) => p.code);
-    expect(codes).toEqual(expect.arrayContaining(['DUPLICATE_ENTRY_ID', 'SLOT_OCCUPIED', 'USAGE_OUT_OF_RANGE', 'GRIT_ONLY_FOR_CONDITIONS']));
+    expect(codes).toEqual(
+      expect.arrayContaining([
+        'DUPLICATE_ENTRY_ID',
+        'SLOT_OCCUPIED',
+        'USAGE_OUT_OF_RANGE',
+        'GRIT_ONLY_FOR_CONDITIONS',
+      ]),
+    );
   });
 
   it('reports missing entries', () => {
-    expect(removeEntry(EMPTY_INVENTORY, 'nope')).toMatchObject({ ok: false, error: { code: 'ENTRY_NOT_FOUND' } });
-    expect(markUsage(EMPTY_INVENTORY, 'nope', 1)).toMatchObject({ ok: false, error: { code: 'ENTRY_NOT_FOUND' } });
+    expect(removeEntry(EMPTY_INVENTORY, 'nope')).toMatchObject({
+      ok: false,
+      error: { code: 'ENTRY_NOT_FOUND' },
+    });
+    expect(markUsage(EMPTY_INVENTORY, 'nope', 1)).toMatchObject({
+      ok: false,
+      error: { code: 'ENTRY_NOT_FOUND' },
+    });
   });
 });
