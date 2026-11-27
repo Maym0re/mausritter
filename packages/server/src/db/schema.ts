@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { InventoryDocument } from '@mausritter/rules';
 import {
   bigserial,
   boolean,
@@ -165,6 +166,55 @@ export const campaignLog = pgTable(
   ],
 );
 
+/** A mouse (later also hirelings/NPCs). Inventory is a validated JSONB document (docs/rebuild/04 §7.3). */
+export const character = pgTable(
+  'character',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    ownerUserId: text('owner_user_id').references(() => user.id, { onDelete: 'set null' }),
+    kind: text('kind').notNull().default('mouse'),
+    status: text('status').notNull().default('active'),
+    name: text('name').notNull(),
+    background: text('background'),
+    birthsign: text('birthsign'),
+    disposition: text('disposition'),
+    coat: text('coat'),
+    physicalDetail: text('physical_detail'),
+    str: integer('str').notNull(),
+    strMax: integer('str_max').notNull(),
+    dex: integer('dex').notNull(),
+    dexMax: integer('dex_max').notNull(),
+    wil: integer('wil').notNull(),
+    wilMax: integer('wil_max').notNull(),
+    hp: integer('hp').notNull(),
+    hpMax: integer('hp_max').notNull(),
+    pips: integer('pips').notNull().default(0),
+    xp: integer('xp').notNull().default(0),
+    level: integer('level').notNull().default(1),
+    hirelings: jsonb('hirelings').$type<string[]>().notNull().default([]),
+    inventory: jsonb('inventory').$type<InventoryDocument>().notNull(),
+    notes: text('notes').notNull().default(''),
+    gmNotes: text('gm_notes').notNull().default(''),
+    version: integer('version').notNull().default(0),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('character_campaign_idx').on(t.campaignId),
+    check('character_kind', sql`${t.kind} in ('mouse', 'hireling', 'npc')`),
+    check('character_status', sql`${t.status} in ('active', 'incapacitated', 'dead')`),
+    check('character_name_length', sql`char_length(${t.name}) between 1 and 60`),
+    check(
+      'character_scores',
+      sql`${t.str} between 0 and ${t.strMax} and ${t.dex} between 0 and ${t.dexMax} and ${t.wil} between 0 and ${t.wilMax} and ${t.hp} between 0 and ${t.hpMax}`,
+    ),
+    check('character_level', sql`${t.level} between 1 and 20`),
+  ],
+);
+
 export const authSchema = { user, session, account, verification };
-export const schema = { ...authSchema, campaign, campaignMember, campaignInvite, campaignLog };
+export const schema = { ...authSchema, campaign, campaignMember, campaignInvite, campaignLog, character };
 export type Schema = typeof schema;

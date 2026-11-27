@@ -33,11 +33,9 @@ describe('background items', () => {
     const texts = srd.BACKGROUNDS.flatMap((b) => [b.itemA, b.itemB]);
     expect(texts).toHaveLength(72);
     const parsed = texts.map((t) => parseBackgroundItem(t, 'x'));
-    expect(parsed.filter((p) => p.kind === 'hireling').map((p) => (p.kind === 'hireling' ? p.name : ''))).toEqual([
-      'Loyal beetle',
-      'Drunken torchbearer',
-      'Pack rat',
-    ]);
+    expect(
+      parsed.filter((p) => p.kind === 'hireling').map((p) => (p.kind === 'hireling' ? p.name : '')),
+    ).toEqual(['Loyal beetle', 'Drunken torchbearer', 'Pack rat']);
   });
 
   it.each([
@@ -63,7 +61,14 @@ describe('making a mouse', () => {
   });
 
   it('MOUSE-5: bonus rule thresholds', () => {
-    expect([12, 10, 9, 8, 7, 2].map(bonusRuleFor)).toEqual(['none', 'none', 'choose-one', 'choose-one', 'both', 'both']);
+    expect([12, 10, 9, 8, 7, 2].map(bonusRuleFor)).toEqual([
+      'none',
+      'none',
+      'choose-one',
+      'choose-one',
+      'both',
+      'both',
+    ]);
   });
 
   it('MOUSE-1…6: rolls in SRD order and cross-references the background', () => {
@@ -82,14 +87,32 @@ describe('making a mouse', () => {
     // all attributes 7 (4+3); HP 1, pips 1 (Test subject); bonus background 6/6 (Pauper noblemouse)
     const draft = rollMouseDraft(scriptedRng([4, 3, 1, 4, 3, 1, 4, 3, 1, 1, 1, 6, 6, 1, 1, 1, 1, 1]));
     expect(draft.bonus).toMatchObject({ takeBoth: true, background: { name: 'Pauper noblemouse' } });
-    const mouse = finalizeMouse(draft, { name: 'Pip', weapon: 'weapon.light', weaponName: 'Needle' }, counter());
+    const mouse = finalizeMouse(
+      draft,
+      { name: 'Pip', weapon: 'weapon.light', weaponName: 'Needle' },
+      counter(),
+    );
     const names = mouse.state.inventory.entries.map((e) => (e.kind === 'item' ? e.name : e.conditionKey));
-    expect(names).toEqual(expect.arrayContaining(['Needle', 'Torches', 'Rations', 'Magic missile', 'Lead coat', 'Felt hat', 'Perfume']));
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'Needle',
+        'Torches',
+        'Rations',
+        'Magic missile',
+        'Lead coat',
+        'Felt hat',
+        'Perfume',
+      ]),
+    );
   });
 
   it('MOUSE-2: swapping two attributes; MOUSE-4: weapon of choice placed in paw, armour worn', () => {
     const draft = rollMouseDraft(scriptedRng([6, 6, 1, 3, 3, 3, 4, 4, 4, 1, 2, 1, 1, 1, 1, 1]));
-    const mouse = finalizeMouse(draft, { name: '  Bramble ', swap: ['str', 'dex'], weapon: 'weapon.medium', weaponName: 'Sword' }, counter());
+    const mouse = finalizeMouse(
+      draft,
+      { name: '  Bramble ', swap: ['str', 'dex'], weapon: 'weapon.medium', weaponName: 'Sword' },
+      counter(),
+    );
     expect(mouse.name).toBe('Bramble');
     expect(mouse.state.attributes.str).toEqual({ current: 6, max: 6 });
     expect(mouse.state.attributes.dex).toEqual({ current: 12, max: 12 });
@@ -108,16 +131,21 @@ describe('making a mouse', () => {
 
   it('every possible starting mouse has a structurally valid inventory (property-based)', () => {
     fc.assert(
-      fc.property(fc.string(), fc.constantFrom(...STARTING_WEAPON_KEYS), fc.constantFrom('A' as const, 'B' as const), (seed, weapon, bonusItem) => {
-        const draft = rollMouseDraft(seededRng(seed));
-        const mouse = finalizeMouse(draft, { name: 'M', weapon, bonusItem }, counter());
-        expect(validateInventory(mouse.state.inventory, { layout: MOUSE_LAYOUT, level: 1 })).toEqual([]);
-        expect(mouse.state.hp.current).toBeGreaterThanOrEqual(1);
-        for (const a of ['str', 'dex', 'wil'] as const) {
-          expect(mouse.state.attributes[a].current).toBeGreaterThanOrEqual(2);
-          expect(mouse.state.attributes[a].current).toBeLessThanOrEqual(12);
-        }
-      }),
+      fc.property(
+        fc.string(),
+        fc.constantFrom(...STARTING_WEAPON_KEYS),
+        fc.constantFrom('A' as const, 'B' as const),
+        (seed, weapon, bonusItem) => {
+          const draft = rollMouseDraft(seededRng(seed));
+          const mouse = finalizeMouse(draft, { name: 'M', weapon, bonusItem }, counter());
+          expect(validateInventory(mouse.state.inventory, { layout: MOUSE_LAYOUT, level: 1 })).toEqual([]);
+          expect(mouse.state.hp.current).toBeGreaterThanOrEqual(1);
+          for (const a of ['str', 'dex', 'wil'] as const) {
+            expect(mouse.state.attributes[a].current).toBeGreaterThanOrEqual(2);
+            expect(mouse.state.attributes[a].current).toBeLessThanOrEqual(12);
+          }
+        },
+      ),
       { numRuns: 300 },
     );
   });
@@ -156,22 +184,50 @@ describe('damage', () => {
     const hurt = applyDamage(baseState(), 6).state;
     const failed = resolveStrSave(hurt, false, counter());
     expect(failed.status).toBe('incapacitated');
-    expect(failed.inventory.entries).toEqual([{ id: 'e1', kind: 'condition', conditionKey: 'injured', slots: ['pack1'] }]);
+    expect(failed.inventory.entries).toEqual([
+      { id: 'e1', kind: 'condition', conditionKey: 'injured', slots: ['pack1'] },
+    ]);
     expect(resolveStrSave(hurt, true, counter())).toBe(hurt);
   });
 
   it('worn armour counts; packed armour does not', () => {
     const s = baseState();
-    const jerkin = { id: 'a', kind: 'item' as const, name: 'Jerkin', category: 'armour' as const, size: 2 as const, usage: 0, maxUsage: 3, armour: 1 };
-    expect(wornArmour({ ...s, inventory: { schemaVersion: 1, entries: [{ ...jerkin, slots: ['offPaw', 'body1'] }] } })).toBe(1);
-    expect(wornArmour({ ...s, inventory: { schemaVersion: 1, entries: [{ ...jerkin, slots: ['pack1', 'pack2'] }] } })).toBe(0);
+    const jerkin = {
+      id: 'a',
+      kind: 'item' as const,
+      name: 'Jerkin',
+      category: 'armour' as const,
+      size: 2 as const,
+      usage: 0,
+      maxUsage: 3,
+      armour: 1,
+    };
+    expect(
+      wornArmour({
+        ...s,
+        inventory: { schemaVersion: 1, entries: [{ ...jerkin, slots: ['offPaw', 'body1'] }] },
+      }),
+    ).toBe(1);
+    expect(
+      wornArmour({
+        ...s,
+        inventory: { schemaVersion: 1, entries: [{ ...jerkin, slots: ['pack1', 'pack2'] }] },
+      }),
+    ).toBe(0);
   });
 });
 
 describe('rest', () => {
   it('REST-1: short rest restores d6+1 HP (capped) and ends incapacitation', () => {
-    const r = shortRest({ ...baseState(), status: 'incapacitated', hp: { current: 0, max: 5 } }, scriptedRng([3]));
-    expect(r.ok && r.value).toMatchObject({ roll: 3, restored: 4, state: { status: 'active', hp: { current: 4 } } });
+    const r = shortRest(
+      { ...baseState(), status: 'incapacitated', hp: { current: 0, max: 5 } },
+      scriptedRng([3]),
+    );
+    expect(r.ok && r.value).toMatchObject({
+      roll: 3,
+      restored: 4,
+      state: { status: 'active', hp: { current: 4 } },
+    });
     const capped = shortRest(baseState(), scriptedRng([6]));
     expect(capped.ok && capped.value.state.hp.current).toBe(5);
   });
@@ -179,10 +235,19 @@ describe('rest', () => {
   it('REST-2: long rest heals all HP; at full HP restores d6 to a chosen attribute', () => {
     const healed = longRest(baseState(), scriptedRng([]));
     expect(healed.ok && healed.value.state.hp.current).toBe(5);
-    const full = { ...baseState(), hp: { current: 5, max: 5 }, attributes: { ...baseState().attributes, str: { current: 4, max: 10 } } };
+    const full = {
+      ...baseState(),
+      hp: { current: 5, max: 5 },
+      attributes: { ...baseState().attributes, str: { current: 4, max: 10 } },
+    };
     expect(longRest(full, scriptedRng([]))).toEqual({ ok: false, error: { code: 'ATTRIBUTE_REQUIRED' } });
     const str = longRest(full, scriptedRng([5]), 'str');
-    expect(str.ok && str.value).toMatchObject({ roll: 5, restored: 5, attribute: 'str', state: { attributes: { str: { current: 9 } } } });
+    expect(str.ok && str.value).toMatchObject({
+      roll: 5,
+      restored: 5,
+      attribute: 'str',
+      state: { attributes: { str: { current: 9 } } },
+    });
   });
 
   it('REST-3: full rest restores attributes and HP; the dead cannot rest', () => {
@@ -190,11 +255,18 @@ describe('rest', () => {
     const r = fullRest(hurt);
     expect(r.ok && r.value.state.attributes.str.current).toBe(10);
     expect(r.ok && r.value.state.hp.current).toBe(5);
-    expect(fullRest({ ...baseState(), status: 'dead' })).toEqual({ ok: false, error: { code: 'MOUSE_DEAD' } });
+    expect(fullRest({ ...baseState(), status: 'dead' })).toEqual({
+      ok: false,
+      error: { code: 'MOUSE_DEAD' },
+    });
   });
 
   it('encumbrance still works on created mice', () => {
-    const mouse = finalizeMouse(rollMouseDraft(seededRng('enc')), { name: 'M', weapon: 'weapon.light' }, counter());
+    const mouse = finalizeMouse(
+      rollMouseDraft(seededRng('enc')),
+      { name: 'M', weapon: 'weapon.light' },
+      counter(),
+    );
     expect(encumbrance(mouse.state.inventory, { layout: MOUSE_LAYOUT, level: 1 }).capacity).toBe(10);
   });
 });

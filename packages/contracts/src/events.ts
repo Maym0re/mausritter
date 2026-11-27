@@ -10,6 +10,13 @@ export const CampaignEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('campaign.deleted'), campaignId: CampaignIdSchema }),
   z.object({ type: z.literal('members.changed'), campaignId: CampaignIdSchema }),
   z.object({ type: z.literal('invites.changed'), campaignId: CampaignIdSchema }),
+  z.object({ type: z.literal('characters.changed'), campaignId: CampaignIdSchema }),
+  z.object({
+    type: z.literal('character.updated'),
+    campaignId: CampaignIdSchema,
+    characterId: z.uuid(),
+    version: z.int(),
+  }),
 ]);
 export type CampaignEvent = z.infer<typeof CampaignEventSchema>;
 

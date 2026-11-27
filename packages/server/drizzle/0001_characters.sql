@@ -1,0 +1,40 @@
+CREATE TABLE "character" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"campaign_id" uuid NOT NULL,
+	"owner_user_id" text,
+	"kind" text DEFAULT 'mouse' NOT NULL,
+	"status" text DEFAULT 'active' NOT NULL,
+	"name" text NOT NULL,
+	"background" text,
+	"birthsign" text,
+	"disposition" text,
+	"coat" text,
+	"physical_detail" text,
+	"str" integer NOT NULL,
+	"str_max" integer NOT NULL,
+	"dex" integer NOT NULL,
+	"dex_max" integer NOT NULL,
+	"wil" integer NOT NULL,
+	"wil_max" integer NOT NULL,
+	"hp" integer NOT NULL,
+	"hp_max" integer NOT NULL,
+	"pips" integer DEFAULT 0 NOT NULL,
+	"xp" integer DEFAULT 0 NOT NULL,
+	"level" integer DEFAULT 1 NOT NULL,
+	"hirelings" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"inventory" jsonb NOT NULL,
+	"notes" text DEFAULT '' NOT NULL,
+	"gm_notes" text DEFAULT '' NOT NULL,
+	"version" integer DEFAULT 0 NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "character_kind" CHECK ("character"."kind" in ('mouse', 'hireling', 'npc')),
+	CONSTRAINT "character_status" CHECK ("character"."status" in ('active', 'incapacitated', 'dead')),
+	CONSTRAINT "character_name_length" CHECK (char_length("character"."name") between 1 and 60),
+	CONSTRAINT "character_scores" CHECK ("character"."str" between 0 and "character"."str_max" and "character"."dex" between 0 and "character"."dex_max" and "character"."wil" between 0 and "character"."wil_max" and "character"."hp" between 0 and "character"."hp_max"),
+	CONSTRAINT "character_level" CHECK ("character"."level" between 1 and 20)
+);
+--> statement-breakpoint
+ALTER TABLE "character" ADD CONSTRAINT "character_campaign_id_campaign_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaign"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "character" ADD CONSTRAINT "character_owner_user_id_user_id_fk" FOREIGN KEY ("owner_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "character_campaign_idx" ON "character" USING btree ("campaign_id");

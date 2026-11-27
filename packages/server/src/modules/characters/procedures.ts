@@ -1,0 +1,44 @@
+import { asAuthed, authed, run } from '../../orpc';
+import * as service from './service';
+
+export const characterProcedures = {
+  list: authed.character.list.handler(({ context, input, errors }) =>
+    run(errors, () => service.listCharacters(asAuthed(context), input.campaignId)),
+  ),
+  get: authed.character.get.handler(({ context, input, errors }) =>
+    run(errors, () => service.getCharacter(asAuthed(context), input)),
+  ),
+  create: authed.character.create.handler(({ context, input, errors }) =>
+    run(errors, () => service.createCharacter(asAuthed(context), input)),
+  ),
+  updateDetails: authed.character.updateDetails.handler(({ context, input, errors }) =>
+    run(errors, () => service.updateDetails(asAuthed(context), input)),
+  ),
+  setStats: authed.character.setStats.handler(({ context, input, errors }) =>
+    run(errors, () => service.setStats(asAuthed(context), input)),
+  ),
+  applyDamage: authed.character.applyDamage.handler(({ context, input, errors }) =>
+    run(errors, () => service.applyDamage(asAuthed(context), input)),
+  ),
+  resolveStrSave: authed.character.resolveStrSave.handler(({ context, input, errors }) =>
+    run(errors, () => service.resolveStrSave(asAuthed(context), input)),
+  ),
+  rest: authed.character.rest.handler(({ context, input, errors }) =>
+    run(errors, () => service.rest(asAuthed(context), input)),
+  ),
+  addEntry: authed.character.addEntry.handler(({ context, input, errors }) =>
+    run(errors, () => service.addInventoryEntry(asAuthed(context), input)),
+  ),
+  moveEntry: authed.character.moveEntry.handler(({ context, input, errors }) =>
+    run(errors, () => service.moveInventoryEntry(asAuthed(context), input)),
+  ),
+  removeEntry: authed.character.removeEntry.handler(({ context, input, errors }) =>
+    run(errors, () => service.removeInventoryEntry(asAuthed(context), input)),
+  ),
+  markUsage: authed.character.markUsage.handler(({ context, input, errors }) =>
+    run(errors, () => service.markInventoryUsage(asAuthed(context), input)),
+  ),
+  delete: authed.character.delete.handler(({ context, input, errors }) =>
+    run(errors, () => service.deleteCharacter(asAuthed(context), input)),
+  ),
+};

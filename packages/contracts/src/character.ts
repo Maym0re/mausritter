@@ -1,0 +1,197 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import {
+  ATTRIBUTES,
+  CONDITION_KEYS,
+  GRIT_SLOT_IDS,
+  InventoryDocumentSchema,
+  ItemEntrySchema,
+  MOUSE_STATUSES,
+  MouseStateSchema,
+  SLOT_IDS,
+  ScoreSchema,
+} from '@mausritter/rules';
+import { CampaignIdSchema, UserIdSchema, errors } from './common';
+
+export const CharacterIdSchema = z.uuid();
+
+const Ref = { campaignId: CampaignIdSchema, characterId: CharacterIdSchema };
+const ShortText = z.string().trim().max(120);
+const Name = z.string().trim().min(1).max(60);
+
+// ---------- DTOs
+
+export const CharacterSheetDto = z.object({
+  id: CharacterIdSchema,
+  campaignId: CampaignIdSchema,
+  owner: z.object({ userId: UserIdSchema.nullable(), displayName: z.string().nullable() }),
+  isYours: z.boolean(),
+  canEdit: z.boolean(),
+  name: z.string(),
+  background: z.string().nullable(),
+  birthsign: z.string().nullable(),
+  disposition: z.string().nullable(),
+  coat: z.string().nullable(),
+  physicalDetail: z.string().nullable(),
+  state: MouseStateSchema,
+  hirelings: z.array(z.string()),
+  notes: z.string(),
+  /** Present only for GMs. */
+  gmNotes: z.string().nullable(),
+  derived: z.object({
+    encumbered: z.boolean(),
+    requiredSlots: z.int(),
+    capacity: z.int(),
+    pipSlots: z.int(),
+    gritCapacity: z.int(),
+    armour: z.int(),
+    nextLevelXp: z.int().nullable(),
+    levelUpAvailable: z.boolean(),
+  }),
+  version: z.int(),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+export type CharacterSheetDto = z.infer<typeof CharacterSheetDto>;
+
+export const CharacterSummaryDto = z.object({
+  id: CharacterIdSchema,
+  name: z.string(),
+  ownerName: z.string().nullable(),
+  isYours: z.boolean(),
+  status: z.enum(MOUSE_STATUSES),
+  level: z.int(),
+  hp: ScoreSchema,
+  attributes: z.object({ str: ScoreSchema, dex: ScoreSchema, wil: ScoreSchema }),
+  encumbered: z.boolean(),
+  conditions: z.array(z.string()),
+  version: z.int(),
+});
+export type CharacterSummaryDto = z.infer<typeof CharacterSummaryDto>;
+
+// ---------- Inputs
+
+export const CreateCharacterInput = z.strictObject({
+  campaignId: CampaignIdSchema,
+  name: Name,
+  background: ShortText.nullable().default(null),
+  birthsign: ShortText.nullable().default(null),
+  disposition: ShortText.nullable().default(null),
+  coat: ShortText.nullable().default(null),
+  physicalDetail: ShortText.nullable().default(null),
+  state: MouseStateSchema,
+  hirelings: z.array(z.string().trim().min(1).max(60)).max(6).default([]),
+});
+
+export const UpdateCharacterDetailsInput = z.strictObject({
+  ...Ref,
+  expectedVersion: z.int().min(0),
+  name: Name.optional(),
+  background: ShortText.nullable().optional(),
+  birthsign: ShortText.nullable().optional(),
+  disposition: ShortText.nullable().optional(),
+  coat: ShortText.nullable().optional(),
+  physicalDetail: ShortText.nullable().optional(),
+  hirelings: z.array(z.string().trim().min(1).max(60)).max(6).optional(),
+  notes: z.string().max(5000).optional(),
+  gmNotes: z.string().max(5000).optional(),
+});
+
+export const SetCharacterStatsInput = z.strictObject({
+  ...Ref,
+  expectedVersion: z.int().min(0),
+  attributes: z.strictObject({ str: ScoreSchema, dex: ScoreSchema, wil: ScoreSchema }).optional(),
+  hp: ScoreSchema.optional(),
+  pips: z.int().min(0).max(1_000_000).optional(),
+  xp: z.int().min(0).max(10_000_000).optional(),
+  level: z.int().min(1).max(20).optional(),
+  status: z.enum(MOUSE_STATUSES).optional(),
+});
+
+export const ApplyDamageInput = z.strictObject({
+  ...Ref,
+  amount: z.int().min(0).max(100),
+  useArmour: z.boolean().default(true),
+});
+export const ResolveStrSaveInput = z.strictObject({ ...Ref, passed: z.boolean() });
+export const RestInput = z.strictObject({
+  ...Ref,
+  kind: z.enum(['short', 'long', 'full']),
+  attribute: z.enum(ATTRIBUTES).optional(),
+});
+
+const AnySlotIdSchema = z.enum([...SLOT_IDS, ...GRIT_SLOT_IDS]);
+export const NewItemSchema = ItemEntrySchema.omit({ id: true, slots: true, usage: true }).extend({
+  usage: z.int().min(0).max(6).default(0),
+});
+export const NewConditionSchema = z.strictObject({
+  kind: z.literal('condition'),
+  conditionKey: z.enum(CONDITION_KEYS),
+  label: z.string().trim().min(1).max(40).optional(),
+});
+export const AddEntryInput = z.strictObject({
+  ...Ref,
+  entry: z.discriminatedUnion('kind', [NewItemSchema, NewConditionSchema]),
+  slots: z.array(AnySlotIdSchema).max(2).default([]),
+});
+export const MoveEntryInput = z.strictObject({
+  ...Ref,
+  entryId: z.string().min(1).max(40),
+  to: z.array(AnySlotIdSchema).max(2),
+});
+export const RemoveEntryInput = z.strictObject({ ...Ref, entryId: z.string().min(1).max(40) });
+export const MarkUsageInput = z.strictObject({
+  ...Ref,
+  entryId: z.string().min(1).max(40),
+  delta: z.int().min(-6).max(6),
+});
+export const CharacterRefInput = z.strictObject(Ref);
+export const CampaignCharactersInput = z.strictObject({ campaignId: CampaignIdSchema });
+
+export const DamageResultDto = z.object({
+  sheet: CharacterSheetDto,
+  outcome: z.object({
+    prevented: z.int(),
+    hpLost: z.int(),
+    strLost: z.int(),
+    needsStrSave: z.boolean(),
+    died: z.boolean(),
+  }),
+});
+export const RestResultDto = z.object({
+  sheet: CharacterSheetDto,
+  roll: z.int().nullable(),
+  restored: z.int(),
+});
+
+// ---------- Contract
+
+const RULE_VIOLATION = {
+  status: 422,
+  message: 'That move breaks a rule',
+  data: z.object({ rule: z.string(), details: z.record(z.string(), z.unknown()).optional() }),
+} as const;
+
+const readErrors = { UNAUTHORIZED: errors.UNAUTHORIZED, NOT_FOUND: errors.NOT_FOUND } as const;
+const writeErrors = { ...readErrors, FORBIDDEN: errors.FORBIDDEN, RULE_VIOLATION } as const;
+const versionedErrors = { ...writeErrors, VERSION_CONFLICT: errors.VERSION_CONFLICT } as const;
+
+export const characterContract = {
+  list: oc.errors(readErrors).input(CampaignCharactersInput).output(z.array(CharacterSummaryDto)),
+  get: oc.errors(readErrors).input(CharacterRefInput).output(CharacterSheetDto),
+  create: oc.errors(writeErrors).input(CreateCharacterInput).output(CharacterSheetDto),
+  updateDetails: oc.errors(versionedErrors).input(UpdateCharacterDetailsInput).output(CharacterSheetDto),
+  setStats: oc.errors(versionedErrors).input(SetCharacterStatsInput).output(CharacterSheetDto),
+  applyDamage: oc.errors(writeErrors).input(ApplyDamageInput).output(DamageResultDto),
+  resolveStrSave: oc.errors(writeErrors).input(ResolveStrSaveInput).output(CharacterSheetDto),
+  rest: oc.errors(writeErrors).input(RestInput).output(RestResultDto),
+  addEntry: oc.errors(writeErrors).input(AddEntryInput).output(CharacterSheetDto),
+  moveEntry: oc.errors(writeErrors).input(MoveEntryInput).output(CharacterSheetDto),
+  removeEntry: oc.errors(writeErrors).input(RemoveEntryInput).output(CharacterSheetDto),
+  markUsage: oc.errors(writeErrors).input(MarkUsageInput).output(CharacterSheetDto),
+  delete: oc
+    .errors(writeErrors)
+    .input(CharacterRefInput)
+    .output(z.object({ ok: z.literal(true) })),
+};
+
+export { InventoryDocumentSchema };

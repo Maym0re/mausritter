@@ -49,13 +49,26 @@ export function applyDamage(state: MouseState, amount: number, armour = 0): Dama
 }
 
 /** HP-2/HP-3: resolve the STR save after STR damage. Failure adds Injured and incapacitates. */
-export function resolveStrSave(state: MouseState, passed: boolean, newId: () => string, level = state.level): MouseState {
+export function resolveStrSave(
+  state: MouseState,
+  passed: boolean,
+  newId: () => string,
+  level = state.level,
+): MouseState {
   if (passed || state.status === 'dead') return state;
-  const added = addEntry(state.inventory, { id: newId(), kind: 'condition', conditionKey: 'injured', slots: [] }, { layout: MOUSE_LAYOUT, level });
+  const added = addEntry(
+    state.inventory,
+    { id: newId(), kind: 'condition', conditionKey: 'injured', slots: [] },
+    { layout: MOUSE_LAYOUT, level },
+  );
   return { ...state, status: 'incapacitated', inventory: added.ok ? added.value : state.inventory };
 }
 
-export type ScoreEffects = { readonly dead: boolean; readonly cannotMove: boolean; readonly insensible: boolean };
+export type ScoreEffects = {
+  readonly dead: boolean;
+  readonly cannotMove: boolean;
+  readonly insensible: boolean;
+};
 
 /** HP-4 */
 export function scoreEffects(state: MouseState): ScoreEffects {
@@ -69,12 +82,22 @@ export function scoreEffects(state: MouseState): ScoreEffects {
 /** Sum of armour from worn armour (armour in a body slot or the off paw). */
 export function wornArmour(state: MouseState): number {
   return state.inventory.entries
-    .filter((e) => e.kind === 'item' && e.category === 'armour' && e.slots.some((s) => s.startsWith('body') || s === 'offPaw'))
+    .filter(
+      (e) =>
+        e.kind === 'item' &&
+        e.category === 'armour' &&
+        e.slots.some((s) => s.startsWith('body') || s === 'offPaw'),
+    )
     .reduce((sum, e) => sum + (e.kind === 'item' ? (e.armour ?? 0) : 0), 0);
 }
 
 export type RestError = { code: 'MOUSE_DEAD' } | { code: 'ATTRIBUTE_REQUIRED' };
-export type RestOutcome = { readonly state: MouseState; readonly roll: number | null; readonly restored: number; readonly attribute?: Attribute };
+export type RestOutcome = {
+  readonly state: MouseState;
+  readonly roll: number | null;
+  readonly restored: number;
+  readonly attribute?: Attribute;
+};
 
 export function shortRest(state: MouseState, rng: Rng): Result<RestOutcome, RestError> {
   if (state.status === 'dead') return err({ code: 'MOUSE_DEAD' });
@@ -90,14 +113,22 @@ export function shortRest(state: MouseState, rng: Rng): Result<RestOutcome, Rest
 export function longRest(state: MouseState, rng: Rng, attribute?: Attribute): Result<RestOutcome, RestError> {
   if (state.status === 'dead') return err({ code: 'MOUSE_DEAD' });
   if (state.hp.current < state.hp.max) {
-    return ok({ state: { ...state, hp: { ...state.hp, current: state.hp.max }, status: 'active' }, roll: null, restored: state.hp.max - state.hp.current });
+    return ok({
+      state: { ...state, hp: { ...state.hp, current: state.hp.max }, status: 'active' },
+      roll: null,
+      restored: state.hp.max - state.hp.current,
+    });
   }
   if (!attribute) return err({ code: 'ATTRIBUTE_REQUIRED' });
   const roll = rng.int(1, 6);
   const s = state.attributes[attribute];
   const current = Math.min(s.max, s.current + roll);
   return ok({
-    state: { ...state, attributes: { ...state.attributes, [attribute]: { ...s, current } }, status: 'active' },
+    state: {
+      ...state,
+      attributes: { ...state.attributes, [attribute]: { ...s, current } },
+      status: 'active',
+    },
     roll,
     restored: current - s.current,
     attribute,
@@ -108,13 +139,21 @@ export function fullRest(state: MouseState): Result<RestOutcome, RestError> {
   if (state.status === 'dead') return err({ code: 'MOUSE_DEAD' });
   const restore = (s: { current: number; max: number }) => ({ ...s, current: s.max });
   const restored =
-    state.hp.max - state.hp.current +
-    (['str', 'dex', 'wil'] as const).reduce((n, a) => n + state.attributes[a].max - state.attributes[a].current, 0);
+    state.hp.max -
+    state.hp.current +
+    (['str', 'dex', 'wil'] as const).reduce(
+      (n, a) => n + state.attributes[a].max - state.attributes[a].current,
+      0,
+    );
   return ok({
     state: {
       ...state,
       hp: restore(state.hp),
-      attributes: { str: restore(state.attributes.str), dex: restore(state.attributes.dex), wil: restore(state.attributes.wil) },
+      attributes: {
+        str: restore(state.attributes.str),
+        dex: restore(state.attributes.dex),
+        wil: restore(state.attributes.wil),
+      },
       status: 'active',
     },
     roll: null,

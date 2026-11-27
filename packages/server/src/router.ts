@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { user } from './db/schema';
 import { authed, pub } from './orpc';
 import { campaignProcedures, inviteProcedures } from './modules/campaigns/procedures';
+import { characterProcedures } from './modules/characters/procedures';
 
 const meProcedures = {
   get: authed.me.get.handler(async ({ context, errors }) => {
@@ -19,6 +20,7 @@ export const router = pub.router({
   me: meProcedures,
   campaign: campaignProcedures,
   invite: inviteProcedures,
+  character: characterProcedures,
 });
 
 export type Router = typeof router;

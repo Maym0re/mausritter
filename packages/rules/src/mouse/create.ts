@@ -1,7 +1,21 @@
 import type { Rng } from '../dice/rng';
 import { rollOnTable, type TableRoll } from '../tables/engine';
-import { BIRTHSIGNS, COAT_COLORS, COAT_PATTERNS, PHYSICAL_DETAILS, backgroundFor, type Background, type Birthsign } from '../srd/character';
-import { EMPTY_INVENTORY, MOUSE_LAYOUT, type InventoryDocument, type ItemEntry, type SlotId } from '../inventory/model';
+import {
+  BIRTHSIGNS,
+  COAT_COLORS,
+  COAT_PATTERNS,
+  PHYSICAL_DETAILS,
+  backgroundFor,
+  type Background,
+  type Birthsign,
+} from '../srd/character';
+import {
+  EMPTY_INVENTORY,
+  MOUSE_LAYOUT,
+  type InventoryDocument,
+  type ItemEntry,
+  type SlotId,
+} from '../inventory/model';
 import { addEntry, checkPlacement } from '../inventory/operations';
 import { itemFromTemplate, parseBackgroundItem, type StartingWeaponKey } from '../inventory/catalog';
 import { ATTRIBUTES, score, type Attribute, type MouseState } from './model';
@@ -51,8 +65,13 @@ export function rollMouseDraft(rng: Rng): MouseDraft {
   const hp = rng.int(1, 6);
   const pips = rng.int(1, 6);
   const background = backgroundFor(hp, pips);
-  const rule = bonusRuleFor(highestAttribute({ str: attributes.str.value, dex: attributes.dex.value, wil: attributes.wil.value }));
-  const bonus = rule === 'none' ? null : { background: backgroundFor(rng.int(1, 6), rng.int(1, 6)), takeBoth: rule === 'both' };
+  const rule = bonusRuleFor(
+    highestAttribute({ str: attributes.str.value, dex: attributes.dex.value, wil: attributes.wil.value }),
+  );
+  const bonus =
+    rule === 'none'
+      ? null
+      : { background: backgroundFor(rng.int(1, 6), rng.int(1, 6)), takeBoth: rule === 'both' };
   return {
     attributes,
     hp,
@@ -66,9 +85,17 @@ export function rollMouseDraft(rng: Rng): MouseDraft {
 }
 
 /** Rerolls one detail of a draft (birthsign, coat, detail) without touching the rest. */
-export function rerollDetail(draft: MouseDraft, rng: Rng, part: 'birthsign' | 'coat' | 'physicalDetail'): MouseDraft {
+export function rerollDetail(
+  draft: MouseDraft,
+  rng: Rng,
+  part: 'birthsign' | 'coat' | 'physicalDetail',
+): MouseDraft {
   if (part === 'birthsign') return { ...draft, birthsign: rollOnTable(BIRTHSIGNS, rng) };
-  if (part === 'coat') return { ...draft, coat: { color: rollOnTable(COAT_COLORS, rng), pattern: rollOnTable(COAT_PATTERNS, rng) } };
+  if (part === 'coat')
+    return {
+      ...draft,
+      coat: { color: rollOnTable(COAT_COLORS, rng), pattern: rollOnTable(COAT_PATTERNS, rng) },
+    };
   return { ...draft, physicalDetail: rollOnTable(PHYSICAL_DETAILS, rng) };
 }
 
@@ -101,9 +128,15 @@ function swapped(values: Record<Attribute, number>, swap: MouseChoices['swap']):
 
 /** Preferred starting positions: weapon in paw(s), armour worn, everything else packed. */
 function preferredSlots(entry: ItemEntry): SlotId[][] {
-  if (entry.category === 'weapon') return entry.size === 2 ? [['mainPaw', 'offPaw']] : [['mainPaw'], ['offPaw']];
+  if (entry.category === 'weapon')
+    return entry.size === 2 ? [['mainPaw', 'offPaw']] : [['mainPaw'], ['offPaw']];
   if (entry.category === 'armour') {
-    return entry.catalogKey === 'armour.heavy' ? [['body1', 'body2']] : [['offPaw', 'body1'], ['body1', 'body2']];
+    return entry.catalogKey === 'armour.heavy'
+      ? [['body1', 'body2']]
+      : [
+          ['offPaw', 'body1'],
+          ['body1', 'body2'],
+        ];
   }
   if (entry.category === 'ammo') return [['body1'], ['body2']];
   return [];
@@ -115,7 +148,9 @@ export function placeStartingKit(items: readonly ItemEntry[]): InventoryDocument
   const order = [...items].sort((a, b) => rank(a) - rank(b));
   let doc = EMPTY_INVENTORY;
   for (const item of order) {
-    const preferred = preferredSlots(item).find((slots) => checkPlacement(doc, { ...item, slots }, slots, ctx) === null);
+    const preferred = preferredSlots(item).find(
+      (slots) => checkPlacement(doc, { ...item, slots }, slots, ctx) === null,
+    );
     const result = addEntry(doc, { ...item, slots: preferred ?? [] }, ctx);
     if (result.ok) doc = result.value;
   }
@@ -138,8 +173,12 @@ export function finalizeMouse(draft: MouseDraft, choices: MouseChoices, newId: (
 
   const backgroundItems = [draft.background.itemA, draft.background.itemB];
   if (draft.bonus) {
-    if (draft.bonus.takeBoth) backgroundItems.push(draft.bonus.background.itemA, draft.bonus.background.itemB);
-    else backgroundItems.push(choices.bonusItem === 'B' ? draft.bonus.background.itemB : draft.bonus.background.itemA);
+    if (draft.bonus.takeBoth)
+      backgroundItems.push(draft.bonus.background.itemA, draft.bonus.background.itemB);
+    else
+      backgroundItems.push(
+        choices.bonusItem === 'B' ? draft.bonus.background.itemB : draft.bonus.background.itemA,
+      );
   }
 
   const items: ItemEntry[] = [
@@ -154,7 +193,10 @@ export function finalizeMouse(draft: MouseDraft, choices: MouseChoices, newId: (
     else items.push(parsed.entry);
   }
 
-  const attributes = Object.fromEntries(ATTRIBUTES.map((a) => [a, score(values[a])])) as Record<Attribute, ReturnType<typeof score>>;
+  const attributes = Object.fromEntries(ATTRIBUTES.map((a) => [a, score(values[a])])) as Record<
+    Attribute,
+    ReturnType<typeof score>
+  >;
   return {
     name: choices.name.trim(),
     state: {
@@ -174,4 +216,3 @@ export function finalizeMouse(draft: MouseDraft, choices: MouseChoices, newId: (
     hirelings,
   };
 }
-

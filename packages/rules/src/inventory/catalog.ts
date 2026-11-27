@@ -14,22 +14,169 @@ export type ItemTemplate = Omit<ItemEntry, 'id' | 'slots' | 'usage'> & { readonl
 const t = (tpl: ItemTemplate): ItemTemplate => tpl;
 
 export const ITEM_TEMPLATES = {
-  'weapon.improvised': t({ key: 'weapon.improvised', kind: 'item', name: 'Improvised weapon', category: 'weapon', size: 1, maxUsage: 3, damage: 'd6', value: 1, notes: 'Always mark usage after a fight.' }),
-  'weapon.light': t({ key: 'weapon.light', kind: 'item', name: 'Light weapon', category: 'weapon', size: 1, maxUsage: 3, damage: 'd6', value: 10, notes: 'Two weapons: roll both, use the best.' }),
-  'weapon.medium': t({ key: 'weapon.medium', kind: 'item', name: 'Medium weapon', category: 'weapon', size: 1, maxUsage: 3, damage: 'd6/d8', value: 20, notes: 'd6 in one paw, d8 in both.' }),
-  'weapon.heavy': t({ key: 'weapon.heavy', kind: 'item', name: 'Heavy weapon', category: 'weapon', size: 2, maxUsage: 3, damage: 'd10', value: 40, notes: 'Wielded in both paws.' }),
-  'weapon.light-ranged': t({ key: 'weapon.light-ranged', kind: 'item', name: 'Light ranged weapon', category: 'weapon', size: 1, maxUsage: 3, damage: 'd6', value: 10 }),
-  'weapon.heavy-ranged': t({ key: 'weapon.heavy-ranged', kind: 'item', name: 'Heavy ranged weapon', category: 'weapon', size: 2, maxUsage: 3, damage: 'd8', value: 40, notes: 'Wielded in both paws.' }),
-  'ammo.stones': t({ key: 'ammo.stones', kind: 'item', name: 'Stones, pouch', category: 'ammo', size: 1, maxUsage: 3, value: 1, notes: 'Carried in a body slot.' }),
-  'ammo.arrows': t({ key: 'ammo.arrows', kind: 'item', name: 'Arrows, quiver', category: 'ammo', size: 1, maxUsage: 3, value: 5, notes: 'Carried in a body slot.' }),
-  'armour.light': t({ key: 'armour.light', kind: 'item', name: 'Light armour', category: 'armour', size: 2, maxUsage: 3, armour: 1, value: 150, notes: 'Worn in off paw and one body slot.' }),
-  'armour.heavy': t({ key: 'armour.heavy', kind: 'item', name: 'Heavy armour', category: 'armour', size: 2, maxUsage: 3, armour: 1, value: 500, notes: 'Worn in two body slots.' }),
-  'light.torches': t({ key: 'light.torches', kind: 'item', name: 'Torches', category: 'light', size: 1, maxUsage: 3, value: 10, notes: 'Mark usage every 6 Turns.' }),
-  'light.lantern': t({ key: 'light.lantern', kind: 'item', name: 'Lantern', category: 'light', size: 1, maxUsage: 3, value: 50, notes: 'Mark usage every 6 Turns. Refill with oil.' }),
-  'light.electric-lantern': t({ key: 'light.electric-lantern', kind: 'item', name: 'Electric lantern', category: 'light', size: 1, maxUsage: 6, value: 200, notes: 'Mark usage every 6 Turns. Recharge with batteries.' }),
-  'ration.rations': t({ key: 'ration.rations', kind: 'item', name: 'Rations', category: 'ration', size: 1, maxUsage: 3, value: 5, notes: 'Mark usage after a meal. A ration and a Watch of rest heal all HP.' }),
-  'gear.generic': t({ key: 'gear.generic', kind: 'item', name: 'Gear', category: 'gear', size: 1, maxUsage: 3 }),
-  'spell.generic': t({ key: 'spell.generic', kind: 'item', name: 'Spell', category: 'spell', size: 1, maxUsage: 3 }),
+  'weapon.improvised': t({
+    key: 'weapon.improvised',
+    kind: 'item',
+    name: 'Improvised weapon',
+    category: 'weapon',
+    size: 1,
+    maxUsage: 3,
+    damage: 'd6',
+    value: 1,
+    notes: 'Always mark usage after a fight.',
+  }),
+  'weapon.light': t({
+    key: 'weapon.light',
+    kind: 'item',
+    name: 'Light weapon',
+    category: 'weapon',
+    size: 1,
+    maxUsage: 3,
+    damage: 'd6',
+    value: 10,
+    notes: 'Two weapons: roll both, use the best.',
+  }),
+  'weapon.medium': t({
+    key: 'weapon.medium',
+    kind: 'item',
+    name: 'Medium weapon',
+    category: 'weapon',
+    size: 1,
+    maxUsage: 3,
+    damage: 'd6/d8',
+    value: 20,
+    notes: 'd6 in one paw, d8 in both.',
+  }),
+  'weapon.heavy': t({
+    key: 'weapon.heavy',
+    kind: 'item',
+    name: 'Heavy weapon',
+    category: 'weapon',
+    size: 2,
+    maxUsage: 3,
+    damage: 'd10',
+    value: 40,
+    notes: 'Wielded in both paws.',
+  }),
+  'weapon.light-ranged': t({
+    key: 'weapon.light-ranged',
+    kind: 'item',
+    name: 'Light ranged weapon',
+    category: 'weapon',
+    size: 1,
+    maxUsage: 3,
+    damage: 'd6',
+    value: 10,
+  }),
+  'weapon.heavy-ranged': t({
+    key: 'weapon.heavy-ranged',
+    kind: 'item',
+    name: 'Heavy ranged weapon',
+    category: 'weapon',
+    size: 2,
+    maxUsage: 3,
+    damage: 'd8',
+    value: 40,
+    notes: 'Wielded in both paws.',
+  }),
+  'ammo.stones': t({
+    key: 'ammo.stones',
+    kind: 'item',
+    name: 'Stones, pouch',
+    category: 'ammo',
+    size: 1,
+    maxUsage: 3,
+    value: 1,
+    notes: 'Carried in a body slot.',
+  }),
+  'ammo.arrows': t({
+    key: 'ammo.arrows',
+    kind: 'item',
+    name: 'Arrows, quiver',
+    category: 'ammo',
+    size: 1,
+    maxUsage: 3,
+    value: 5,
+    notes: 'Carried in a body slot.',
+  }),
+  'armour.light': t({
+    key: 'armour.light',
+    kind: 'item',
+    name: 'Light armour',
+    category: 'armour',
+    size: 2,
+    maxUsage: 3,
+    armour: 1,
+    value: 150,
+    notes: 'Worn in off paw and one body slot.',
+  }),
+  'armour.heavy': t({
+    key: 'armour.heavy',
+    kind: 'item',
+    name: 'Heavy armour',
+    category: 'armour',
+    size: 2,
+    maxUsage: 3,
+    armour: 1,
+    value: 500,
+    notes: 'Worn in two body slots.',
+  }),
+  'light.torches': t({
+    key: 'light.torches',
+    kind: 'item',
+    name: 'Torches',
+    category: 'light',
+    size: 1,
+    maxUsage: 3,
+    value: 10,
+    notes: 'Mark usage every 6 Turns.',
+  }),
+  'light.lantern': t({
+    key: 'light.lantern',
+    kind: 'item',
+    name: 'Lantern',
+    category: 'light',
+    size: 1,
+    maxUsage: 3,
+    value: 50,
+    notes: 'Mark usage every 6 Turns. Refill with oil.',
+  }),
+  'light.electric-lantern': t({
+    key: 'light.electric-lantern',
+    kind: 'item',
+    name: 'Electric lantern',
+    category: 'light',
+    size: 1,
+    maxUsage: 6,
+    value: 200,
+    notes: 'Mark usage every 6 Turns. Recharge with batteries.',
+  }),
+  'ration.rations': t({
+    key: 'ration.rations',
+    kind: 'item',
+    name: 'Rations',
+    category: 'ration',
+    size: 1,
+    maxUsage: 3,
+    value: 5,
+    notes: 'Mark usage after a meal. A ration and a Watch of rest heal all HP.',
+  }),
+  'gear.generic': t({
+    key: 'gear.generic',
+    kind: 'item',
+    name: 'Gear',
+    category: 'gear',
+    size: 1,
+    maxUsage: 3,
+  }),
+  'spell.generic': t({
+    key: 'spell.generic',
+    kind: 'item',
+    name: 'Spell',
+    category: 'spell',
+    size: 1,
+    maxUsage: 3,
+  }),
 } as const satisfies Record<string, ItemTemplate>;
 
 export type ItemTemplateKey = keyof typeof ITEM_TEMPLATES;
@@ -51,8 +198,7 @@ export function itemFromTemplate(key: ItemTemplateKey, id: string, name?: string
 }
 
 export type ParsedBackgroundItem =
-  | { readonly kind: 'item'; readonly entry: ItemEntry }
-  | { readonly kind: 'hireling'; readonly name: string };
+  { readonly kind: 'item'; readonly entry: ItemEntry } | { readonly kind: 'hireling'; readonly name: string };
 
 const WEAPON_CLASS: Record<string, ItemTemplateKey> = {
   light: 'weapon.light',
@@ -92,7 +238,8 @@ export function parseBackgroundItem(text: string, id: string): ParsedBackgroundI
   if (ration) return { kind: 'item', entry: itemFromTemplate('ration.rations', id, ration[1]) };
 
   if (text === 'Lantern') return { kind: 'item', entry: itemFromTemplate('light.lantern', id) };
-  if (text === 'Electric lantern') return { kind: 'item', entry: itemFromTemplate('light.electric-lantern', id) };
+  if (text === 'Electric lantern')
+    return { kind: 'item', entry: itemFromTemplate('light.electric-lantern', id) };
 
   return { kind: 'item', entry: itemFromTemplate('gear.generic', id, text) };
 }
