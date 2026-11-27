@@ -1,0 +1,18 @@
+import { z } from 'zod';
+import { CampaignIdSchema } from './common';
+
+/**
+ * Realtime events are notifications, not data (docs/rebuild/08 §3).
+ * Clients react by invalidating queries and refetching through the authorised API.
+ */
+export const CampaignEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('campaign.updated'), campaignId: CampaignIdSchema, version: z.int() }),
+  z.object({ type: z.literal('campaign.deleted'), campaignId: CampaignIdSchema }),
+  z.object({ type: z.literal('members.changed'), campaignId: CampaignIdSchema }),
+  z.object({ type: z.literal('invites.changed'), campaignId: CampaignIdSchema }),
+]);
+export type CampaignEvent = z.infer<typeof CampaignEventSchema>;
+
+/** Channel naming: everyone in the campaign, or GM-only events. */
+export const campaignChannel = (campaignId: string, audience: 'all' | 'gm' = 'all') =>
+  audience === 'gm' ? `campaign:${campaignId}:gm` : `campaign:${campaignId}`;

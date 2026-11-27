@@ -1,0 +1,20 @@
+import { eq } from 'drizzle-orm';
+import { user } from './db/schema';
+import { authed, pub } from './orpc';
+import { campaignProcedures, inviteProcedures } from './modules/campaigns/procedures';
+
+const meProcedures = {
+  get: authed.me.get.handler(async ({ context, errors }) => {
+    const rows = await context.db.select({ name: user.name }).from(user).where(eq(user.id, context.userId)).limit(1);
+    if (!rows[0]) throw errors.UNAUTHORIZED();
+    return { userId: context.userId, displayName: rows[0].name };
+  }),
+};
+
+export const router = pub.router({
+  me: meProcedures,
+  campaign: campaignProcedures,
+  invite: inviteProcedures,
+});
+
+export type Router = typeof router;
