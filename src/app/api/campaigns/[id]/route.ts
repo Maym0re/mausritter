@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { CampaignUpdateSchema } from "@/lib/campaignSchemas"
 
 // Get campaign data
 export async function GET(
@@ -115,11 +116,33 @@ export async function PATCH(
       )
     }
 
-    const updateData = await request.json()
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
+    }
+
+    const parsed = CampaignUpdateSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: "Invalid campaign update",
+          issues: parsed.error.issues.map(i => ({ path: i.path.map(String).join("."), message: i.message }))
+        },
+        { status: 400 }
+      )
+    }
+
+    // Build the Prisma input explicitly so only whitelisted scalar fields can ever reach the ORM.
+    const { name, description } = parsed.data
 
     const campaign = await prisma.campaign.update({
       where: { id },
-      data: updateData,
+      data: {
+        ...(name !== undefined && { name }),
+        ...(description !== undefined && { description })
+      },
       include: {
         gm: {
           select: { id: true, name: true, email: true }
