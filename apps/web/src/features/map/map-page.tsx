@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { HexDto, MapDto, SettlementDto } from '@mausritter/contracts';
@@ -34,7 +35,12 @@ export function MapPage({ campaignId }: { campaignId: string }) {
   const map = useQuery(orpc.map.get.queryOptions({ input: { campaignId } }));
   const { live } = useCampaignEvents(campaignId);
   const [tool, setTool] = useState<MapTool>('select');
-  const [selected, setSelected] = useState<Axial | null>(null);
+  const params = useSearchParams();
+  // A note's "linked place" opens the map with that hex selected (?hex=q,r).
+  const [selected, setSelected] = useState<Axial | null>(() => {
+    const [q, r] = (params.get('hex') ?? '').split(',').map(Number);
+    return Number.isInteger(q) && Number.isInteger(r) ? { q: q!, r: r! } : null;
+  });
   const [view, setView] = useState<'map' | 'list'>('map');
 
   const add = useMapCommand(campaignId, (input: Axial) => orpc.map.addHex.call({ campaignId, ...input }));
@@ -558,6 +564,8 @@ function Inspector({
         isGm={isGm}
       />
 
+      <HexNotes campaignId={campaignId} hex={hex} />
+
       <Card className="space-y-2">
         <Field
           label="Party notes"
@@ -727,5 +735,44 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</dt>
       <dd>{value}</dd>
     </div>
+  );
+}
+
+function HexNotes({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
+  const notes = useQuery(
+    orpc.notes.list.queryOptions({ input: { campaignId, hex: { q: hex.q, r: hex.r } } }),
+  );
+  return (
+    <Card className="space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-display text-lg">Notes here</h3>
+        <Link
+          href={`/c/${campaignId}/notes?new=1&hex=${hex.q},${hex.r}`}
+          className="text-xs text-accent underline"
+        >
+          Add a note here
+        </Link>
+      </div>
+      {notes.data?.length ? (
+        <ul className="space-y-1 text-sm">
+          {notes.data.map((n) => (
+            <li key={n.id}>
+              <Link href={`/c/${campaignId}/notes`} className="font-medium hover:text-accent">
+                {n.title}
+              </Link>
+              {n.body ? (
+                <span className="text-ink-muted">
+                  {' '}
+                  — {n.body.slice(0, 80)}
+                  {n.body.length > 80 ? '…' : ''}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-ink-muted">No notes linked to this hex.</p>
+      )}
+    </Card>
   );
 }

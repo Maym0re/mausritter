@@ -74,6 +74,12 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
         >
           {isGm ? 'Hexcrawl map' : 'Open the map'}
         </Link>
+        <Link
+          href={`/c/${campaignId}/notes`}
+          className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
+        >
+          Notes and handouts
+        </Link>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">

@@ -8,6 +8,7 @@ Mausritter terms and the names used for them in code. Use these names; don't inv
 | Hireling                   | A recruited helper with 6 inventory slots                           | `HIRELING_LAYOUT`, `kind = 'hireling'`        |
 | Employer                   | The mouse that hired a hireling and pays its wages                  | `character.employerId`                        |
 | Wage                       | A hireling's pay per day in pips, by type                           | `character.wage`, `HIRELING_TYPES`            |
+| Note / handout             | Shared text with a visibility (party, chosen members, GM, private)  | `note`, `NoteDto`, `canRead()`                |
 | Morale                     | A hireling's WIL save to stay in a bad spot; failure = flee         | HIRE-5 (morale check on the hireling sheet)   |
 | GM / player                | Campaign roles                                                      | `MemberRole` = `'gm' \| 'player'`             |
 | Campaign                   | One table's game                                                    | `campaign` table, `CampaignDto`               |

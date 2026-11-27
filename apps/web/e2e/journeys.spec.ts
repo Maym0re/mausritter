@@ -285,3 +285,36 @@ test('(g) hirelings: recruit with a WIL save, open the 6-slot sheet, pay wages, 
   await player.getByRole('button', { name: 'Morale check' }).click();
   await expect(player.getByText(/^Rolled \d+ vs WIL \d+: (stays|flees or surrenders)$/)).toBeVisible();
 });
+
+test('(h) notes: a GM-only handout stays hidden until shared, then appears live; private notes stay private', async () => {
+  const secret = `X marks the cheese ${run}`;
+  await player.goto(`/c/${campaignId}/notes`);
+  await gm.goto(`/c/${campaignId}/notes`);
+
+  await gm.getByRole('button', { name: 'New note' }).click();
+  const form = gm.getByRole('form', { name: 'New note' });
+  await form.getByLabel('Title').fill('The old map');
+  await form.getByLabel('Text').fill(secret);
+  await expect(form.getByLabel(/^GM only/)).toBeChecked();
+  await form.getByRole('button', { name: 'Add note' }).click();
+  const handout = gm.getByRole('article', { name: 'The old map' });
+  await expect(handout).toBeVisible();
+
+  // Not shared yet: the player's page (and its data) never shows it.
+  await player.reload();
+  await expect(player.getByRole('heading', { name: /Notes/ })).toBeVisible();
+  await expect(player.getByText(secret)).toHaveCount(0);
+
+  await handout.getByRole('button', { name: 'Share with the party' }).click();
+  await expect(player.getByRole('article', { name: 'The old map' })).toContainText(secret);
+
+  await player.getByRole('button', { name: 'New note' }).click();
+  const mine = player.getByRole('form', { name: 'New note' });
+  await mine.getByLabel('Title').fill('My secret plan');
+  await mine.getByLabel(/^Private/).check();
+  await mine.getByRole('button', { name: 'Add note' }).click();
+  await expect(player.getByRole('article', { name: 'My secret plan' })).toBeVisible();
+  await gm.reload();
+  await expect(gm.getByRole('article', { name: 'The old map' })).toBeVisible();
+  await expect(gm.getByRole('article', { name: 'My secret plan' })).toHaveCount(0);
+});
