@@ -386,3 +386,34 @@ test('(i) annotations: a GM marker and an uploaded image stay hidden until shown
   });
   expect((await player.request.get(image.image!.url)).status()).toBe(200);
 });
+
+test('(j) adventure sites: the GM generates a site on a hex, writes and rolls its encounter table; players never see it', async () => {
+  await gm.goto(`/c/${campaignId}/sites?hex=0,0`);
+  const form = gm.getByRole('form', { name: 'Generate a site' });
+  await form.getByLabel('Name').fill('The Old Mill');
+  await form.getByLabel('Rooms').fill('3');
+  await form.getByRole('button', { name: 'Generate site' }).click();
+  await expect(gm).toHaveURL(/\/sites\/[0-9a-f-]{36}$/);
+  await expect(gm.getByRole('heading', { name: 'The Old Mill' })).toBeVisible();
+  await expect(gm.getByRole('article', { name: /^Room \d+$/ })).toHaveCount(3);
+
+  const table = gm.getByRole('form', { name: 'Encounter table' });
+  for (let i = 1; i <= 6; i++) await table.getByLabel(`Encounter ${i}`).fill(`Rat patrol ${i}`);
+  await table.getByRole('button', { name: 'Save table' }).click();
+  await expect(table.getByRole('button', { name: 'Save table' })).toBeDisabled();
+  await table.getByRole('button', { name: 'Roll d6 (hidden)' }).click();
+  await expect(table.getByRole('status')).toContainText(/^[1-6]: Rat patrol [1-6]$/);
+
+  await gm.getByRole('button', { name: 'Add a room' }).click();
+  await expect(gm.getByRole('article', { name: /^Room \d+$/ })).toHaveCount(4);
+
+  // The map's hex panel lists the site for the GM.
+  await gm.goto(`/c/${campaignId}/map?hex=0,0`);
+  await expect(gm.getByRole('link', { name: 'The Old Mill' })).toBeVisible();
+
+  // Players can't open sites, and the hidden encounter roll is not in their log.
+  await player.goto(`/c/${campaignId}/sites`);
+  await expect(player.getByText('Adventure sites are the GM’s prep')).toBeVisible();
+  const log = await rpc<Array<{ title: string }>>(player, 'play/log', { campaignId });
+  expect(log.some((e) => e.title.startsWith('Encounter table'))).toBe(false);
+});

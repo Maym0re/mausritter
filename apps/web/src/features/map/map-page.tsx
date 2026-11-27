@@ -645,6 +645,7 @@ function Inspector({
       />
 
       <HexNotes campaignId={campaignId} hex={hex} />
+      {isGm ? <HexSites campaignId={campaignId} hex={hex} /> : null}
 
       <Card className="space-y-2">
         <Field
@@ -1008,4 +1009,34 @@ function mapError(error: unknown): string {
   if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT')
     return 'Someone else changed this first. The map is up to date now; try again.';
   return errorMessage(error);
+}
+
+function HexSites({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
+  const sites = useQuery(
+    orpc.sites.list.queryOptions({ input: { campaignId, hex: { q: hex.q, r: hex.r } } }),
+  );
+  return (
+    <Card className="space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-display text-lg">Adventure sites here</h3>
+        <Link href={`/c/${campaignId}/sites?hex=${hex.q},${hex.r}`} className="text-xs text-accent underline">
+          New site here
+        </Link>
+      </div>
+      {sites.data?.length ? (
+        <ul className="space-y-1 text-sm">
+          {sites.data.map((s) => (
+            <li key={s.id}>
+              <Link href={`/c/${campaignId}/sites/${s.id}`} className="font-medium hover:text-accent">
+                {s.name}
+              </Link>
+              <span className="text-ink-muted"> — {s.construction}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-ink-muted">No sites on this hex.</p>
+      )}
+    </Card>
+  );
 }

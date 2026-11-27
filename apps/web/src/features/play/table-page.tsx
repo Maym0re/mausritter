@@ -54,6 +54,12 @@ export function TablePage({ campaignId }: { campaignId: string }) {
           className="align-middle text-sm font-normal text-accent underline"
         >
           Notes
+        </Link>{' '}
+        <Link
+          href={`/c/${campaignId}/sites`}
+          className="align-middle text-sm font-normal text-accent underline"
+        >
+          Sites
         </Link>
       </PageTitle>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
