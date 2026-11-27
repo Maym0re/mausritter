@@ -12,6 +12,7 @@ pnpm test:integration        # server against in-memory Postgres (PGlite)
 pnpm test:e2e                # production build + Playwright journeys (installed Chrome, port 3200)
 pnpm lint && pnpm typecheck  # must pass before every commit
 pnpm db:generate             # after editing packages/server/src/db/schema.ts → new SQL migration
+scripts/srd/generate.sh      # regenerate packages/rules/src/srd from the local SRD 2.3 copy (see scripts/srd/README.md)
 ```
 
 ## Architecture
