@@ -6,4 +6,8 @@ export * from './tables/engine';
 export * from './mouse/progression';
 export * from './inventory/model';
 export * from './inventory/operations';
+export * from './inventory/catalog';
+export * from './mouse/model';
+export * from './mouse/create';
+export * from './mouse/health';
 export * as srd from './srd';
