@@ -6,3 +6,4 @@ export * from './seasons';
 export * from './settlements';
 export * from './reference';
 export * from './hirelings';
+export * from './adventure-sites';

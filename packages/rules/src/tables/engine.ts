@@ -10,7 +10,15 @@ export type TableSource =
  * (e.g. SRD governance: d6 + settlement size) and uses `lookup`.
  */
 export type TableDie =
-  'd6' | 'd8' | 'd12' | 'd20' | 'd66' | '2d6' | '2d8' | { readonly min: number; readonly max: number };
+  | 'd6'
+  | 'd8'
+  | 'd10'
+  | 'd12'
+  | 'd20'
+  | 'd66'
+  | '2d6'
+  | '2d8'
+  | { readonly min: number; readonly max: number };
 
 export type TableEntry<T> = { readonly min: number; readonly max: number; readonly value: T };
 
@@ -31,6 +39,8 @@ export function possibleValues(die: TableDie): number[] {
       return range(1, 6);
     case 'd8':
       return range(1, 8);
+    case 'd10':
+      return range(1, 10);
     case 'd12':
       return range(1, 12);
     case 'd20':
@@ -50,6 +60,8 @@ export function rollDie(rng: Rng, die: Exclude<TableDie, { min: number }>): numb
       return rng.int(1, 6);
     case 'd8':
       return rng.int(1, 8);
+    case 'd10':
+      return rng.int(1, 10);
     case 'd12':
       return rng.int(1, 12);
     case 'd20':

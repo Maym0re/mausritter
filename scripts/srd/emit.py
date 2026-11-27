@@ -1,4 +1,4 @@
-"""Step 2: write packages/rules/src/srd/{character,magic,seasons,encounters,hexcrawl,settlements,hirelings}.ts
+"""Step 2: write packages/rules/src/srd/{character,magic,seasons,encounters,hexcrawl,settlements,hirelings,adventure-sites}.ts
 from tables.json. Tables are located by their line number in SRD 2.3 (see generate.sh, which checks the version).
 
 Usage: python3 emit.py <tables.json> <out-dir>
@@ -120,5 +120,62 @@ s += "export const HIRELING_TYPES: readonly HirelingType[] = [\n"
 s += "".join(f"  {{ key: {js(slug(r[0]))}, name: {js(clean(r[0]))}, number: {js(r[1].strip())}, wage: {wage(r[2])} }},\n" for r in hr['rows'])
 s += "];\n\nexport const HIRELING_TYPES_BY_KEY: ReadonlyMap<string, HirelingType> = new Map(HIRELING_TYPES.map((t) => [t.key, t]));\n"
 open(f"{out}/hirelings.ts","w").write(s)
+
+# ---------- adventure-sites.ts
+def strings(name, tid, line, die, section):
+    t = find(line)
+    return table(name, tid, die, [(*rng(r[0]), js(clean(r[1]))) for r in t['rows']], section, 'string') + "\n"
+SEC = 'Adventure site toolbox'
+s = HDR + "import type { RollTable } from '../tables/engine';\n\n"
+s += strings('SITE_CONSTRUCTION', 'site-construction', 1712, 'd20', f'{SEC} › Adventure site theme › History › Construction')
+s += strings('SITE_RUINATION', 'site-ruination', 1737, 'd12', f'{SEC} › Adventure site theme › History › Ruination')
+s += strings('SITE_INHABITANTS', 'site-inhabitants', 1756, 'd10', f'{SEC} › Adventure site theme › Denizens › Inhabitants')
+s += strings('SITE_GOALS', 'site-goals', 1771, 'd8', f'{SEC} › Adventure site theme › Denizens › Searching for or protecting')
+s += strings('SITE_SECRETS', 'site-secrets', 1784, 'd6', f'{SEC} › Adventure site theme › Secret')
+rt = find(1799)
+s += "export const ROOM_TYPES = ['empty', 'obstacle', 'trap', 'puzzle', 'lair'] as const;\nexport type RoomType = (typeof ROOM_TYPES)[number];\n\n"
+s += table('ROOM_TYPE', 'room-type', 'd6', [(*rng(r[0]), js(slug(r[1]))) for r in rt['rows']], f'{SEC} › Randomly stocking rooms › Room type', 'RoomType') + "\n"
+for name, line, what in [('ROOM_CREATURE', 1809, 'creature'), ('ROOM_TREASURE', 1820, 'treasure')]:
+    t = find(line); cols = [slug(c) for c in t['header'][1:]]
+    s += f"/** SRD \"Room has a {what}?\": the d6 results that mean yes, by room type. */\n"
+    s += f"export const {name}: Readonly<Record<RoomType, readonly number[]>> = {{\n"
+    s += "".join(f"  {c}: [{', '.join(str(int(r[0])) for r in t['rows'] if r[i+1].strip().upper() == 'X')}],\n" for i, c in enumerate(cols))
+    s += "};\n\n"
+s += strings('LAIRS', 'lairs', 1833, 'd6', f'{SEC} › Randomly stocking rooms › Creatures and lairs')
+s += strings('EMPTY_ROOM_FEATURES', 'empty-room-features', 1846, 'd20', f'{SEC} › Randomly stocking rooms › Empty rooms')
+s += strings('OBSTACLES', 'obstacles', 1873, 'd8', f'{SEC} › Randomly stocking rooms › Obstacles')
+s += strings('TRAPS', 'traps', 1888, 'd8', f'{SEC} › Randomly stocking rooms › Traps')
+s += strings('PUZZLES', 'puzzles', 1903, 'd6', f'{SEC} › Randomly stocking rooms › Puzzles')
+# Treasure: structured rows
+tr = find(1927)
+def treasure_kind(cell):
+    t = clean(cell)
+    if t == 'Magic sword': return {'kind': 'magic-sword', 'text': t}
+    if t == 'Random spell': return {'kind': 'spell', 'text': t}
+    m = re.fullmatch(r'Roll for (\w+)( treasure)?', t)
+    if m: return {'kind': m.group(1).lower().rstrip('s'), 'text': t}
+    m = re.fullmatch(r'(.+?) (?:containing|of) d6 x (\d+) pips', t)
+    if m: return {'kind': 'pips', 'text': t, 'container': m.group(1), 'multiplier': int(m.group(2))}
+    raise ValueError(t)
+s += "export type TreasureRoll =\n  | { readonly kind: 'magic-sword' | 'spell' | 'trinket' | 'valuable' | 'unusual' | 'large' | 'useful'; readonly text: string }\n  | { readonly kind: 'pips'; readonly text: string; readonly container: string; readonly multiplier: number };\n\n"
+s += table('TREASURE', 'treasure', 'd20', [(*rng(r[0]), js(treasure_kind(r[1]))) for r in tr['rows']], f'{SEC} › Treasure › Treasure tables', 'TreasureRoll') + "\n"
+s += "/** `slots` and `value` (pips) when the SRD gives them, e.g. \"Silver chain (2 slots, 500p)\". */\nexport type TreasureItem = { readonly text: string; readonly slots?: number; readonly value?: number };\n\n"
+def item(cell):
+    t = clean(cell); out = {'text': t}
+    m = re.search(r'\((?:(\d+) slots, )?(\d+)p\)$', t)
+    if m:
+        if m.group(1): out['slots'] = int(m.group(1))
+        out['value'] = int(m.group(2))
+    return out
+for name, line, tid in [('TRINKETS', 1941, 'trinkets'), ('VALUABLE_TREASURE', 1950, 'valuable-treasure'), ('LARGE_TREASURE', 1959, 'large-treasure'), ('UNUSUAL_TREASURE', 1968, 'unusual-treasure'), ('USEFUL_TREASURE', 1977, 'useful-treasure')]:
+    t = find(line)
+    s += table(name, tid, 'd6', [(*rng(r[0]), js(item(r[1]))) for r in t['rows']], f'{SEC} › Treasure › Treasure tables', 'TreasureItem') + "\n"
+ms = find(1992)
+s += "export type MagicSword = { readonly name: string; readonly power: string };\n"
+s += table('MAGIC_SWORDS', 'magic-swords', 'd10', [(*rng(r[0]), f"{{ name: {js(clean(r[1]))}, power: {js(clean(r[2]))} }}") for r in ms['rows']], f'{SEC} › Magic swords', 'MagicSword') + "\n"
+cs = find(2013)
+s += "export type SwordCurse = { readonly curse: string; readonly liftedBy: string };\n"
+s += table('SWORD_CURSES', 'sword-curses', 'd6', [(*rng(r[0]), f"{{ curse: {js(clean(r[1]))}, liftedBy: {js(clean(r[2]))} }}") for r in cs['rows']], f'{SEC} › Magic swords › Cursed swords', 'SwordCurse')
+open(f"{out}/adventure-sites.ts","w").write(s)
 
 print("emitted")

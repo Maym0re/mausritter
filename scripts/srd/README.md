@@ -2,12 +2,12 @@
 
 These scripts transcribe the Mausritter SRD 2.3 (CC BY 4.0) into the TypeScript data in `packages/rules/src/srd/`. They copy tables and text mechanically; they never paraphrase. See `NOTICE.md` and [ADR 0008](../../docs/adr/0008-reference-data-in-code.md).
 
-| Script         | Writes                                                                                                     |
-| -------------- | ---------------------------------------------------------------------------------------------------------- |
-| `extract.py`   | every SRD table with its heading path and line number (intermediate JSON, not committed)                   |
-| `emit.py`      | `character.ts`, `magic.ts`, `seasons.ts`, `encounters.ts`, `hexcrawl.ts`, `settlements.ts`, `hirelings.ts` |
-| `reference.py` | `reference.ts`: the sections shown at `/rules`, and the SRD passages about each Condition                  |
-| `generate.sh`  | runs all three, then Prettier                                                                              |
+| Script         | Writes                                                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `extract.py`   | every SRD table with its heading path and line number (intermediate JSON, not committed)                                         |
+| `emit.py`      | `character.ts`, `magic.ts`, `seasons.ts`, `encounters.ts`, `hexcrawl.ts`, `settlements.ts`, `hirelings.ts`, `adventure-sites.ts` |
+| `reference.py` | `reference.ts`: the sections shown at `/rules`, and the SRD passages about each Condition                                        |
+| `generate.sh`  | runs all three, then Prettier                                                                                                    |
 
 ## Regenerating
 
