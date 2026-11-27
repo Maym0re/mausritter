@@ -9,7 +9,6 @@ import {
   ATTRIBUTES,
   CONDITION_KEYS,
   ITEM_TEMPLATES,
-  MOUSE_LAYOUT,
   itemFromTemplate,
   moveEntry,
   type AnySlotId,
@@ -26,6 +25,7 @@ import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
 import { CONDITION_LABEL, InventoryGrid } from './inventory-grid';
 import { SavePrompt } from './save-prompt';
 import { SpellsCard } from './spells-card';
+import { EmployerHirelingsCard, HirelingCard, layoutForKind } from './hirelings';
 
 const ATTR: Record<Attribute, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
 
@@ -84,7 +84,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
         const prev = queryClient.getQueryData<CharacterSheetDto>(key);
         if (prev) {
           const preview = moveEntry(prev.state.inventory, input.entryId, input.to, {
-            layout: MOUSE_LAYOUT,
+            layout: layoutForKind(prev.kind),
             level: prev.state.level,
           });
           if (preview.ok)
@@ -161,11 +161,18 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
             ← Campaign
           </Link>
           <h1 className="font-display text-4xl leading-tight">{sheet.name}</h1>
-          <p className="text-sm text-ink-muted">
-            Level {s.level} {sheet.background ?? 'mouse'} · {sheet.birthsign ?? '—'}
-            {sheet.disposition ? ` (${sheet.disposition})` : ''} · {sheet.coat ?? ''}
-            {sheet.physicalDetail ? ` · ${sheet.physicalDetail}` : ''}
-          </p>
+          {sheet.kind === 'hireling' ? (
+            <p className="text-sm text-ink-muted">
+              Level {s.level} {sheet.hireling?.typeName.toLowerCase() ?? 'hireling'}
+              {sheet.employer ? ` · hired by ${sheet.employer.name}` : ''}
+            </p>
+          ) : (
+            <p className="text-sm text-ink-muted">
+              Level {s.level} {sheet.background ?? 'mouse'} · {sheet.birthsign ?? '—'}
+              {sheet.disposition ? ` (${sheet.disposition})` : ''} · {sheet.coat ?? ''}
+              {sheet.physicalDetail ? ` · ${sheet.physicalDetail}` : ''}
+            </p>
+          )}
           <p className="text-xs text-ink-muted">Played by {sheet.owner.displayName ?? 'the GM'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -243,16 +250,23 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
             onError={onError}
             onMessage={setMessage}
           />
-          {sheet.hirelings.length > 0 ? (
-            <Card>
-              <h2 className="font-display text-xl">Hirelings</h2>
-              <ul className="mt-1 list-inside list-disc text-sm">
-                {sheet.hirelings.map((h) => (
-                  <li key={h}>{h}</li>
-                ))}
-              </ul>
-            </Card>
-          ) : null}
+          {sheet.kind === 'hireling' ? (
+            <HirelingCard
+              sheet={sheet}
+              campaignId={campaignId}
+              onSheet={apply}
+              onError={onError}
+              onMessage={setMessage}
+            />
+          ) : (
+            <EmployerHirelingsCard
+              sheet={sheet}
+              campaignId={campaignId}
+              onSheet={apply}
+              onError={onError}
+              onMessage={setMessage}
+            />
+          )}
         </div>
 
         <div className="space-y-5">
@@ -264,6 +278,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
               </span>
             </div>
             <InventoryGrid
+              layout={layoutForKind(sheet.kind)}
               inventory={s.inventory}
               level={s.level}
               canEdit={canEdit}

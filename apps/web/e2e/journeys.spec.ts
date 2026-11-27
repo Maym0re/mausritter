@@ -218,34 +218,36 @@ test('(e) clock: +3 Turns raises the encounter-check reminder', async () => {
 test('(f) magic: cast a spell from a paw; a 6 is a miscast → WIL save → Drained; the GM log shows it', async () => {
   await gm.goto(`/c/${campaignId}/table`);
   await player.goto(`/c/${campaignId}/m/${characterId}`);
-  await player.getByLabel('Add a spell').selectOption('heal');
+  await player.getByLabel('Add a spell').selectOption('fireball');
   await player.getByRole('button', { name: 'Add spell' }).click();
-  const spell = player.getByRole('listitem', { name: 'Spell: Heal' });
+  const spell = player.getByRole('listitem', { name: 'Spell: Fireball' });
   await expect(spell).toContainText('Hold it in a paw to cast it.');
 
-  // Free the off paw if something is there, then take the tablet in it (via the "Move to" menu).
+  // Free the off paw if something is there (click the card inside that slot), then take the tablet in it.
   const offPaw = player.locator('[aria-label^="Off paw slot: "]');
   if (await offPaw.count()) {
-    const name = (await offPaw.first().getAttribute('aria-label'))!.replace('Off paw slot: ', '');
-    await player
-      .getByRole('button', { name: new RegExp(`^${name}`) })
-      .first()
-      .click();
-    const menu = player.getByRole('dialog', { name }).getByLabel('Move to');
+    await offPaw.first().locator('[aria-roledescription="draggable"], button').first().click();
+    const menu = player.getByRole('dialog').getByLabel('Move to');
     const labels = await menu.locator('option:not([disabled])').allTextContents();
     await menu.selectOption({ label: labels.find((l) => l.startsWith('pack')) ?? 'Carry without a slot' });
     await expect(offPaw).toHaveCount(0);
   }
-  await player.getByRole('button', { name: /^Heal/ }).first().click();
-  await player.getByRole('dialog', { name: 'Heal' }).getByLabel('Move to').selectOption({ label: 'off paw' });
+  await player
+    .getByRole('button', { name: /^Fireball/ })
+    .first()
+    .click();
+  await player
+    .getByRole('dialog', { name: 'Fireball' })
+    .getByLabel('Move to')
+    .selectOption({ label: 'off paw' });
   await expect(spell).toContainText('in paw');
 
   await spell.getByRole('button', { name: 'Cast…' }).click();
   await spell.getByLabel('I rolled physical dice').check();
   await spell.getByLabel('Die 1').fill('6');
-  await spell.getByRole('button', { name: 'Cast Heal' }).click();
+  await spell.getByRole('button', { name: 'Cast Fireball' }).click();
   await expect(spell.getByRole('status')).toContainText('Miscast (1 × 6)');
-  await expect(spell.getByRole('status')).toContainText('Heal 6 STR damage');
+  await expect(spell.getByRole('status')).toContainText('Deal 6 + 1 damage');
 
   const save = player.getByRole('alertdialog', { name: 'WIL save' });
   await save.getByRole('button', { name: 'I rolled: failed' }).click();
@@ -253,6 +255,33 @@ test('(f) magic: cast a spell from a paw; a 6 is a miscast → WIL save → Drai
   await expect(player.getByRole('button', { name: /^Drained/ }).first()).toBeVisible();
 
   const log = gm.getByRole('list', { name: 'Campaign log' });
-  await expect(log.getByText('Bramble casts Heal at power 1')).toBeVisible();
+  await expect(log.getByText('Bramble casts Fireball at power 1')).toBeVisible();
   await expect(log.getByText('Bramble fails the WIL save — Drained')).toBeVisible();
+});
+
+test('(g) hirelings: recruit with a WIL save, open the 6-slot sheet, pay wages, check morale', async () => {
+  await gm.goto(`/c/${campaignId}/table`);
+  await player.goto(`/c/${campaignId}/m/${characterId}`);
+  const recruit = player.getByRole('form', { name: 'Recruit hirelings' });
+  await recruit.getByLabel('Hireling').selectOption('torchbearer');
+  await recruit.getByLabel('A WIL save I rolled: passed').check();
+  await recruit.getByRole('button', { name: 'Recruit torchbearer' }).click();
+  await expect(player.getByRole('status').first()).toContainText('hired 1: Torchbearer');
+
+  // The GM's party dashboard shows the new hireling live.
+  await expect(gm.getByText('Torchbearer (hireling)')).toBeVisible();
+
+  await player
+    .getByRole('link', { name: /^Torchbearer/ })
+    .first()
+    .click();
+  await expect(player).toHaveURL(/\/m\/[0-9a-f-]{36}$/);
+  await expect(player.getByText('hired by Bramble').first()).toBeVisible();
+  await expect(player.locator('[aria-label^="Pack slot"]')).toHaveCount(2);
+
+  await player.getByRole('button', { name: 'Pay wages' }).click();
+  await expect(player.getByRole('status').first()).toContainText('Paid 1p in wages for 1 day.');
+
+  await player.getByRole('button', { name: 'Morale check' }).click();
+  await expect(player.getByText(/^Rolled \d+ vs WIL \d+: (stays|flees or surrenders)$/)).toBeVisible();
 });

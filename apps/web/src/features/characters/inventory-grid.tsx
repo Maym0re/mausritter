@@ -16,6 +16,7 @@ import {
   CATEGORY_LABELS,
   GRIT_SLOT_IDS,
   MOUSE_LAYOUT,
+  type SlotLayout,
   availableGritSlots,
   checkPlacement,
   entrySize,
@@ -79,6 +80,8 @@ function placementForDrop(
 }
 
 type Props = {
+  /** Mice have 10 slots; hirelings 6 (HIRE-3). */
+  layout?: SlotLayout;
   inventory: InventoryDocument;
   level: number;
   canEdit: boolean;
@@ -88,8 +91,18 @@ type Props = {
   onRejected: (message: string) => void;
 };
 
-export function InventoryGrid({ inventory, level, canEdit, onMove, onUsage, onRemove, onRejected }: Props) {
-  const ctx = useMemo<InventoryContext>(() => ({ layout: MOUSE_LAYOUT, level }), [level]);
+export function InventoryGrid({
+  layout = MOUSE_LAYOUT,
+  inventory,
+  level,
+  canEdit,
+  onMove,
+  onUsage,
+  onRemove,
+  onRejected,
+}: Props) {
+  const ctx = useMemo<InventoryContext>(() => ({ layout, level }), [layout, level]);
+  const packSlots = layout.slots.filter((s) => s.startsWith('pack'));
   const [selected, setSelected] = useState<string | null>(null);
   const sensors = useSensors(
     // Mouse drags start after a small move; touch drags need a short press, so swipes still scroll the page.
@@ -134,8 +147,8 @@ export function InventoryGrid({ inventory, level, canEdit, onMove, onUsage, onRe
           </div>
         </Row>
         <Row label="Pack">
-          <div className="grid grid-cols-3 gap-2">
-            {(['pack1', 'pack2', 'pack3', 'pack4', 'pack5', 'pack6'] as const).map((s) => (
+          <div className={`grid gap-2 ${packSlots.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {packSlots.map((s) => (
               <Slot key={s} id={s} {...slotProps} />
             ))}
           </div>

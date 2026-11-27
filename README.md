@@ -12,6 +12,7 @@ Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps 
 - Invites: hashed, expiring, revocable links with optional use limits; join flow; remove member / leave; last-GM protection
 - Live updates (server-sent events) with polling fallback
 - Magic: spell tablets on the sheet with their SRD effect and recharge text; cast from a paw at a chosen power (server dice or your physical dice), charges marked on 4–6, miscast WIL damage with a WIL save prompt and Drained, recharge, and spells added by choice or rolled as loot (2d8)
+- Hirelings: recruit by paying 20p or a WIL save, with SRD availability dice and stats; each hireling gets its own 6-slot sheet linked to its employer, with wages, a share of treasure (XP above the daily wage) and a morale check; party lists group hirelings under their mouse
 - Rules reference at `/rules` (public): the SRD's play, inventory, magic, character, hireling, price and GM sections transcribed mechanically, with search, a poor-weather marker on the weather table, and a conditions page that cites every SRD passage about each Condition
 - Hardening: per-IP auth rate limits stored in Postgres, `/api/health`, error boundaries, sign-in redirect on an expired session, Playwright journeys in CI
 - Mice: SRD character creation wizard (3d6 keep two, swap, HP × pips background, weak-mouse bonus, weapon of choice, details with rerolls)

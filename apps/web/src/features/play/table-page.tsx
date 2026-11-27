@@ -414,7 +414,9 @@ function PartyDashboard({ campaignId }: { campaignId: string }) {
               </Link>
               <span className="text-xs text-ink-muted">L{m.level}</span>
             </div>
-            <p className="text-xs text-ink-muted">{m.ownerName ?? 'GM'}</p>
+            <p className="text-xs text-ink-muted">
+              {m.hireling ? `${m.hireling.typeName} (hireling)` : (m.ownerName ?? 'GM')}
+            </p>
             <p className="mt-1 text-sm tabular-nums">
               HP {m.hp.current}/{m.hp.max} · STR {m.attributes.str.current} · DEX {m.attributes.dex.current} ·
               WIL {m.attributes.wil.current}
