@@ -1,6 +1,13 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { SETTLEMENT_SIZES_LIST, TERRAIN_LIST } from './map-constants';
+import {
+  IMAGE_TYPES,
+  MAP_QUOTAS,
+  MARKER_ICONS,
+  OBJECT_VISIBILITIES,
+  SETTLEMENT_SIZES_LIST,
+  TERRAIN_LIST,
+} from './map-constants';
 import { CampaignIdSchema, MemberRoleSchema, errors } from './common';
 
 const Coord = z.int().min(-200).max(200);
@@ -43,12 +50,37 @@ export const HexDto = z.object({
 });
 export type HexDto = z.infer<typeof HexDto>;
 
+export const MarkerIconSchema = z.enum(MARKER_ICONS);
+export const ObjectVisibilitySchema = z.enum(OBJECT_VISIBILITIES);
+
+/** A marker or image on the map, in hex units. Players only receive visible objects on revealed hexes. */
+export const MapObjectDto = z.object({
+  id: z.uuid(),
+  kind: z.enum(['marker', 'image']),
+  x: z.number(),
+  y: z.number(),
+  visibility: ObjectVisibilitySchema,
+  icon: MarkerIconSchema.nullable(),
+  label: z.string().nullable(),
+  image: z
+    .object({
+      url: z.string(),
+      width: z.number(),
+      /** Height in hex units, from the image's aspect ratio. */
+      height: z.number(),
+    })
+    .nullable(),
+  version: z.int(),
+});
+export type MapObjectDto = z.infer<typeof MapObjectDto>;
+
 export const MapDto = z.object({
   role: MemberRoleSchema,
   exists: z.boolean(),
   seed: z.string().nullable(),
   hexes: z.array(HexDto),
   settlements: z.array(SettlementDto),
+  objects: z.array(MapObjectDto),
 });
 export type MapDto = z.infer<typeof MapDto>;
 
@@ -80,6 +112,41 @@ export const SetRevealedInput = z.strictObject({
   revealed: z.boolean(),
 });
 export const PlayerNotesInput = z.strictObject({ ...HexRef, notes: Text(2000) });
+const WorldCoord = z.number().min(-400).max(400);
+const ObjectLabel = z.string().trim().max(40);
+export const AddMarkerInput = z.strictObject({
+  campaignId: CampaignIdSchema,
+  x: WorldCoord,
+  y: WorldCoord,
+  icon: MarkerIconSchema,
+  label: ObjectLabel.optional(),
+  visibility: ObjectVisibilitySchema.default('gm'),
+});
+/** Upload and place an image in one step, so no orphaned uploads exist (ADR 0012). */
+export const AddImageInput = z.strictObject({
+  campaignId: CampaignIdSchema,
+  file: z
+    .file()
+    .max(MAP_QUOTAS.imageBytes)
+    .mime([...IMAGE_TYPES]),
+  x: WorldCoord,
+  y: WorldCoord,
+  width: z.number().min(0.5).max(20).default(3),
+  label: ObjectLabel.optional(),
+  visibility: ObjectVisibilitySchema.default('gm'),
+});
+export const UpdateObjectInput = z.strictObject({
+  campaignId: CampaignIdSchema,
+  objectId: z.uuid(),
+  expectedVersion: z.int().min(0),
+  x: WorldCoord.optional(),
+  y: WorldCoord.optional(),
+  icon: MarkerIconSchema.optional(),
+  label: ObjectLabel.nullable().optional(),
+  visibility: ObjectVisibilitySchema.optional(),
+  width: z.number().min(0.5).max(20).optional(),
+});
+export const ObjectRefInput = z.strictObject({ campaignId: CampaignIdSchema, objectId: z.uuid() });
 export const UpdateSettlementInput = z.strictObject({
   campaignId: CampaignIdSchema,
   settlementId: z.uuid(),
@@ -93,7 +160,9 @@ export const UpdateSettlementInput = z.strictObject({
 const MAP_RULE = {
   status: 409,
   message: 'That map change is not possible',
-  data: z.object({ rule: z.enum(['MAP_NOT_EMPTY', 'HEX_EXISTS', 'NOT_ADJACENT']) }),
+  data: z.object({
+    rule: z.enum(['MAP_NOT_EMPTY', 'HEX_EXISTS', 'NOT_ADJACENT', 'NO_MAP', 'QUOTA_EXCEEDED', 'BAD_IMAGE']),
+  }),
 } as const;
 const read = { UNAUTHORIZED: errors.UNAUTHORIZED, NOT_FOUND: errors.NOT_FOUND } as const;
 const write = { ...read, FORBIDDEN: errors.FORBIDDEN } as const;
@@ -119,4 +188,17 @@ export const mapContract = {
   generateSettlement: oc.errors(write).input(HexRefInput).output(MapDto),
   removeSettlement: oc.errors(write).input(HexRefInput).output(MapDto),
   updateSettlement: oc.errors(write).input(UpdateSettlementInput).output(MapDto),
+  addMarker: oc
+    .errors({ ...write, MAP_RULE })
+    .input(AddMarkerInput)
+    .output(MapDto),
+  addImage: oc
+    .errors({ ...write, MAP_RULE })
+    .input(AddImageInput)
+    .output(MapDto),
+  updateObject: oc
+    .errors({ ...write, VERSION_CONFLICT: errors.VERSION_CONFLICT })
+    .input(UpdateObjectInput)
+    .output(MapDto),
+  deleteObject: oc.errors(write).input(ObjectRefInput).output(MapDto),
 };

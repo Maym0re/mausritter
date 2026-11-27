@@ -57,6 +57,7 @@ describe('authorization matrix', () => {
       seed: null,
       hexes: [],
       settlements: [],
+      objects: [],
     });
   });
 });

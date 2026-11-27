@@ -5,6 +5,8 @@ export { migrateDb, findMigrationsFolder } from './db/migrate';
 export { readEnv, type Env } from './env';
 export { createAuth, type Auth } from './auth';
 export { findMember } from './modules/campaigns/repo';
+export { readMapAsset } from './modules/map/service';
+export { AppError } from './errors';
 export {
   InMemoryRealtime,
   RecordingRealtime,

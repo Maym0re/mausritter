@@ -35,4 +35,16 @@ export const mapProcedures = {
   updateSettlement: authed.map.updateSettlement.handler(({ context, input, errors }) =>
     run(errors, () => service.updateSettlement(asAuthed(context), input)),
   ),
+  addMarker: authed.map.addMarker.handler(({ context, input, errors }) =>
+    run(errors, () => service.addMarker(asAuthed(context), input)),
+  ),
+  addImage: authed.map.addImage.handler(({ context, input, errors }) =>
+    run(errors, () => service.addImage(asAuthed(context), input)),
+  ),
+  updateObject: authed.map.updateObject.handler(({ context, input, errors }) =>
+    run(errors, () => service.updateObject(asAuthed(context), input)),
+  ),
+  deleteObject: authed.map.deleteObject.handler(({ context, input, errors }) =>
+    run(errors, () => service.deleteObject(asAuthed(context), input)),
+  ),
 };

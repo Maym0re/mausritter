@@ -5,6 +5,8 @@ import {
   bigserial,
   boolean,
   check,
+  customType,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -17,6 +19,16 @@ import {
 } from 'drizzle-orm/pg-core';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+
+/** Binary column. Sent as a Buffer (a Uint8Array), which PGlite and node-postgres-style drivers both accept. */
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array | string }>({
+  dataType: () => 'bytea',
+  toDriver: (value) => Buffer.from(value),
+  fromDriver: (value) =>
+    typeof value === 'string'
+      ? new Uint8Array(Buffer.from(value.startsWith('\\x') ? value.slice(2) : value, 'hex'))
+      : new Uint8Array(value),
+});
 
 // ---------- Identity (shape required by Better Auth; ids are strings it generates)
 
@@ -309,6 +321,63 @@ export const hex = pgTable(
 );
 
 export const authSchema = { user, session, account, verification, rateLimit };
+// ---------- Map annotations (docs/rules/hexcrawl.md, ADR 0012)
+
+/** Uploaded binary (map images). Stored in Postgres for now behind the asset-store port (ADR 0012). */
+export const asset = pgTable(
+  'asset',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    uploaderUserId: text('uploader_user_id').references(() => user.id, { onDelete: 'set null' }),
+    contentType: text('content_type').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    sha256: text('sha256').notNull(),
+    data: bytea('data').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('asset_campaign_idx').on(t.campaignId),
+    check('asset_content_type', sql`${t.contentType} in ('image/png', 'image/jpeg', 'image/webp')`),
+  ],
+);
+
+/** A marker or an image on the hex map. Positions are in hex units (axialToPixel with size 1). */
+export const mapObject = pgTable(
+  'map_object',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    mapId: uuid('map_id')
+      .notNull()
+      .references(() => hexMap.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    x: doublePrecision('x').notNull(),
+    y: doublePrecision('y').notNull(),
+    visibility: text('visibility').notNull().default('gm'),
+    icon: text('icon'),
+    label: text('label'),
+    assetId: uuid('asset_id').references(() => asset.id, { onDelete: 'cascade' }),
+    /** Image width in hex units; height follows the image's aspect ratio. */
+    width: doublePrecision('width'),
+    version: integer('version').notNull().default(0),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('map_object_map_idx').on(t.mapId),
+    check('map_object_kind', sql`${t.kind} in ('marker', 'image')`),
+    check('map_object_visibility', sql`${t.visibility} in ('all', 'gm')`),
+    check(
+      'map_object_shape',
+      sql`(${t.kind} = 'marker' and ${t.icon} is not null and ${t.assetId} is null) or (${t.kind} = 'image' and ${t.assetId} is not null and ${t.width} is not null)`,
+    ),
+  ],
+);
+
 // ---------- Notes and handouts (docs/rules/notes.md)
 
 export const NOTE_VISIBILITIES = ['private', 'gm', 'members', 'party'] as const;
@@ -371,5 +440,7 @@ export const schema = {
   settlement,
   note,
   noteReader,
+  asset,
+  mapObject,
 };
 export type Schema = typeof schema;

@@ -50,6 +50,13 @@
       "when": 1795818193283,
       "tag": "0006_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795818667027,
+      "tag": "0007_map_annotations",
+      "breakpoints": true
     }
   ]
 }

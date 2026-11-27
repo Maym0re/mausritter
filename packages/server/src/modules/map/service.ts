@@ -7,6 +7,7 @@ import {
   generateHexcrawl,
   generateSettlement as rulesGenerateSettlement,
   hexKey,
+  pixelToAxial,
   rollLandmark,
   rollLandmarkDetail,
   rollTerrain,
@@ -16,13 +17,17 @@ import {
 import {
   campaignChannel,
   type CampaignEvent,
+  MAP_QUOTAS,
   type HexDto,
   type MapDto,
+  type MapObjectDto,
   type SettlementDto,
 } from '@mausritter/contracts';
 import type { AuthedCtx } from '../../context';
-import type { Tx } from '../../db/client';
-import { hex, hexMap, settlement } from '../../db/schema';
+import type { Db, Tx } from '../../db/client';
+import { asset, hex, hexMap, mapObject, settlement } from '../../db/schema';
+import { sniffImage } from '../../assets/image';
+import { assetUsage, deleteAsset, getAsset, putAsset } from '../../assets/store';
 import { fail } from '../../errors';
 import { appendLog, findMember, lockCampaign } from '../campaigns/repo';
 import { can, type Member } from '../campaigns/policy';
@@ -76,7 +81,7 @@ function toHexDto(row: HexRow, isGm: boolean): HexDto {
 async function loadMap(ctx: AuthedCtx, campaignId: string, member: Member): Promise<MapDto> {
   const isGm = can.editCampaign(member);
   const [map] = await ctx.db.select().from(hexMap).where(eq(hexMap.campaignId, campaignId)).limit(1);
-  if (!map) return { role: member.role, exists: false, seed: null, hexes: [], settlements: [] };
+  if (!map) return { role: member.role, exists: false, seed: null, hexes: [], settlements: [], objects: [] };
   const rows = await ctx.db
     .select()
     .from(hex)
@@ -93,7 +98,70 @@ async function loadMap(ctx: AuthedCtx, campaignId: string, member: Member): Prom
     seed: isGm ? map.seed : null,
     hexes: rows.map((h) => toHexDto(h, isGm)),
     settlements: settlements.map((s) => toSettlementDto(s, isGm)),
+    objects: await loadObjects(ctx.db, campaignId, map.id, isGm),
   };
+}
+
+// ---------- Annotations (markers and images, ADR 0012)
+
+type ObjectRow = typeof mapObject.$inferSelect;
+type ObjectWithAsset = { obj: ObjectRow; assetWidth: number | null; assetHeight: number | null };
+
+/** The hex an annotation sits on (positions are in hex units). */
+const hexAt = (x: number, y: number) => hexKey(pixelToAxial(x, y, 1));
+
+async function revealedKeys(conn: Db | Tx, mapId: string): Promise<Set<string>> {
+  const rows = await conn
+    .select({ q: hex.q, r: hex.r })
+    .from(hex)
+    .where(and(eq(hex.mapId, mapId), eq(hex.revealed, true)));
+  return new Set(rows.map(hexKey));
+}
+
+/** Players see an annotation only when it is shown to all and sits on a revealed hex (fog of war). */
+const playerCanSee = (o: Pick<ObjectRow, 'visibility' | 'x' | 'y'>, revealed: Set<string>) =>
+  o.visibility === 'all' && revealed.has(hexAt(o.x, o.y));
+
+async function selectObjects(conn: Db | Tx, mapId: string): Promise<ObjectWithAsset[]> {
+  return conn
+    .select({ obj: mapObject, assetWidth: asset.width, assetHeight: asset.height })
+    .from(mapObject)
+    .leftJoin(asset, eq(asset.id, mapObject.assetId))
+    .where(eq(mapObject.mapId, mapId))
+    .orderBy(mapObject.createdAt);
+}
+
+function toObjectDto({ obj, assetWidth, assetHeight }: ObjectWithAsset, campaignId: string): MapObjectDto {
+  const width = obj.width ?? 0;
+  return {
+    id: obj.id,
+    kind: obj.kind as MapObjectDto['kind'],
+    x: obj.x,
+    y: obj.y,
+    visibility: obj.visibility as MapObjectDto['visibility'],
+    icon: (obj.icon as MapObjectDto['icon']) ?? null,
+    label: obj.label,
+    image:
+      obj.kind === 'image' && obj.assetId && assetWidth && assetHeight
+        ? {
+            url: `/api/assets/${campaignId}/${obj.assetId}`,
+            width,
+            height: (width * assetHeight) / assetWidth,
+          }
+        : null,
+    version: obj.version,
+  };
+}
+
+async function loadObjects(
+  conn: Db | Tx,
+  campaignId: string,
+  mapId: string,
+  isGm: boolean,
+): Promise<MapObjectDto[]> {
+  const rows = await selectObjects(conn, mapId);
+  const revealed = isGm ? null : await revealedKeys(conn, mapId);
+  return rows.filter((r) => isGm || playerCanSee(r.obj, revealed!)).map((r) => toObjectDto(r, campaignId));
 }
 
 // ---------- Helpers
@@ -387,4 +455,164 @@ export function updateSettlement(
       .limit(1);
     return { visible: onHex?.revealed ?? false };
   });
+}
+
+// ---------- Annotation commands
+
+export function addMarker(
+  ctx: AuthedCtx,
+  input: { campaignId: string; x: number; y: number; icon: string; label?: string; visibility: 'all' | 'gm' },
+) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const markers = await tx
+      .select({ id: mapObject.id })
+      .from(mapObject)
+      .where(and(eq(mapObject.mapId, map.id), eq(mapObject.kind, 'marker')));
+    if (markers.length >= MAP_QUOTAS.markersPerMap) fail('MAP_RULE', { rule: 'QUOTA_EXCEEDED' });
+    await tx.insert(mapObject).values({
+      mapId: map.id,
+      kind: 'marker',
+      x: input.x,
+      y: input.y,
+      icon: input.icon,
+      label: input.label || null,
+      visibility: input.visibility,
+      updatedAt: ctx.now(),
+    });
+    return { visible: playerCanSee(input, await revealedKeys(tx, map.id)) };
+  });
+}
+
+/** Upload and place an image in one transaction. The bytes decide the type, not the client (ADR 0012). */
+export async function addImage(
+  ctx: AuthedCtx,
+  input: {
+    campaignId: string;
+    file: File;
+    x: number;
+    y: number;
+    width: number;
+    label?: string;
+    visibility: 'all' | 'gm';
+  },
+) {
+  const bytes = new Uint8Array(await input.file.arrayBuffer());
+  const info = sniffImage(bytes);
+  if (
+    !info ||
+    bytes.byteLength > MAP_QUOTAS.imageBytes ||
+    Math.max(info.width, info.height) > MAP_QUOTAS.imageMaxSide
+  ) {
+    fail('MAP_RULE', { rule: 'BAD_IMAGE' });
+  }
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const usage = await assetUsage(tx, input.campaignId);
+    if (
+      usage.count >= MAP_QUOTAS.imagesPerCampaign ||
+      usage.bytes + bytes.byteLength > MAP_QUOTAS.campaignImageBytes
+    ) {
+      fail('MAP_RULE', { rule: 'QUOTA_EXCEEDED' });
+    }
+    const stored = await putAsset(tx, {
+      campaignId: input.campaignId,
+      uploaderUserId: ctx.userId,
+      contentType: info!.contentType,
+      width: info!.width,
+      height: info!.height,
+      bytes,
+    });
+    await tx.insert(mapObject).values({
+      mapId: map.id,
+      kind: 'image',
+      x: input.x,
+      y: input.y,
+      assetId: stored.id,
+      width: input.width,
+      label: input.label || null,
+      visibility: input.visibility,
+      updatedAt: ctx.now(),
+    });
+    return { visible: playerCanSee(input, await revealedKeys(tx, map.id)) };
+  });
+}
+
+async function lockObject(tx: Tx, mapId: string, objectId: string): Promise<ObjectRow> {
+  const [row] = await tx
+    .select()
+    .from(mapObject)
+    .where(and(eq(mapObject.id, objectId), eq(mapObject.mapId, mapId)))
+    .limit(1)
+    .for('update');
+  return row ?? fail('NOT_FOUND');
+}
+
+export function updateObject(
+  ctx: AuthedCtx,
+  input: {
+    campaignId: string;
+    objectId: string;
+    expectedVersion: number;
+    x?: number;
+    y?: number;
+    icon?: string;
+    label?: string | null;
+    visibility?: 'all' | 'gm';
+    width?: number;
+  },
+) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const row = await lockObject(tx, map.id, input.objectId);
+    if (row.version !== input.expectedVersion) fail('VERSION_CONFLICT', { currentVersion: row.version });
+    const next = {
+      x: input.x ?? row.x,
+      y: input.y ?? row.y,
+      visibility: input.visibility ?? (row.visibility as 'all' | 'gm'),
+    };
+    await tx
+      .update(mapObject)
+      .set({
+        ...next,
+        ...(input.icon !== undefined && row.kind === 'marker' ? { icon: input.icon } : {}),
+        ...(input.label !== undefined ? { label: input.label || null } : {}),
+        ...(input.width !== undefined && row.kind === 'image' ? { width: input.width } : {}),
+        version: row.version + 1,
+        updatedAt: ctx.now(),
+      })
+      .where(eq(mapObject.id, row.id));
+    // Announce to everyone if players could see it before or after (it may have just disappeared for them).
+    const revealed = await revealedKeys(tx, map.id);
+    return { visible: playerCanSee(row, revealed) || playerCanSee(next, revealed) };
+  });
+}
+
+export function deleteObject(ctx: AuthedCtx, input: { campaignId: string; objectId: string }) {
+  return gmChange(ctx, input.campaignId, async (tx, map) => {
+    const row = await lockObject(tx, map.id, input.objectId);
+    await tx.delete(mapObject).where(eq(mapObject.id, row.id));
+    if (row.assetId) await deleteAsset(tx, row.assetId);
+    return { visible: playerCanSee(row, await revealedKeys(tx, map.id)) };
+  });
+}
+
+/**
+ * For GET /api/assets: members only; players only get images placed on the map that they can see.
+ * Throws NOT_FOUND otherwise, so a hidden image is indistinguishable from a missing one.
+ */
+export async function readMapAsset(ctx: AuthedCtx, campaignId: string, assetId: string) {
+  const member = await requireMember(ctx, campaignId);
+  if (!can.editCampaign(member)) {
+    const [map] = await ctx.db
+      .select({ id: hexMap.id })
+      .from(hexMap)
+      .where(eq(hexMap.campaignId, campaignId))
+      .limit(1);
+    if (!map) fail('NOT_FOUND');
+    const placed = await ctx.db
+      .select({ x: mapObject.x, y: mapObject.y, visibility: mapObject.visibility })
+      .from(mapObject)
+      .where(and(eq(mapObject.mapId, map!.id), eq(mapObject.assetId, assetId)));
+    const revealed = await revealedKeys(ctx.db, map!.id);
+    if (!placed.some((o) => playerCanSee(o, revealed))) fail('NOT_FOUND');
+  }
+  return (await getAsset(ctx.db, campaignId, assetId)) ?? fail('NOT_FOUND');
 }

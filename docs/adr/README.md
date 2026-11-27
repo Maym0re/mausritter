@@ -13,3 +13,4 @@ One file per decision; supersede rather than edit accepted ADRs.
 - [0009 — Injected randomness; server-authoritative shared rolls](0009-randomness.md) — Accepted
 - [0010 — Konva (react-konva) for the hexcrawl map canvas](0010-konva-map-canvas.md) — Accepted
 - [0011 — Playwright for end-to-end journeys](0011-playwright-e2e.md) — Accepted
+- [0012 — Map images in Postgres for now, behind an asset-store port](0012-image-storage.md) — Accepted (interim)
