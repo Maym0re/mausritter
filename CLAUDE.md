@@ -9,6 +9,7 @@ pnpm install                 # once
 pnpm dev                     # web app on :3000 (needs apps/web/.env.local, see .env.example)
 pnpm test                    # unit tests: rules, contracts, server-unit
 pnpm test:integration        # server against in-memory Postgres (PGlite)
+pnpm test:e2e                # production build + Playwright journeys (installed Chrome, port 3200)
 pnpm lint && pnpm typecheck  # must pass before every commit
 pnpm db:generate             # after editing packages/server/src/db/schema.ts → new SQL migration
 ```

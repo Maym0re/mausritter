@@ -12,3 +12,4 @@ One file per decision; supersede rather than edit accepted ADRs.
 - [0008 — Reference data in code, with SRD attribution](0008-reference-data-in-code.md) — Accepted
 - [0009 — Injected randomness; server-authoritative shared rolls](0009-randomness.md) — Accepted
 - [0010 — Konva (react-konva) for the hexcrawl map canvas](0010-konva-map-canvas.md) — Accepted
+- [0011 — Playwright for end-to-end journeys](0011-playwright-e2e.md) — Accepted

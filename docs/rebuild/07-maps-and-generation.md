@@ -92,7 +92,7 @@ Enforced by server projections (`toPlayerHexDto`), covered by authorization test
 * Layers: `terrain` (static, `cache()`d to a bitmap and rebuilt only on terrain changes) · `overlay` (selection, hover, fog) · `objects` (markers, images) · `labels`.
 * One `Shape` per hex with a custom `sceneFunc` drawing the clipped tile pattern (`fillPatternImage`), instead of a Group plus clip per hex.
 * Hover highlight on the overlay layer only, so hovering never re-renders terrain.
-* Expected comfortable scale: a few thousand hexes [Risk: verify with a benchmark spike, S-3]. Hexcrawls in Mausritter are usually tens to a couple of hundred hexes, so this is ample.
+* Expected comfortable scale: a few hundred hexes on phones, more on desktop (spike S-3 measured 3.5 ms per full redraw at 469 hexes on desktop; see [11](11-roadmap-and-backlog.md), Phase 5). Hexcrawls in Mausritter are usually tens to a couple of hundred hexes, so this is ample.
 * **Player view on phones:** a read-only SVG renderer of revealed hexes is simpler, accessible (each hex a focusable element with a label) and fast at hexcrawl scale. It is optional (P2) if Konva performs well on mobile.
 * **Accessibility:** a "Hex list" alternative view (table of revealed hexes with names and notes) keeps the map usable without the canvas.
 

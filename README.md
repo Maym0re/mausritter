@@ -11,6 +11,7 @@ Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps 
 - Campaigns: create, rename, season, delete; GM/player roles
 - Invites: hashed, expiring, revocable links with optional use limits; join flow; remove member / leave; last-GM protection
 - Live updates (server-sent events) with polling fallback
+- Hardening: per-IP auth rate limits stored in Postgres, `/api/health`, error boundaries, sign-in redirect on an expired session, Playwright journeys in CI
 - Mice: SRD character creation wizard (3d6 keep two, swap, HP × pips background, weak-mouse bonus, weapon of choice, details with rerolls)
 - Character sheet: scores (current/max), damage with armour and the STR-save prompt (app roll or physical dice), short/long/full rests, XP and level-up hint
 - Inventory: drag-and-drop slots (paws, body, pack, grit), two-slot items, conditions as cards, usage dots, a "Move to…" menu limited to legal placements, encumbrance and pip-purse slots
@@ -40,6 +41,7 @@ pnpm install
 cp apps/web/.env.example apps/web/.env.local   # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
 pnpm dev                                      # http://localhost:3000
 pnpm test && pnpm test:integration
+pnpm test:e2e   # builds, then runs the Playwright journeys in your installed Google Chrome
 ```
 
 ## Deployment (Vercel + Neon)

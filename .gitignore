@@ -14,3 +14,7 @@ next-env.d.ts
 # SRD source copy (kept outside the repo)
 /mausritter-srd-2.3.md
 .claude/
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/

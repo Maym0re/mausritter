@@ -1,0 +1,199 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+
+/**
+ * Critical journeys (a)–(e) from docs/rebuild/10 §8, run in order on one campaign:
+ * a GM and a player in separate browser contexts, so live updates are checked between them.
+ * Only two accounts are registered, which stays inside the sign-up rate limit.
+ */
+test.describe.configure({ mode: 'serial' });
+
+const run = Date.now().toString(36);
+const PASSWORD = 'correct horse battery';
+const SENTINEL = `gm-only-${run}`;
+
+let gmContext: BrowserContext;
+let playerContext: BrowserContext;
+let gm: Page;
+let player: Page;
+let campaignId = '';
+let characterId = '';
+
+/** Calls an RPC procedure with the page's session (same cookies as the UI). */
+async function rpc<T>(page: Page, path: string, input: unknown): Promise<T> {
+  const res = await page.request.post(`/rpc/${path}`, { data: { json: input } });
+  expect(res.ok(), `${path} → ${res.status()}`).toBe(true);
+  return ((await res.json()) as { json: T }).json;
+}
+
+async function fillRegistration(page: Page, name: string, email: string) {
+  await page.getByLabel('Display name').fill(name);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+}
+
+test.beforeAll(async ({ browser }) => {
+  gmContext = await browser.newContext();
+  playerContext = await browser.newContext();
+  gm = await gmContext.newPage();
+  player = await playerContext.newPage();
+});
+
+test.afterAll(async () => {
+  await gmContext.close();
+  await playerContext.close();
+});
+
+test('health route reports the database up', async ({ request }) => {
+  const res = await request.get('/api/health');
+  expect(res.status()).toBe(200);
+  expect(await res.json()).toMatchObject({ ok: true, db: 'up' });
+});
+
+test('(a) GM creates a campaign, invites a player who joins and makes a mouse', async () => {
+  await gm.goto('/register');
+  await fillRegistration(gm, 'Gemma', `gm-${run}@example.test`);
+  await expect(gm).toHaveURL(/\/campaigns$/);
+
+  await gm.getByRole('button', { name: 'New campaign' }).click();
+  await gm.getByLabel('Name').fill(`Stumps ${run}`);
+  await gm.getByRole('button', { name: 'Create campaign' }).click();
+  await expect(gm).toHaveURL(/\/c\/[0-9a-f-]{36}$/);
+  campaignId = gm.url().split('/c/')[1]!;
+
+  await gm.getByRole('button', { name: 'New invite link' }).click();
+  const inviteLink = await gm.getByLabel('Invite link').first().inputValue();
+  expect(inviteLink).toContain('/join/');
+
+  // A signed-out invitee is sent to sign in, creates an account, and comes back to the invite.
+  await player.goto(inviteLink);
+  await expect(player).toHaveURL(/\/login\?next=/);
+  await player.getByRole('link', { name: 'Create an account' }).click();
+  await fillRegistration(player, 'Pip', `player-${run}@example.test`);
+  await player.getByRole('button', { name: 'Join campaign' }).click();
+  await expect(player).toHaveURL(new RegExp(`/c/${campaignId}$`));
+
+  // The GM's member list updates live.
+  await expect(gm.getByText('Pip', { exact: true })).toBeVisible();
+
+  await player.getByRole('link', { name: 'Make a mouse' }).click();
+  await player.getByLabel('Name', { exact: true }).fill('Bramble');
+  await player.getByRole('button', { name: 'Create mouse' }).click();
+  await expect(player).toHaveURL(/\/m\/[0-9a-f-]{36}$/);
+  characterId = player.url().split('/m/')[1]!;
+  await expect(player.getByRole('heading', { name: 'Bramble' })).toBeVisible();
+});
+
+test('(b) player moves an item and marks usage; the GM sees it live', async () => {
+  await gm.goto(`/c/${campaignId}/m/${characterId}`);
+  await expect(gm.getByRole('heading', { name: 'Bramble' })).toBeVisible();
+
+  await player
+    .getByRole('button', { name: /^Torches/ })
+    .first()
+    .click();
+  // Keyboard-accessible alternative to drag-and-drop: the "Move to" menu lists only legal placements.
+  await player
+    .getByRole('dialog', { name: 'Torches' })
+    .getByLabel('Move to')
+    .selectOption({ label: 'body 1' });
+  await expect(player.locator('[aria-label="Body slot: Torches"]')).toBeVisible();
+  await expect(gm.locator('[aria-label="Body slot: Torches"]')).toBeVisible();
+
+  await player
+    .getByRole('button', { name: /^Torches/ })
+    .first()
+    .click();
+  await player.getByRole('dialog', { name: 'Torches' }).getByRole('button', { name: 'Mark usage' }).click();
+  await expect(player.getByLabel('Usage 1 of 3')).toBeVisible();
+  await expect(gm.getByLabel('Usage 1 of 3')).toBeVisible();
+});
+
+test('(c) GM applies damage past HP → STR save prompt → Injured', async () => {
+  const party = await rpc<Array<{ id: string; hp: { current: number } }>>(gm, 'character/list', {
+    campaignId,
+  });
+  const hp = party.find((m) => m.id === characterId)!.hp.current;
+  // The Injured condition card occupies an inventory slot (labelled "<slot> slot: Injured").
+  const injuredCard = (page: Page) => page.locator('[aria-label$="slot: Injured"]');
+  await expect(injuredCard(gm)).toHaveCount(0);
+
+  await gm.getByRole('checkbox', { name: /armour/ }).uncheck();
+  await gm.getByLabel('Damage', { exact: true }).fill(String(hp + 1));
+  await gm.getByRole('button', { name: 'Take damage' }).click();
+
+  const save = gm.getByRole('alertdialog', { name: 'STR save' });
+  await expect(save).toBeVisible();
+  await save.getByRole('button', { name: 'I rolled: failed' }).click();
+  await expect(save).toBeHidden();
+  await expect(injuredCard(gm)).toHaveCount(1);
+  // The player's open sheet shows the condition without a reload.
+  await expect(injuredCard(player)).toHaveCount(1);
+});
+
+test('(d) GM reveals a hex → player sees it live; GM notes never reach the player', async () => {
+  const playerBodies: string[] = [];
+  player.on('response', async (res) => {
+    if (!res.url().includes('/rpc/')) return;
+    playerBodies.push(await res.text().catch(() => ''));
+  });
+
+  await player.goto(`/c/${campaignId}/map`);
+  await expect(player.getByText('The map is still blank')).toBeVisible();
+
+  await gm.goto(`/c/${campaignId}/map`);
+  await gm.getByLabel('Seed (optional)').fill(`e2e-${run}`);
+  await gm.getByRole('button', { name: 'Generate 5×5' }).click();
+  await expect(gm.getByText('1/25 revealed')).toBeVisible();
+
+  // The player now sees the starting settlement; switch to the accessible list view.
+  await player.getByRole('radio', { name: 'Hex list' }).click();
+  await expect(player.getByRole('row')).toHaveCount(2);
+
+  const map = await rpc<{ hexes: Array<{ q: number; r: number; version: number; revealed: boolean }> }>(
+    gm,
+    'map/get',
+    {
+      campaignId,
+    },
+  );
+  const hidden = map.hexes.filter((h) => !h.revealed);
+  for (const h of hidden.slice(0, 2)) {
+    await rpc(gm, 'map/updateHex', {
+      campaignId,
+      q: h.q,
+      r: h.r,
+      expectedVersion: h.version,
+      gmNotes: SENTINEL,
+    });
+  }
+  const centre = map.hexes.find((h) => h.q === 0 && h.r === 0)!;
+  await rpc(gm, 'map/updateHex', {
+    campaignId,
+    q: 0,
+    r: 0,
+    expectedVersion: centre.version,
+    gmNotes: SENTINEL,
+  });
+
+  // Reveal one of the annotated hexes from the GM's UI (hex list → inspector).
+  await gm.getByRole('radio', { name: 'Hex list' }).click();
+  await gm.getByRole('row').filter({ hasText: 'Hidden' }).first().getByRole('button').click();
+  await gm.getByRole('button', { name: 'Reveal to players' }).click();
+  await expect(gm.getByText('2/25 revealed')).toBeVisible();
+
+  await expect(player.getByRole('row')).toHaveCount(3);
+  await player.getByRole('row').nth(1).getByRole('button').click();
+  await expect(player.getByText('Party notes')).toBeVisible();
+
+  const projected = await rpc<unknown>(player, 'map/get', { campaignId });
+  playerBodies.push(JSON.stringify(projected));
+  expect(playerBodies.length).toBeGreaterThan(2);
+  for (const body of playerBodies) expect(body).not.toContain(SENTINEL);
+});
+
+test('(e) clock: +3 Turns raises the encounter-check reminder', async () => {
+  await gm.goto(`/c/${campaignId}/table`);
+  await gm.getByRole('button', { name: '+3 Turns' }).click();
+  await expect(gm.getByRole('button', { name: 'Roll encounter check' })).toBeVisible();
+});

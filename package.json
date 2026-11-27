@@ -17,7 +17,8 @@
     "test:integration": "vitest run --project server-integration",
     "test:all": "vitest run",
     "db:generate": "pnpm --filter @mausritter/server db:generate",
-    "db:migrate": "pnpm --filter @mausritter/server db:migrate"
+    "db:migrate": "pnpm --filter @mausritter/server db:migrate",
+    "test:e2e": "pnpm --filter @mausritter/web test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

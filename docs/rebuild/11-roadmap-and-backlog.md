@@ -105,14 +105,27 @@ flowchart LR
 * **Tasks:** B-031, B-032, B-033, B-037 journey (d).
 * **Acceptance:** "Generate 5×5" produces SRD-conformant content (golden tests); clearing any field works; a GM-only sentinel never reaches a player response; reveal propagates live; the map stays responsive at 500 hexes.
 * **Risks:** recreating the old map's polish takes longer than expected → port interactions in order of use (select/inspect → reveal → add hex → paint), animations last.
-* **Status (2026-11-27):** done except a dedicated paint-terrain brush (terrain is set per hex in the inspector), the 500-hex benchmark (spike S-3, not measured yet) and the E2E journey (d), which waits for the Playwright setup (B-037).
+* **Status (2026-11-27):** done except a dedicated paint-terrain brush (terrain is set per hex in the inspector). E2E journey (d) is in the Playwright suite.
+* **Spike S-3 result (2026-11-27, desktop Chrome on an Apple-silicon Mac, production build):** a radius-12 map (469 hexes, 79 settlements, all revealed) loads with a 134 KB player payload served in 13 ms. A full canvas redraw takes 3.5 ms median (6.5 ms worst); zooming and panning ran at a median 8 ms per frame (vsync-bound) with no long tasks. Assuming a mid-range phone is 4–6× slower, a redraw costs ~15–20 ms: fine for typical hexcrawls (tens to ~200 hexes), near the 60 fps budget at 500. Not yet measured on a real phone. Mitigation if needed: cache the terrain layer as a bitmap (07 §2.5) and redraw it only when terrain changes.
 
 ### Phase 6 — MVP hardening and playtest (P1, S)
 
 * **Objective:** confidence for a real session.
 * **Scope:** E2E suite complete, error states and empty states, rate limits on auth, backups verified, NOTICE/attribution visible, performance pass, one real playtest session with notes.
 * **Acceptance:** one complete real session played with the app; issues triaged into the backlog; no P0/P1 bugs open.
-
+* **Status (2026-11-27):**
+  * Done:
+    * Playwright E2E for journeys (a)–(e) plus a health check, run in CI.
+    * Auth rate limits stored in Postgres (sign-in 10/min, sign-up 12 per 10 min per IP).
+    * `/api/health` with a database ping.
+    * Route and root error boundaries.
+    * Friendlier network/401/429/5xx messages; an expired session redirects to sign-in and back.
+    * Phone-width pass on player screens: no horizontal overflow; touch swipes on inventory items scroll instead of dragging; bigger tap targets for usage dots and rerolls.
+    * NOTICE and in-app attribution were already in place.
+  * Needs the user:
+    * The real playtest session.
+    * Backups (needs the Neon database, Q-A3).
+    * A check on a real phone.
 ### Phase 7 — Important improvements (P2, XL, incremental)
 
 Ship each item as an independent slice in roughly this order: magic → notes/handouts → map annotations (images via R2, markers) → custom tables + encounter/rumour tables → adventure sites → hirelings → travel helper → creatures + NPC generator → OAuth → export/import → i18n → session records → demo sandbox → factions.
@@ -130,14 +143,14 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-003 | P0 | ADRs 0001–0008 (see [12](12-open-questions.md)) | S | — |
 | B-004 | P0 ✅ | Monorepo scaffold on `rebuild` branch (pnpm; `apps/web` Next.js; `packages/rules`, `contracts`, `server`; TS strict; ESLint flat + boundaries; Prettier; Vitest; lefthook) + GitHub Actions | S | B-003 |
 | B-005 | P0 | Postgres (local docker compose; Neon dev branch) + Drizzle + committed migrations + env schema | S | B-004 |
-| B-006 | P0 | Better Auth (email/password), session middleware, rate limits, auth pages | S | B-005 |
+| B-006 | P0 ✅ | Better Auth (email/password), session middleware, rate limits, auth pages | S | B-005 |
 | B-007 | P0 | `contracts` package + oRPC router in `packages/server` mounted at `app/rpc` + TanStack Query client + global error handling + app-version check (spike S-1) | S | B-004 |
-| B-008 | P0 | Campaigns: create/list/rename/delete, members, invites (hash, expiry, revoke, uses), join, leave, remove member | M | B-006, B-007, B-009 |
-| B-009 | P0 | Policy module + projection helpers + authz matrix harness + GM-sentinel test | S | B-005 |
+| B-008 | P0 ✅ | Campaigns: create/list/rename/delete, members, invites (hash, expiry, revoke, uses), join, leave, remove member | M | B-006, B-007, B-009 |
+| B-009 | P0 ✅ | Policy module + projection helpers + authz matrix harness + GM-sentinel test | S | B-005 |
 | B-010 | P0 | Realtime: `RealtimePublisher` interface + Upstash adapter, `app/api/realtime` SSE route with per-channel auth, `useCampaignEvents` hook → query invalidation, polling fallback (spike S-5) | S | B-007 |
 | B-011 | P0 | Vercel project for the monorepo (previews from `rebuild`), migrations in CI before promote, structured logs, Sentry, health route, backup policy (Neon PITR); remove the failing `mausritter-b2u9` and duplicate Vercel projects | S | B-005 |
 | B-012 | P0 | Design tokens, app shell (rail/tab bar), base components (button, card, dialog, drawer, toast, menu) | S | B-004 |
-| B-013 | P0 | NOTICE.md + in-app attribution/footer (SRD CC BY + Third Party Licence) | XS | Q-L2 |
+| B-013 | P0 ✅ | NOTICE.md + in-app attribution/footer (SRD CC BY + Third Party Licence) | XS | Q-L2 |
 | B-020 | P1 ✅ | rules: rng (seeded + crypto), dice notation parser/roller, table engine + coverage tests | S | B-004 |
 | B-021 | P1 | rules/srd: port and verify tables (backgrounds, birthsigns, coats, details, weapons/armour/gear, weather, seasonal events, spells list, hexcrawl, settlements) with `source` metadata | S | B-020 |
 | B-022 | P1 ✅ | rules: mouse creation (attributes, swap, HP/pips, background, weak-mouse bonus, gear, details) | M | B-021 |
@@ -154,8 +167,8 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-033 | P1 ✅ | Fog-of-war projections + player map view + hex list view + live reveal | S | B-032, B-009, B-010 |
 | B-034 | P1 | Rules reference pages (SRD quick tables, conditions, gear) | S | B-021 |
 | B-035 | P1 | Verify condition effects/clear rules from cards (Q-R1) and encode as data | XS | Q-R1 |
-| B-036 | P1 | Responsive layouts for player surfaces; remove desktop gate | S | B-027 |
-| B-037 | P1 | Playwright E2E for journeys (a)–(e) | S | B-033, B-030 |
+| B-036 | P1 ✅ | Responsive layouts for player surfaces; remove desktop gate | S | B-027 |
+| B-037 | P1 ✅ | Playwright E2E for journeys (a)–(e) | S | B-033, B-030 |
 | B-038 | P1 | One-off import of old campaigns/hexes (only if Q-D1 = yes) | S | B-032 |
 | B-050 | P2 | Magic: cast with power, usage marking, miscast WIL damage + Drained prompt, recharge, spell loot roll | S | B-024 |
 | B-051 | P2 | Hirelings: recruit (save or 20p, availability by type), sheet (6 slots), wages, morale prompt, XP | M | B-027 |

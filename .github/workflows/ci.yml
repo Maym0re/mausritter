@@ -12,7 +12,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -36,3 +36,12 @@ jobs:
         run: pnpm build
         env:
           BETTER_AUTH_SECRET: ci-only-secret-ci-only-secret-ci-only
+      - name: E2E journeys (Playwright, installed Google Chrome)
+        run: pnpm --filter @mausritter/web exec playwright test
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: apps/web/test-results/
+          retention-days: 7
