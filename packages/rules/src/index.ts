@@ -11,4 +11,6 @@ export * from './mouse/model';
 export * from './mouse/create';
 export * from './mouse/health';
 export * from './time/clock';
+export * from './hex/coords';
+export * from './hex/generate';
 export * as srd from './srd';
