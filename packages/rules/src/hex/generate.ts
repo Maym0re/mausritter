@@ -84,6 +84,14 @@ function coin<T>(rng: Rng, a: T, b: T): T {
   return rng.int(0, 1) === 0 ? a : b;
 }
 
+/** SET-5: a tavern or inn, from three d12 rolls (name start, name end, specialty). */
+export function rollTavern(rng: Rng): { name: string; specialty: string } {
+  const a = lookup(TAVERNS, rollDie(rng, 'd12'));
+  const b = lookup(TAVERNS, rollDie(rng, 'd12'));
+  const meal = lookup(TAVERNS, rollDie(rng, 'd12'));
+  return { name: `The ${a.nameA} ${b.nameB}`, specialty: meal.specialty };
+}
+
 export function generateSettlement(rng: Rng, minimumSize?: SettlementSize): GeneratedSettlement {
   let sizeRoll = Math.min(rng.int(1, 6), rng.int(1, 6));
   if (minimumSize) sizeRoll = Math.max(sizeRoll, SIZE_ORDER[minimumSize]);
@@ -102,15 +110,7 @@ export function generateSettlement(rng: Rng, minimumSize?: SettlementSize): Gene
   const start = lookup(SETTLEMENT_NAME_SEEDS, rollDie(rng, 'd12'));
   const end = lookup(SETTLEMENT_NAME_SEEDS, rollDie(rng, 'd12'));
   const name = coin(rng, start.startA, start.startB) + coin(rng, end.endA, end.endB);
-  const tavern =
-    size.value >= SIZE_ORDER.hamlet
-      ? (() => {
-          const a = lookup(TAVERNS, rollDie(rng, 'd12'));
-          const b = lookup(TAVERNS, rollDie(rng, 'd12'));
-          const meal = lookup(TAVERNS, rollDie(rng, 'd12'));
-          return { name: `The ${a.nameA} ${b.nameB}`, specialty: meal.specialty };
-        })()
-      : null;
+  const tavern = size.value >= SIZE_ORDER.hamlet ? rollTavern(rng) : null;
   return {
     name,
     size: size.key,

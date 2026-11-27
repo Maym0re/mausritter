@@ -1,4 +1,4 @@
-"""Step 2: write packages/rules/src/srd/{character,magic,seasons,encounters,hexcrawl,settlements,hirelings,adventure-sites}.ts
+"""Step 2: write packages/rules/src/srd/{character,magic,seasons,encounters,hexcrawl,settlements,hirelings,adventure-sites,useful-tables}.ts
 from tables.json. Tables are located by their line number in SRD 2.3 (see generate.sh, which checks the version).
 
 Usage: python3 emit.py <tables.json> <out-dir>
@@ -177,5 +177,22 @@ cs = find(2013)
 s += "export type SwordCurse = { readonly curse: string; readonly liftedBy: string };\n"
 s += table('SWORD_CURSES', 'sword-curses', 'd6', [(*rng(r[0]), f"{{ curse: {js(clean(r[1]))}, liftedBy: {js(clean(r[2]))} }}") for r in cs['rows']], f'{SEC} › Magic swords › Cursed swords', 'SwordCurse')
 open(f"{out}/adventure-sites.ts","w").write(s)
+
+# ---------- useful-tables.ts (non-player mice, adventure seeds)
+sp = find(2029); nb = find(2040); nd = find(2051); seeds = find(2078)
+s = HDR + "import type { RollTable } from '../tables/engine';\n\n"
+def payment(cell):
+    m = re.fullmatch(r'(d\d+)(?: x (\d+))?p', cell.strip())
+    return {'die': m.group(1), 'multiplier': int(m.group(2) or 1)}
+s += "/** `payment`: pips for a service, rolled as `die` × `multiplier` (e.g. d6 × 10p). */\n"
+s += "export type SocialPosition = { readonly position: string; readonly payment: { readonly die: 'd4' | 'd6'; readonly multiplier: number } };\n"
+s += table('NPC_SOCIAL_POSITION', 'npc-social-position', 'd6', [(*rng(r[0]), f"{{ position: {js(clean(r[1]))}, payment: {js(payment(r[2]))} }}") for r in sp['rows']], 'Useful tables › Non-player mice › Social position', 'SocialPosition') + "\n"
+s += "export type NpcBirthsign = { readonly sign: string; readonly disposition: string };\n"
+s += table('NPC_BIRTHSIGNS', 'npc-birthsign', 'd6', [(*rng(r[0]), f"{{ sign: {js(clean(r[1]))}, disposition: {js(clean(r[2]))} }}") for r in nb['rows']], 'Useful tables › Non-player mice › Birthsign', 'NpcBirthsign') + "\n"
+for i, (name, col) in enumerate([('NPC_APPEARANCE', 'appearance'), ('NPC_QUIRK', 'quirk'), ('NPC_WANTS', 'wants'), ('NPC_RELATIONSHIP', 'relationship')]):
+    s += table(name, f'npc-{col}', 'd20', [(*rng(r[0]), js(clean(r[i + 1]))) for r in nd['rows']], f'Useful tables › Non-player mice › Details ({col})', 'string') + "\n"
+s += "export type AdventureSeed = { readonly creature: string; readonly problem: string; readonly complication: string };\n"
+s += table('ADVENTURE_SEEDS', 'adventure-seeds', 'd66', [(int(r[0]), int(r[0]), f"{{ creature: {js(clean(r[1]))}, problem: {js(clean(r[2]))}, complication: {js(clean(r[3]))} }}") for r in seeds['rows']], 'Useful tables › Adventure seeds', 'AdventureSeed')
+open(f"{out}/useful-tables.ts","w").write(s)
 
 print("emitted")

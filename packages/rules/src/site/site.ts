@@ -143,6 +143,18 @@ export function rollRoomDetail(rng: Rng, type: RoomType): string {
   }
 }
 
+/** SITE-4 (magic swords): d10 for the sword, then 1-in-6 that it is cursed (d6 for the curse). */
+export function rollMagicSword(rng: Rng): {
+  name: string;
+  power: string;
+  curse: { curse: string; liftedBy: string } | null;
+} {
+  const sword = rollOnTable(MAGIC_SWORDS, rng).value;
+  const cursed = rng.int(1, 6) === 1;
+  const curse = cursed ? rollOnTable(SWORD_CURSES, rng).value : null;
+  return { name: sword.name, power: sword.power, curse: curse ? { ...curse } : null };
+}
+
 /** SITE-4: one roll on the Treasure table, resolved through its sub-table. */
 export function rollTreasureFind(rng: Rng): TreasureFind {
   const roll = rollOnTable(TREASURE, rng).value;
@@ -152,13 +164,11 @@ export function rollTreasureFind(rng: Rng): TreasureFind {
       return { kind: 'pips', text: `${roll.container} of ${pips} pips`, pips };
     }
     case 'magic-sword': {
-      const sword = rollOnTable(MAGIC_SWORDS, rng).value;
-      const cursed = rng.int(1, 6) === 1;
-      const curse = cursed ? rollOnTable(SWORD_CURSES, rng).value : null;
+      const sword = rollMagicSword(rng);
       return {
         kind: 'magic-sword',
-        text: `Magic sword: ${sword.name}${curse ? ' (cursed)' : ''}`,
-        sword: { name: sword.name, power: sword.power, curse: curse ? { ...curse } : null },
+        text: `Magic sword: ${sword.name}${sword.curse ? ' (cursed)' : ''}`,
+        sword,
       };
     }
     case 'spell': {
