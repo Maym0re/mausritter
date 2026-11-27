@@ -277,7 +277,7 @@ function Detail({
         <button
           type="button"
           onClick={onReroll}
-          className="normal-case text-accent hover:underline"
+          className="-my-1.5 -mr-2 min-h-7 px-2 normal-case text-accent hover:underline"
           aria-label={`Reroll ${label}`}
         >
           reroll

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   useDraggable,
   useDroppable,
@@ -92,7 +92,9 @@ export function InventoryGrid({ inventory, level, canEdit, onMove, onUsage, onRe
   const ctx = useMemo<InventoryContext>(() => ({ layout: MOUSE_LAYOUT, level }), [level]);
   const [selected, setSelected] = useState<string | null>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Mouse drags start after a small move; touch drags need a short press, so swipes still scroll the page.
+    // (PointerSensor would also capture touch and turn every swipe that starts on an item into a drag.)
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
     useSensor(KeyboardSensor),
   );
@@ -329,7 +331,7 @@ function UsageDots({
   onSet: (n: number) => void;
 }) {
   return (
-    <div className="mt-1 flex gap-1" aria-label={`Usage ${used} of ${max}`}>
+    <div className="mt-0.5 flex" aria-label={`Usage ${used} of ${max}`}>
       {Array.from({ length: max }, (_, i) => (
         <button
           key={i}
@@ -341,8 +343,14 @@ function UsageDots({
             onSet(used >= i + 1 ? i : i + 1);
           }}
           aria-label={`Set usage to ${used >= i + 1 ? i : i + 1}`}
-          className={`h-3 w-3 rounded-full border border-ink-muted ${i < used ? 'bg-ink' : 'bg-transparent'} disabled:cursor-default`}
-        />
+          // 20×24 px hit area around a 12 px dot, so it can be tapped on a phone.
+          className="flex h-6 w-5 items-center justify-center disabled:cursor-default"
+        >
+          <span
+            aria-hidden
+            className={`h-3 w-3 rounded-full border border-ink-muted ${i < used ? 'bg-ink' : 'bg-transparent'}`}
+          />
+        </button>
       ))}
     </div>
   );
