@@ -10,6 +10,7 @@ import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Input, PageTitle } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
 import { LogFeed } from './log-feed';
+import { TablesQuickCard } from '@/features/tables/tables-page';
 
 /** The GM's session screen (docs/rebuild/09 §5.2): clock + reminders, weather, quick rolls, party, log. */
 export function TablePage({ campaignId }: { campaignId: string }) {
@@ -60,6 +61,12 @@ export function TablePage({ campaignId }: { campaignId: string }) {
           className="align-middle text-sm font-normal text-accent underline"
         >
           Sites
+        </Link>{' '}
+        <Link
+          href={`/c/${campaignId}/tables`}
+          className="align-middle text-sm font-normal text-accent underline"
+        >
+          Tables
         </Link>
       </PageTitle>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -70,6 +77,7 @@ export function TablePage({ campaignId }: { campaignId: string }) {
           ) : null}
           <WeatherCard campaignId={campaignId} />
           <QuickRolls campaignId={campaignId} />
+          <TablesQuickCard campaignId={campaignId} />
           <PartyDashboard campaignId={campaignId} />
         </div>
         <LogFeed campaignId={campaignId} isGm />

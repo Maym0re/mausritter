@@ -417,3 +417,39 @@ test('(j) adventure sites: the GM generates a site on a hex, writes and rolls it
   const log = await rpc<Array<{ title: string }>>(player, 'play/log', { campaignId });
   expect(log.some((e) => e.title.startsWith('Encounter table'))).toBe(false);
 });
+
+test('(k) roll tables: the GM writes a d6 encounter table and rolls it publicly or hidden', async () => {
+  type Log = Array<{ title: string; detail: string | null; hidden: boolean }>;
+  const playerLog = () => rpc<Log>(player, 'play/log', { campaignId });
+  await gm.goto(`/c/${campaignId}/tables`);
+  const form = gm.getByRole('form', { name: 'New table' });
+  await form.getByLabel('New table').fill('Encounters in the Old Wood');
+  await form.getByRole('button', { name: 'Create table' }).click();
+
+  const table = gm.getByRole('article', { name: 'Encounters in the Old Wood' });
+  await expect(table.getByLabel('Encounters in the Old Wood entry 1')).toHaveAttribute(
+    'placeholder',
+    /common/,
+  );
+  for (let i = 1; i <= 6; i++)
+    await table.getByLabel(`Encounters in the Old Wood entry ${i}`).fill(`Beetle ${i}, foraging`);
+  await table.getByRole('button', { name: 'Save' }).click();
+  // Saving re-renders the card; roll once it is clean again.
+  const saved = gm.getByRole('article', { name: 'Encounters in the Old Wood' });
+  await expect(saved.getByRole('button', { name: 'Roll', exact: true })).toBeEnabled();
+
+  await saved.getByRole('button', { name: 'Roll', exact: true }).click();
+  await expect(saved.getByRole('status')).toContainText(/^[1-6]: Beetle [1-6], foraging$/);
+  await expect
+    .poll(async () => (await playerLog()).filter((e) => e.title === 'Encounters in the Old Wood (d6)').length)
+    .toBe(1);
+
+  await saved.getByRole('button', { name: 'Roll hidden' }).click();
+  await expect(saved.getByRole('status')).toContainText('(hidden)');
+  expect((await playerLog()).filter((e) => e.title === 'Encounters in the Old Wood (d6)')).toHaveLength(1);
+
+  // The table screen has the same table one click away.
+  await gm.goto(`/c/${campaignId}/table`);
+  await gm.getByRole('button', { name: 'Roll Encounters in the Old Wood', exact: true }).click();
+  await expect(gm.getByText(/^Encounters in the Old Wood: [1-6] — Beetle [1-6], foraging$/)).toBeVisible();
+});
