@@ -127,7 +127,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-001 | P0 | Patch C1 in the old app or freeze it. **Patched in working tree 2026‑11‑27; deploy pending** | XS | — |
 | B-002 | P0 | Production DB dump; data-migration decision | XS | — |
 | B-003 | P0 | ADRs 0001–0008 (see [12](12-open-questions.md)) | S | — |
-| B-004 | P0 | Monorepo scaffold on `rebuild` branch (pnpm; `apps/web` Next.js; `packages/rules`, `contracts`, `server`; TS strict; ESLint flat + boundaries; Prettier; Vitest; lefthook) + GitHub Actions | S | B-003 |
+| B-004 | P0 ✅ | Monorepo scaffold on `rebuild` branch (pnpm; `apps/web` Next.js; `packages/rules`, `contracts`, `server`; TS strict; ESLint flat + boundaries; Prettier; Vitest; lefthook) + GitHub Actions | S | B-003 |
 | B-005 | P0 | Postgres (local docker compose; Neon dev branch) + Drizzle + committed migrations + env schema | S | B-004 |
 | B-006 | P0 | Better Auth (email/password), session middleware, rate limits, auth pages | S | B-005 |
 | B-007 | P0 | `contracts` package + oRPC router in `packages/server` mounted at `app/rpc` + TanStack Query client + global error handling + app-version check (spike S-1) | S | B-004 |
@@ -137,14 +137,14 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-011 | P0 | Vercel project for the monorepo (previews from `rebuild`), migrations in CI before promote, structured logs, Sentry, health route, backup policy (Neon PITR); remove the failing `mausritter-b2u9` and duplicate Vercel projects | S | B-005 |
 | B-012 | P0 | Design tokens, app shell (rail/tab bar), base components (button, card, dialog, drawer, toast, menu) | S | B-004 |
 | B-013 | P0 | NOTICE.md + in-app attribution/footer (SRD CC BY + Third Party Licence) | XS | Q-L2 |
-| B-020 | P1 | rules: rng (seeded + crypto), dice notation parser/roller, table engine + coverage tests | S | B-004 |
+| B-020 | P1 ✅ | rules: rng (seeded + crypto), dice notation parser/roller, table engine + coverage tests | S | B-004 |
 | B-021 | P1 | rules/srd: port and verify tables (backgrounds, birthsigns, coats, details, weapons/armour/gear, weather, seasonal events, spells list, hexcrawl, settlements) with `source` metadata | S | B-020 |
-| B-022 | P1 | rules: mouse creation (attributes, swap, HP/pips, background, weak-mouse bonus, gear, details) | M | B-021 |
-| B-023 | P1 | rules: inventory document, layouts (mouse 10 slots, hireling 6), add/move/remove, overflow, encumbrance, pip purse, grit, property tests | M | B-020 |
-| B-024 | P1 | rules: saves (adv/dis), luck, damage cascade (HP→STR→save→Injured/incapacitated), death/zero-attribute states, rests, usage marking helpers | S | B-023 |
+| B-022 | P1 ✅ | rules: mouse creation (attributes, swap, HP/pips, background, weak-mouse bonus, gear, details) | M | B-021 |
+| B-023 | P1 ✅ | rules: inventory document, layouts (mouse 10 slots, hireling 6), add/move/remove, overflow, encumbrance, pip purse, grit, property tests | M | B-020 |
+| B-024 | P1 ✅ | rules: saves (adv/dis), luck, damage cascade (HP→STR→save→Injured/incapacitated), death/zero-attribute states, rests, usage marking helpers | S | B-023 |
 | B-025 | P1 | rules: XP thresholds, level-up procedure, grit capacity | S | B-024 |
-| B-026 | P1 | Create-a-mouse wizard (roll/choose per step, instant mouse) + manual entry | M | B-022, B-008 |
-| B-027 | P1 | Character sheet + inventory (dnd-kit, Move-to, usage dots, conditions, grit) + commands + live updates | L | B-023, B-024, B-010 |
+| B-026 | P1 ✅ | Create-a-mouse wizard (roll/choose per step, instant mouse) + manual entry | M | B-022, B-008 |
+| B-027 | P1 ✅ | Character sheet + inventory (dnd-kit, Move-to, usage dots, conditions, grit) + commands + live updates | L | B-023, B-024, B-010 |
 | B-028 | P1 | GM Table dashboard (party cards, apply damage/condition, tend incapacitated) | M | B-027 |
 | B-029 | P1 | Server rolls + roll purposes + log UI + dice animation (spike S-2) | M | B-010, B-020 |
 | B-030 | P1 | Clock (Turns/Watches/days, combat rounds), prompts (encounters, torches, Morning/Evening checks, Exhausted, 6-Turn death timer), season + daily weather | M | B-020, B-028 |

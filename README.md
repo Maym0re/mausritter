@@ -5,12 +5,16 @@ Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps 
 > **Status:** rebuild in progress on the `rebuild` branch. The previous app stays on `main` until this one reaches the MVP.
 > Plan, audit and decisions: [`docs/rebuild/`](docs/rebuild/README.md) · ADRs: [`docs/adr/`](docs/adr/README.md) · Working agreement: [`CLAUDE.md`](CLAUDE.md)
 
-## What works today (milestone M1)
+## What works today (milestones M1 + mouse slice)
 
 - Accounts (email + password, Better Auth, database sessions)
 - Campaigns: create, rename, season, delete; GM/player roles
 - Invites: hashed, expiring, revocable links with optional use limits; join flow; remove member / leave; last-GM protection
 - Live updates (server-sent events) with polling fallback
+- Mice: SRD character creation wizard (3d6 keep two, swap, HP × pips background, weak-mouse bonus, weapon of choice, details with rerolls)
+- Character sheet: scores (current/max), damage with armour and the STR-save prompt (app roll or physical dice), short/long/full rests, XP and level-up hint
+- Inventory: drag-and-drop slots (paws, body, pack, grit), two-slot items, conditions as cards, usage dots, a "Move to…" menu limited to legal placements, encumbrance and pip-purse slots
+- Party list on the campaign page; everyone sees every sheet, only owners and GMs edit; GM notes are GM-only
 - `packages/rules`: dice and saves with injected RNG, SRD 2.3 tables with completeness tests, inventory model (slots, size-2 items, conditions, grit, encumbrance, pip purse), level progression
 
 ## Structure

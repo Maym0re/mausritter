@@ -12,6 +12,7 @@ import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from './use-campaign-events';
+import { PartyCard } from '@/features/characters/party-card';
 
 export function CampaignPage({ campaignId }: { campaignId: string }) {
   const router = useRouter();
@@ -60,15 +61,9 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <Members campaignId={campaignId} isGm={isGm} />
-        {isGm ? (
-          <Invites campaignId={campaignId} />
-        ) : (
-          <Card>
-            <p className="font-display text-xl">Coming next</p>
-            <p className="mt-1 text-sm text-ink-muted">Your mouse’s sheet and inventory will live here.</p>
-          </Card>
-        )}
+        {isGm ? <Invites campaignId={campaignId} /> : <PartyCard campaignId={campaignId} />}
       </div>
+      {isGm ? <PartyCard campaignId={campaignId} /> : null}
       {isGm ? <Settings campaign={c} /> : <LeaveCampaign campaignId={campaignId} />}
     </div>
   );

@@ -36,6 +36,15 @@ export function useCampaignEvents(campaignId: string, onDeleted?: () => void): {
         case 'invites.changed':
           void queryClient.invalidateQueries({ queryKey: orpc.invite.list.key(ref) });
           break;
+        case 'characters.changed':
+          void queryClient.invalidateQueries({ queryKey: orpc.character.list.key() });
+          break;
+        case 'character.updated':
+          void queryClient.invalidateQueries({
+            queryKey: orpc.character.get.key({ input: { campaignId, characterId: event.characterId } }),
+          });
+          void queryClient.invalidateQueries({ queryKey: orpc.character.list.key() });
+          break;
         case 'campaign.deleted':
           onDeleted?.();
           break;
