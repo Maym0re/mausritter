@@ -26,5 +26,6 @@ trap 'rm -rf "$tmp"' EXIT
 python3 -I "$here/extract.py" "$srd" "$tmp/tables.json" > /dev/null
 python3 -I "$here/emit.py" "$tmp/tables.json" "$out" > /dev/null
 python3 -I "$here/reference.py" "$srd" "$out/reference.ts"
+python3 -I "$here/creatures.py" "$srd" "$out/creatures.ts" > /dev/null
 (cd "$repo" && pnpm exec prettier --write "packages/rules/src/srd/*.ts" > /dev/null)
 echo "Regenerated $out. Review the diff, then run: pnpm test"

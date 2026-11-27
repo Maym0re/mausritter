@@ -7,7 +7,8 @@ These scripts transcribe the Mausritter SRD 2.3 (CC BY 4.0) into the TypeScript 
 | `extract.py`   | every SRD table with its heading path and line number (intermediate JSON, not committed)                                                             |
 | `emit.py`      | `character.ts`, `magic.ts`, `seasons.ts`, `encounters.ts`, `hexcrawl.ts`, `settlements.ts`, `hirelings.ts`, `adventure-sites.ts`, `useful-tables.ts` |
 | `reference.py` | `reference.ts`: the sections shown at `/rules`, and the SRD passages about each Condition                                                            |
-| `generate.sh`  | runs all three, then Prettier                                                                                                                        |
+| `creatures.py` | `creatures.ts`: the SRD creatures (stat blocks, wants and d6 variant lists)                                                                          |
+| `generate.sh`  | runs them all, then Prettier                                                                                                                         |
 
 ## Regenerating
 

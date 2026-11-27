@@ -16,6 +16,7 @@ export * from './site/site';
 export * from './tables/custom';
 export * from './generators/generators';
 export * from './travel/travel';
+export * from './creature/creature';
 export * from './time/clock';
 export * from './hex/coords';
 export * from './hex/generate';
