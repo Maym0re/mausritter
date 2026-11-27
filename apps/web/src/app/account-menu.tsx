@@ -15,6 +15,9 @@ export function AccountMenu() {
   if (!data) {
     return (
       <nav className="flex items-center gap-2 text-sm">
+        <Link className="px-2 py-1 text-ink-muted hover:text-ink" href="/rules">
+          Rules
+        </Link>
         <Link className="px-2 py-1 text-ink-muted hover:text-ink" href="/login">
           Sign in
         </Link>
@@ -31,6 +34,9 @@ export function AccountMenu() {
     <nav className="flex items-center gap-3 text-sm">
       <Link className="text-ink-muted hover:text-ink" href="/campaigns">
         Campaigns
+      </Link>
+      <Link className="text-ink-muted hover:text-ink" href="/rules">
+        Rules
       </Link>
       <span className="hidden max-w-40 truncate text-ink-muted sm:inline" title={data.user.name}>
         {data.user.name}

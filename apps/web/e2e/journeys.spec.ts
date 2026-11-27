@@ -93,12 +93,29 @@ test('(b) player moves an item and marks usage; the GM sees it live', async () =
     .first()
     .click();
   // Keyboard-accessible alternative to drag-and-drop: the "Move to" menu lists only legal placements.
-  await player
-    .getByRole('dialog', { name: 'Torches' })
-    .getByLabel('Move to')
-    .selectOption({ label: 'body 1' });
-  await expect(player.locator('[aria-label="Body slot: Torches"]')).toBeVisible();
-  await expect(gm.locator('[aria-label="Body slot: Torches"]')).toBeVisible();
+  // The mouse is rolled randomly, so pick whichever offered slot is in a different slot group than now.
+  const current = (await player
+    .locator('[aria-label$=" slot: Torches"]')
+    .first()
+    .getAttribute('aria-label'))!;
+  const menu = player.getByRole('dialog', { name: 'Torches' }).getByLabel('Move to');
+  const labels = await menu.locator('option:not([disabled])').allTextContents();
+  const group = (label: string) =>
+    label.startsWith('pack')
+      ? 'Pack'
+      : label.startsWith('body')
+        ? 'Body'
+        : label === 'main paw'
+          ? 'Main paw'
+          : label === 'off paw'
+            ? 'Off paw'
+            : null;
+  const target = labels.find((l) => group(l) && !current.startsWith(`${group(l)} slot`));
+  expect(target, `no slot in another group among: ${labels.join(', ')}`).toBeDefined();
+  await menu.selectOption({ label: target! });
+  const moved = `${group(target!)} slot: Torches`;
+  await expect(player.locator(`[aria-label="${moved}"]`)).toBeVisible();
+  await expect(gm.locator(`[aria-label="${moved}"]`)).toBeVisible();
 
   await player
     .getByRole('button', { name: /^Torches/ })

@@ -14,7 +14,13 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   workers: 1,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: `http://localhost:${PORT}`, channel: 'chrome', trace: 'retain-on-failure' },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    channel: 'chrome',
+    trace: 'retain-on-failure',
+    // Fail a stuck click or select quickly instead of waiting for the whole test timeout.
+    actionTimeout: 15_000,
+  },
   webServer: {
     command: `rm -rf .data/e2e && pnpm exec next start --port ${PORT}`,
     url: `http://localhost:${PORT}/api/health`,

@@ -165,7 +165,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-031 | P1 ✅ | rules: hex coords + hexcrawl generator + settlement generator (+ golden tests) | M | B-020, B-021 |
 | B-032 | P1 ✅ | Map renderer + GM tools + inspector + reroll per field (spike S-3) | L | B-031, B-012 |
 | B-033 | P1 ✅ | Fog-of-war projections + player map view + hex list view + live reveal | S | B-032, B-009, B-010 |
-| B-034 | P1 | Rules reference pages (SRD quick tables, conditions, gear) | S | B-021 |
+| B-034 | P1 ✅ | Rules reference pages (SRD quick tables, conditions, gear) | S | B-021 |
 | B-035 | P1 | Verify condition effects/clear rules from cards (Q-R1) and encode as data | XS | Q-R1 |
 | B-036 | P1 ✅ | Responsive layouts for player surfaces; remove desktop gate | S | B-027 |
 | B-037 | P1 ✅ | Playwright E2E for journeys (a)–(e) | S | B-033, B-030 |

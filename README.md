@@ -11,6 +11,7 @@ Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps 
 - Campaigns: create, rename, season, delete; GM/player roles
 - Invites: hashed, expiring, revocable links with optional use limits; join flow; remove member / leave; last-GM protection
 - Live updates (server-sent events) with polling fallback
+- Rules reference at `/rules` (public): the SRD's play, inventory, magic, character, hireling, price and GM sections transcribed mechanically, with search, a poor-weather marker on the weather table, and a conditions page that cites every SRD passage about each Condition
 - Hardening: per-IP auth rate limits stored in Postgres, `/api/health`, error boundaries, sign-in redirect on an expired session, Playwright journeys in CI
 - Mice: SRD character creation wizard (3d6 keep two, swap, HP × pips background, weak-mouse bonus, weapon of choice, details with rerolls)
 - Character sheet: scores (current/max), damage with armour and the STR-save prompt (app roll or physical dice), short/long/full rests, XP and level-up hint
