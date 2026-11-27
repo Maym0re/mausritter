@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createAuth, type Auth } from '../../src';
-import { account, user } from '../../src/db/schema';
+import { account, rateLimit, user } from '../../src/db/schema';
 import { setupTestDb, type TestEnv } from './helpers';
 
 let env: TestEnv;
@@ -49,5 +49,37 @@ describe('Better Auth on our schema', () => {
     await expect(
       auth.api.signUpEmail({ body: { email: 'short@example.test', password: 'short', name: 'S' } }),
     ).rejects.toThrow();
+  });
+});
+
+describe('rate limits (audit M2)', () => {
+  it('blocks repeated sign-in attempts from one IP with 429, counted in Postgres', async () => {
+    const limited = createAuth({
+      db: env.handle.db,
+      secret: 'test-secret-test-secret-test-secret-123',
+      baseURL: 'http://localhost:3000',
+      production: false,
+      rateLimit: true,
+    });
+    const attempt = (ip: string) =>
+      limited.handler(
+        new Request('http://localhost:3000/api/auth/sign-in/email', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-forwarded-for': ip,
+            origin: 'http://localhost:3000',
+          },
+          body: JSON.stringify({ email: 'bramble@example.test', password: 'wrong password' }),
+        }),
+      );
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) statuses.push((await attempt('203.0.113.7')).status);
+    expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
+    expect(statuses[10]).toBe(429);
+    // Another address is unaffected.
+    expect((await attempt('203.0.113.8')).status).toBe(401);
+    const rows = await env.handle.db.select().from(rateLimit);
+    expect(rows.length).toBeGreaterThan(0);
   });
 });

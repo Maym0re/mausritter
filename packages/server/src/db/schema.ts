@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { InventoryDocument } from '@mausritter/rules';
 import {
+  bigint,
   bigserial,
   boolean,
   check,
@@ -74,6 +75,14 @@ export const verification = pgTable('verification', {
   expiresAt: ts('expires_at').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** Better Auth rate-limit counters, kept in Postgres so limits hold across serverless instances. */
+export const rateLimit = pgTable('rate_limit', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 });
 
 // ---------- Campaigns (docs/rebuild/04 §7)
@@ -286,7 +295,7 @@ export const hex = pgTable(
   ],
 );
 
-export const authSchema = { user, session, account, verification };
+export const authSchema = { user, session, account, verification, rateLimit };
 export const schema = {
   ...authSchema,
   campaign,

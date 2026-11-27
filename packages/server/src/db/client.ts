@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { schema, type Schema } from './schema';
 
@@ -34,4 +35,9 @@ export async function createDb(url: string): Promise<DbHandle> {
     return { db, kind: 'neon', close: () => pool.end() };
   }
   throw new Error('DATABASE_URL must start with pglite:// or postgres(ql)://');
+}
+
+/** Cheap liveness check for the health route: one round trip, no table access. */
+export async function pingDb(handle: DbHandle): Promise<void> {
+  await handle.db.execute(sql`select 1`);
 }
