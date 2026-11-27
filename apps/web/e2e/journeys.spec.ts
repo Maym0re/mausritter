@@ -509,3 +509,44 @@ test('(m) travel: place the party, forage, then travel to a neighbouring hex; th
   expect(log.some((e) => e.title.startsWith('The party travels to'))).toBe(true);
   expect(log.some((e) => e.title.startsWith('The party forages'))).toBe(true);
 });
+
+test('(n) map files: export JSON and PNG, re-import the JSON, and players can export their own PNG', async () => {
+  const { readFile } = await import('node:fs/promises');
+  type MapNow = { hexes: Array<{ q: number; r: number }>; party: unknown };
+  await gm.goto(`/c/${campaignId}/map`);
+
+  const [jsonDownload] = await Promise.all([
+    gm.waitForEvent('download'),
+    gm.getByRole('button', { name: 'Export JSON' }).click(),
+  ]);
+  expect(jsonDownload.suggestedFilename()).toMatch(/\.hexmap\.json$/);
+  const json = await readFile((await jsonDownload.path())!);
+  const file = JSON.parse(json.toString()) as { format: string; version: number; hexes: unknown[] };
+  expect(file).toMatchObject({ format: 'burrow.hexmap', version: 1 });
+
+  const [pngDownload] = await Promise.all([
+    gm.waitForEvent('download'),
+    gm.getByRole('button', { name: 'Export PNG' }).click(),
+  ]);
+  const png = await readFile((await pngDownload.path())!);
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+
+  const before = await rpc<MapNow>(gm, 'map/get', { campaignId });
+  gm.once('dialog', (d) => void d.accept());
+  await gm
+    .getByLabel('Import a map file')
+    .setInputFiles({ name: 'map.hexmap.json', mimeType: 'application/json', buffer: json });
+  await expect(gm.getByText('Importing…')).toBeHidden();
+  const after = await rpc<MapNow>(gm, 'map/get', { campaignId });
+  expect(after.hexes).toHaveLength(file.hexes.length);
+  expect(after.hexes).toHaveLength(before.hexes.length);
+  expect(after.party).toEqual(before.party);
+
+  await player.goto(`/c/${campaignId}/map`);
+  const [playerPng] = await Promise.all([
+    player.waitForEvent('download'),
+    player.getByRole('button', { name: 'Export PNG' }).click(),
+  ]);
+  expect((await readFile((await playerPng.path())!)).subarray(0, 4).toString('hex')).toBe('89504e47');
+  await expect(player.getByRole('button', { name: 'Export JSON' })).toHaveCount(0);
+});

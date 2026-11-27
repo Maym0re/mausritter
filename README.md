@@ -13,6 +13,7 @@ Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps 
 - Live updates (server-sent events) with polling fallback
 - Magic: spell tablets on the sheet with their SRD effect and recharge text; cast from a paw at a chosen power (server dice or your physical dice), charges marked on 4–6, miscast WIL damage with a WIL save prompt and Drained, recharge, and spells added by choice or rolled as loot (2d8)
 - Hirelings: recruit by paying 20p or a WIL save, with SRD availability dice and stats; each hireling gets its own 6-slot sheet linked to its employer, with wages, a share of treasure (XP above the daily wage) and a morale check; party lists group hirelings under their mouse
+- Map files: export and import the whole hexcrawl as a versioned JSON file (GM), and a PNG of the map for anyone
 - Overland travel: the party on the map, one hex per Watch (two through difficult terrain), route planning, foraging, poor-weather STR saves; travel advances the clock and reveals hexes
 - Generators (GM): non-player mice, adventure seeds, reactions, morale, treasure hoards, magic swords, spells, taverns and settlements from the SRD; logged hidden unless shared; save any result as a GM note
 - Roll tables: the GM's own d4–d20 tables (encounters, rumours, anything), with the SRD's encounter-table hints, rolled on the server into the log publicly or hidden, one click away on the table screen

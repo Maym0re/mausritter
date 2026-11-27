@@ -250,6 +250,7 @@ export function HexCanvas({
   onMoveObject,
   party,
   route,
+  onExportReady,
 }: {
   hexes: HexDto[];
   settlementNames: Map<string, string>;
@@ -271,6 +272,8 @@ export function HexCanvas({
   party: Axial | null;
   /** Planned route from the party, including its start, to draw on the map. */
   route: Axial[];
+  /** Receives a function that renders the whole map to a PNG data URL (B-060). */
+  onExportReady?: (exportPng: () => string | null) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -326,6 +329,32 @@ export function HexCanvas({
   };
 
   const fit = () => setView(fitView(hexes, size.width, size.height));
+
+  // PNG export: fit every hex into the frame, render at 2×, then put the view back.
+  useEffect(() => {
+    onExportReady?.(() => {
+      const stage = stageRef.current;
+      if (!stage || !size.width) return null;
+      const before = { x: stage.x(), y: stage.y(), scale: stage.scaleX() };
+      const v = fitView(hexes, size.width, size.height);
+      stage.position({ x: v.x, y: v.y });
+      stage.scale({ x: v.scale, y: v.scale });
+      // Paint a paper background behind the map so the PNG isn't transparent.
+      const drawn = stage.toCanvas({ pixelRatio: 2 });
+      const out = document.createElement('canvas');
+      out.width = drawn.width;
+      out.height = drawn.height;
+      const g = out.getContext('2d')!;
+      g.fillStyle = '#ece3cf';
+      g.fillRect(0, 0, out.width, out.height);
+      g.drawImage(drawn, 0, 0);
+      const url = out.toDataURL('image/png');
+      stage.position({ x: before.x, y: before.y });
+      stage.scale({ x: before.scale, y: before.scale });
+      stage.batchDraw();
+      return url;
+    });
+  }, [onExportReady, hexes, size.width, size.height]);
 
   const handleDown = () => {
     if (tool !== 'reveal' || !isGm) return;

@@ -180,7 +180,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-057 | P2 ✅ | Travel helper: path distance, difficult terrain, foraging, poor-weather STR saves | S | B-030, B-032 |
 | B-058 | P2 | OAuth sign-in (Discord, Google) | S | B-006 |
 | B-059 | P2 | i18n (e.g. Russian) with typed keys; SRD translations only where licence allows | M | — |
-| B-060 | P2 | Map export/import (JSON v1) + PNG export | S | B-032 |
+| B-060 | P2 ✅ | Map export/import (JSON v1) + PNG export | S | B-032 |
 | B-061 | P2 | Presence + idempotent commands (`commandId`) | S | B-010 |
 | B-062 | P2 | Bestiary (SRD creatures) + quick NPC/creature sheets | M | B-027 |
 | B-063 | P2 | Game sessions (numbered) + recap generated from the log | S | B-029 |

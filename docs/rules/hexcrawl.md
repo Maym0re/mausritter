@@ -39,3 +39,9 @@ Not SRD rules; the app's map tools (backlog B-053, [ADR 0012](../adr/0012-image-
 - **Images:** PNG, JPEG or WebP. The browser shrinks them to at most 2048 px and re-encodes them as WebP; the server checks the actual bytes, not the declared type. Images are served only to campaign members, and to players only when visible to them (a hidden image answers 404, like a missing one).
 - **Quotas:** 200 markers per map; 20 images and 20 MB of images per campaign; 2 MB and 4096 px per image.
 - **Storage:** images live in Postgres for now behind an asset-store port; an object-storage (R2) adapter can replace it when an account exists (Q-A3).
+
+## Export and import (backlog B-060)
+
+- **JSON (GM only):** "Export JSON" downloads a `.hexmap.json` file, format `burrow.hexmap` version 1: every hex (terrain, name, landmark, detail, revealed, difficult terrain, party and GM notes), settlements with local ids (`s1`, `s2`…) instead of database ids, markers, the party's hex and the seed. Uploaded images are not included (they can be large); re-add them after an import.
+- **Import:** "Import JSON" (or "Or import a map file" on an empty map). The file is checked strictly: format and version, at most 2000 hexes and 500 settlements, no duplicate hexes, every settlement reference resolves, the party stands on a hex. Importing into a map that already has hexes replaces the whole map (hexes, settlements, markers and images) after a confirmation. An export imported into another campaign reproduces the map exactly.
+- **PNG (everyone):** "Export PNG" draws the whole map at twice the screen resolution on a paper background. It shows what you see: players get only revealed hexes; GMs also get hidden hexes (dimmed) and GM-only annotations.

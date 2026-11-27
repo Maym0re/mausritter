@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ORPCError } from '@orpc/client';
 import type { HexDto, MapDto, MapObjectDto, SettlementDto } from '@mausritter/contracts';
@@ -17,6 +17,7 @@ import type { MapTool } from './hex-canvas';
 import { TERRAIN_STYLE, hexLabel } from './terrain';
 import { MARKER_STYLE } from './markers';
 import { TravelCard } from './travel-card';
+import { download, exportMapFile, fileSafe, importMapFile } from './map-file';
 
 type MarkerIcon = (typeof MARKER_ICONS)[number];
 
@@ -49,6 +50,11 @@ export function MapPage({ campaignId }: { campaignId: string }) {
   const [view, setView] = useState<'map' | 'list'>('map');
 
   const add = useMapCommand(campaignId, (input: Axial) => orpc.map.addHex.call({ campaignId, ...input }));
+  const [exportPng, setExportPngState] = useState<(() => string | null) | null>(null);
+  const setExportPng = useCallback((fn: () => string | null) => setExportPngState(() => fn), []);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const queryClient = useQueryClient();
   const [markerIcon, setMarkerIcon] = useState<MarkerIcon>('pin');
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const marker = useMapCommand(campaignId, (input: { x: number; y: number; icon: MarkerIcon }) =>
@@ -206,6 +212,64 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                 />
               </label>
             ) : null}
+            {view === 'map' ? (
+              <Button
+                variant="secondary"
+                className="px-3 py-1.5"
+                disabled={!exportPng}
+                onClick={() => {
+                  const url = exportPng?.();
+                  if (url) download(`${fileSafe(campaign.data.name)}-map.png`, url);
+                }}
+              >
+                Export PNG
+              </Button>
+            ) : null}
+            {isGm ? (
+              <>
+                <Button
+                  variant="secondary"
+                  className="px-3 py-1.5"
+                  onClick={() => {
+                    setFileError(null);
+                    exportMapFile(campaignId, campaign.data.name).catch((e: unknown) =>
+                      setFileError(errorMessage(e)),
+                    );
+                  }}
+                >
+                  Export JSON
+                </Button>
+                <label className="cursor-pointer rounded-[var(--radius-card)] border border-rule px-3 py-1.5 text-sm text-ink-muted hover:text-ink">
+                  {importing ? 'Importing…' : 'Import JSON'}
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    className="sr-only"
+                    aria-label="Import a map file"
+                    disabled={importing}
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!picked) return;
+                      if (
+                        !confirm(
+                          'Replace the whole map (hexes, settlements, markers and images) with this file?',
+                        )
+                      )
+                        return;
+                      setFileError(null);
+                      setImporting(true);
+                      importMapFile(campaignId, picked, true)
+                        .then((m) =>
+                          queryClient.setQueryData(orpc.map.get.queryKey({ input: { campaignId } }), m),
+                        )
+                        .catch((err: unknown) => setFileError(errorMessage(err)))
+                        .finally(() => setImporting(false));
+                    }}
+                  />
+                </label>
+              </>
+            ) : null}
             {isGm ? (
               <span className="ml-auto text-xs text-ink-muted">
                 {data.hexes.filter((h) => h.revealed).length}/{data.hexes.length} revealed
@@ -214,6 +278,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
             ) : null}
           </div>
           <ErrorText>{commandError ? mapError(commandError) : null}</ErrorText>
+          <ErrorText>{fileError}</ErrorText>
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
             {view === 'map' ? (
@@ -232,6 +297,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                 onReveal={(hexes, revealed) => reveal.mutate({ hexes, revealed })}
                 party={data.party}
                 route={plannedRoute}
+                onExportReady={setExportPng}
                 objects={data.objects}
                 selectedObjectId={selectedObject?.id ?? null}
                 onSelectObject={setSelectedObjectId}
@@ -316,6 +382,8 @@ function Legend() {
 
 function EmptyMap({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
   const [seed, setSeed] = useState('');
+  const [importError, setImportError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const generate = useMapCommand(campaignId, (s: string) =>
     orpc.map.generate.call({ campaignId, ...(s.trim() ? { seed: s.trim() } : {}) }),
   );
@@ -370,6 +438,25 @@ function EmptyMap({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
           Start from one blank hex
         </Button>
       </form>
+      <label className="inline-block cursor-pointer text-sm text-accent underline">
+        Or import a map file
+        <input
+          type="file"
+          accept="application/json,.json"
+          className="sr-only"
+          aria-label="Import a map file"
+          onChange={(e) => {
+            const picked = e.target.files?.[0];
+            e.target.value = '';
+            if (!picked) return;
+            setImportError(null);
+            importMapFile(campaignId, picked, false)
+              .then((m) => queryClient.setQueryData(orpc.map.get.queryKey({ input: { campaignId } }), m))
+              .catch((err: unknown) => setImportError(errorMessage(err)));
+          }}
+        />
+      </label>
+      <ErrorText>{importError}</ErrorText>
       <ErrorText>
         {generate.error ? errorMessage(generate.error) : start.error ? errorMessage(start.error) : null}
       </ErrorText>
