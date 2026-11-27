@@ -145,9 +145,9 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-025 | P1 | rules: XP thresholds, level-up procedure, grit capacity | S | B-024 |
 | B-026 | P1 ✅ | Create-a-mouse wizard (roll/choose per step, instant mouse) + manual entry | M | B-022, B-008 |
 | B-027 | P1 ✅ | Character sheet + inventory (dnd-kit, Move-to, usage dots, conditions, grit) + commands + live updates | L | B-023, B-024, B-010 |
-| B-028 | P1 | GM Table dashboard (party cards, apply damage/condition, tend incapacitated) | M | B-027 |
-| B-029 | P1 | Server rolls + roll purposes + log UI + dice animation (spike S-2) | M | B-010, B-020 |
-| B-030 | P1 | Clock (Turns/Watches/days, combat rounds), prompts (encounters, torches, Morning/Evening checks, Exhausted, 6-Turn death timer), season + daily weather | M | B-020, B-028 |
+| B-028 | P1 ✅ | GM Table dashboard (party cards, apply damage/condition, tend incapacitated) | M | B-027 |
+| B-029 | P1 ✅ | Server rolls + roll purposes + log UI + dice animation (spike S-2) | M | B-010, B-020 |
+| B-030 | P1 ✅ | Clock (Turns/Watches/days, combat rounds), prompts (encounters, torches, Morning/Evening checks, Exhausted, 6-Turn death timer), season + daily weather | M | B-020, B-028 |
 | B-031 | P1 | rules: hex coords + hexcrawl generator + settlement generator (+ golden tests) | M | B-020, B-021 |
 | B-032 | P1 | Map renderer + GM tools + inspector + reroll per field (spike S-3) | L | B-031, B-012 |
 | B-033 | P1 | Fog-of-war projections + player map view + hex list view + live reveal | S | B-032, B-009, B-010 |

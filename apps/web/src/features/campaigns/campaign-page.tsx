@@ -13,6 +13,7 @@ import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from './use-campaign-events';
 import { PartyCard } from '@/features/characters/party-card';
+import { LogFeed } from '@/features/play/log-feed';
 
 export function CampaignPage({ campaignId }: { campaignId: string }) {
   const router = useRouter();
@@ -58,12 +59,21 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
         {c.name} <Badge tone={isGm ? 'gm' : 'neutral'}>{isGm ? 'GM' : 'Player'}</Badge>
       </PageTitle>
       {c.description ? <p className="-mt-4 whitespace-pre-line text-ink-muted">{c.description}</p> : null}
+      {isGm ? (
+        <Link
+          href={`/c/${campaignId}/table`}
+          className="inline-flex rounded-[var(--radius-card)] bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover"
+        >
+          Open the table (clock, weather, rolls)
+        </Link>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <Members campaignId={campaignId} isGm={isGm} />
         {isGm ? <Invites campaignId={campaignId} /> : <PartyCard campaignId={campaignId} />}
       </div>
       {isGm ? <PartyCard campaignId={campaignId} /> : null}
+      {!isGm ? <LogFeed campaignId={campaignId} isGm={false} limit={20} /> : null}
       {isGm ? <Settings campaign={c} /> : <LeaveCampaign campaignId={campaignId} />}
     </div>
   );

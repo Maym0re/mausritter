@@ -10,14 +10,11 @@ import {
   CONDITION_KEYS,
   ITEM_TEMPLATES,
   MOUSE_LAYOUT,
-  cryptoRng,
   itemFromTemplate,
   moveEntry,
-  rollSave,
   type AnySlotId,
   type Attribute,
   type ItemTemplateKey,
-  type SaveResult,
 } from '@mausritter/rules';
 import type { z } from 'zod';
 import type { AddEntryInput, CharacterSheetDto } from '@mausritter/contracts';
@@ -211,6 +208,8 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
               />
               {savePrompt ? (
                 <StrSavePrompt
+                  campaignId={campaignId}
+                  characterId={characterId}
                   str={s.attributes.str.current}
                   disadvantage={sheet.derived.encumbered}
                   busy={strSave.isPending}
@@ -286,6 +285,7 @@ function Scores({
 }) {
   const [editing, setEditing] = useState(false);
   const s = sheet.state;
+  const saveRoll = useMutation(orpc.play.rollSave.mutationOptions());
   const save = useMutation(
     orpc.character.setStats.mutationOptions({
       onSuccess: (next) => {
@@ -372,9 +372,33 @@ function Scores({
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2">
         {ATTRIBUTES.map((a) => (
-          <ScoreBox key={a} label={ATTR[a]} current={s.attributes[a].current} max={s.attributes[a].max} />
+          <div key={a} className="space-y-1">
+            <ScoreBox label={ATTR[a]} current={s.attributes[a].current} max={s.attributes[a].max} />
+            {sheet.canEdit ? (
+              <Button
+                variant="ghost"
+                className="w-full px-1 py-0.5 text-xs"
+                busy={saveRoll.isPending && saveRoll.variables?.attribute === a}
+                onClick={() =>
+                  saveRoll.mutate({
+                    campaignId: sheet.campaignId,
+                    characterId: sheet.id,
+                    attribute: a,
+                    mode: sheet.derived.encumbered ? 'disadvantage' : 'normal',
+                  })
+                }
+              >
+                Save{sheet.derived.encumbered ? ' (dis.)' : ''}
+              </Button>
+            ) : null}
+          </div>
         ))}
       </div>
+      {saveRoll.data ? (
+        <p className={`mt-2 text-sm ${saveRoll.data.success ? 'text-moss' : 'text-danger'}`} role="status">
+          {saveRoll.data.title}: {saveRoll.data.detail}
+        </p>
+      ) : null}
       <div className="mt-2 grid grid-cols-3 gap-2">
         <ScoreBox label="HP" current={s.hp.current} max={s.hp.max} />
         <ScoreBox label="Pips" current={s.pips} />
@@ -384,7 +408,9 @@ function Scores({
           hint={sheet.derived.nextLevelXp ? `next ${sheet.derived.nextLevelXp}` : undefined}
         />
       </div>
-      <p className="mt-2 text-xs text-ink-muted">Saves: roll d20 equal to or under the attribute.</p>
+      <p className="mt-2 text-xs text-ink-muted">
+        Saves: d20 equal to or under the attribute. Rolled by the server and shown in the campaign log.
+      </p>
     </Card>
   );
 }
@@ -460,17 +486,25 @@ function DamageForm({
 }
 
 function StrSavePrompt({
+  campaignId,
+  characterId,
   str,
   disadvantage,
   busy,
   onResolve,
 }: {
+  campaignId: string;
+  characterId: string;
   str: number;
   disadvantage: boolean;
   busy: boolean;
   onResolve: (passed: boolean) => void;
 }) {
-  const [result, setResult] = useState<SaveResult | null>(null);
+  // Rolled on the server and written to the shared log, so the table sees the same result.
+  const roll = useMutation(orpc.play.rollSave.mutationOptions());
+  const result = roll.data
+    ? { rolls: roll.data.detail?.split(' vs ')[0] ?? '', success: roll.data.success }
+    : null;
   return (
     <div
       className="mt-3 rounded-[var(--radius-card)] border border-danger p-3 text-sm"
@@ -483,7 +517,7 @@ function StrSavePrompt({
       </p>
       {result ? (
         <p className="mt-2">
-          Rolled {result.rolls.join(' & ')} → <strong>{result.success ? 'passed' : 'failed'}</strong>
+          Rolled {result.rolls} → <strong>{result.success ? 'passed' : 'failed'}</strong>
         </p>
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
@@ -494,7 +528,16 @@ function StrSavePrompt({
         ) : (
           <Button
             variant="secondary"
-            onClick={() => setResult(rollSave(cryptoRng(), str, disadvantage ? 'disadvantage' : 'normal'))}
+            busy={roll.isPending}
+            onClick={() =>
+              roll.mutate({
+                campaignId,
+                characterId,
+                attribute: 'str',
+                mode: disadvantage ? 'disadvantage' : 'normal',
+                label: 'after STR damage',
+              })
+            }
           >
             Roll for me
           </Button>
