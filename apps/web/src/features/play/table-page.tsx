@@ -11,6 +11,7 @@ import { Badge, Button, Card, ErrorText, Input, PageTitle } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
 import { LogFeed } from './log-feed';
 import { TablesQuickCard } from '@/features/tables/tables-page';
+import { CreaturesCard } from '@/features/characters/creatures';
 
 /** The GM's session screen (docs/rebuild/09 §5.2): clock + reminders, weather, quick rolls, party, log. */
 export function TablePage({ campaignId }: { campaignId: string }) {
@@ -84,6 +85,7 @@ export function TablePage({ campaignId }: { campaignId: string }) {
           <WeatherCard campaignId={campaignId} />
           <QuickRolls campaignId={campaignId} />
           <TablesQuickCard campaignId={campaignId} />
+          <CreaturesCard campaignId={campaignId} QuickDamage={QuickDamage} />
           <PartyDashboard campaignId={campaignId} />
         </div>
         <LogFeed campaignId={campaignId} isGm />
@@ -430,35 +432,39 @@ function PartyDashboard({ campaignId }: { campaignId: string }) {
   return (
     <Card>
       <h2 className="mb-3 font-display text-xl">Party</h2>
-      {party.data?.length === 0 ? <p className="text-sm text-ink-muted">No mice yet.</p> : null}
+      {party.data?.every((m) => m.kind === 'npc') ? (
+        <p className="text-sm text-ink-muted">No mice yet.</p>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        {party.data?.map((m) => (
-          <div key={m.id} className="rounded-[var(--radius-card)] border border-rule p-3">
-            <div className="flex items-start justify-between gap-2">
-              <Link href={`/c/${campaignId}/m/${m.id}`} className="font-display text-lg hover:text-accent">
-                {m.name}
-              </Link>
-              <span className="text-xs text-ink-muted">L{m.level}</span>
+        {party.data
+          ?.filter((m) => m.kind !== 'npc')
+          .map((m) => (
+            <div key={m.id} className="rounded-[var(--radius-card)] border border-rule p-3">
+              <div className="flex items-start justify-between gap-2">
+                <Link href={`/c/${campaignId}/m/${m.id}`} className="font-display text-lg hover:text-accent">
+                  {m.name}
+                </Link>
+                <span className="text-xs text-ink-muted">L{m.level}</span>
+              </div>
+              <p className="text-xs text-ink-muted">
+                {m.hireling ? `${m.hireling.typeName} (hireling)` : (m.ownerName ?? 'GM')}
+              </p>
+              <p className="mt-1 text-sm tabular-nums">
+                HP {m.hp.current}/{m.hp.max} · STR {m.attributes.str.current} · DEX {m.attributes.dex.current}{' '}
+                · WIL {m.attributes.wil.current}
+              </p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {m.status !== 'active' ? <Badge tone="warn">{m.status}</Badge> : null}
+                {m.encumbered ? <Badge tone="warn">encumbered</Badge> : null}
+                {m.conditions.map((c, i) => (
+                  <Badge key={`${c}-${i}`} tone="warn">
+                    {c}
+                  </Badge>
+                ))}
+              </div>
+              <QuickDamage campaignId={campaignId} characterId={m.id} />
             </div>
-            <p className="text-xs text-ink-muted">
-              {m.hireling ? `${m.hireling.typeName} (hireling)` : (m.ownerName ?? 'GM')}
-            </p>
-            <p className="mt-1 text-sm tabular-nums">
-              HP {m.hp.current}/{m.hp.max} · STR {m.attributes.str.current} · DEX {m.attributes.dex.current} ·
-              WIL {m.attributes.wil.current}
-            </p>
-            <div className="mt-1 flex flex-wrap gap-1">
-              {m.status !== 'active' ? <Badge tone="warn">{m.status}</Badge> : null}
-              {m.encumbered ? <Badge tone="warn">encumbered</Badge> : null}
-              {m.conditions.map((c, i) => (
-                <Badge key={`${c}-${i}`} tone="warn">
-                  {c}
-                </Badge>
-              ))}
-            </div>
-            <QuickDamage campaignId={campaignId} characterId={m.id} />
-          </div>
-        ))}
+          ))}
       </div>
     </Card>
   );

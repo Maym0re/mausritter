@@ -16,6 +16,22 @@ export default function RulesIndex() {
     title: s.title,
     text: sectionText(s),
   }));
+  for (const c of srd.CREATURES) {
+    entries.push({
+      id: c.key,
+      group: 'creatures',
+      groupTitle: 'Creatures',
+      title: c.name,
+      text: [
+        c.attacks,
+        c.critical,
+        ...c.abilities,
+        c.wants,
+        c.variantTitle,
+        ...c.variants.map((v) => `${v.name ?? ''} ${v.text}`),
+      ].join(' '),
+    });
+  }
   return (
     <div className="space-y-6">
       <PageTitle>Rules reference</PageTitle>
@@ -25,6 +41,15 @@ export default function RulesIndex() {
       </p>
       <RulesSearch entries={entries} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Link
+          href="/rules/creatures"
+          className="rounded-[var(--radius-card)] border border-rule bg-paper-raised p-4 shadow-[var(--shadow-card)] hover:border-accent"
+        >
+          <h2 className="font-display text-xl">Creatures</h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Stat blocks, wants and d6 variants for the SRD’s creatures.
+          </p>
+        </Link>
         <Link
           href="/rules/conditions"
           className="rounded-[var(--radius-card)] border border-rule bg-paper-raised p-4 shadow-[var(--shadow-card)] hover:border-accent"

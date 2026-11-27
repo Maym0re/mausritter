@@ -26,6 +26,7 @@ import { CONDITION_LABEL, InventoryGrid } from './inventory-grid';
 import { SavePrompt } from './save-prompt';
 import { SpellsCard } from './spells-card';
 import { EmployerHirelingsCard, HirelingCard, layoutForKind } from './hirelings';
+import { CreaturePanel } from './creatures';
 
 const ATTR: Record<Attribute, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
 
@@ -161,7 +162,9 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
             ← Campaign
           </Link>
           <h1 className="font-display text-4xl leading-tight">{sheet.name}</h1>
-          {sheet.kind === 'hireling' ? (
+          {sheet.kind === 'npc' ? (
+            <p className="text-sm text-ink-muted">Creature · {sheet.creature?.kind}</p>
+          ) : sheet.kind === 'hireling' ? (
             <p className="text-sm text-ink-muted">
               Level {s.level} {sheet.hireling?.typeName.toLowerCase() ?? 'hireling'}
               {sheet.employer ? ` · hired by ${sheet.employer.name}` : ''}
@@ -232,7 +235,9 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
                   busy={strSave.isPending}
                   onResolve={(passed) => strSave.mutate({ ...ref, passed })}
                 >
-                  STR damage taken. On a failure: Injured and incapacitated.
+                  {sheet.creature?.critical
+                    ? `STR damage taken. On a failure, critical damage: ${sheet.creature.critical}.`
+                    : 'STR damage taken. On a failure: Injured and incapacitated.'}
                 </SavePrompt>
               ) : null}
               <RestControls
@@ -250,7 +255,9 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
             onError={onError}
             onMessage={setMessage}
           />
-          {sheet.kind === 'hireling' ? (
+          {sheet.kind === 'npc' ? (
+            <CreaturePanel sheet={sheet} campaignId={campaignId} />
+          ) : sheet.kind === 'hireling' ? (
             <HirelingCard
               sheet={sheet}
               campaignId={campaignId}

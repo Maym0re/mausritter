@@ -550,3 +550,41 @@ test('(n) map files: export JSON and PNG, re-import the JSON, and players can ex
   expect((await readFile((await playerPng.path())!)).subarray(0, 4).toString('hex')).toBe('89504e47');
   await expect(player.getByRole('button', { name: 'Export JSON' })).toHaveCount(0);
 });
+
+test('(o) bestiary: the public creature list, and GM-only creature sheets with armour, morale and critical damage', async ({
+  page,
+}) => {
+  await page.goto('/rules/creatures');
+  const cat = page.getByRole('article', { name: 'Cat' });
+  await expect(cat).toContainText('warband scale');
+  await expect(cat).toContainText('15 HP · STR 15 · DEX 15 · WIL 10 · Armour 1');
+  await expect(cat).toContainText('Cat lords (d6)');
+
+  await gm.goto(`/c/${campaignId}/table`);
+  const add = gm.getByRole('form', { name: 'Add a creature' });
+  await add.getByLabel('Add a creature').selectOption('snake');
+  await add.getByRole('button', { name: 'Add' }).click();
+  const snake = gm.getByRole('listitem', { name: /\(Snake\)$/ });
+  await expect(snake).toContainText('HP 12/12');
+  await expect(snake).toContainText('Armour 2');
+
+  // 5 damage minus 2 armour = 3 off HP.
+  await snake.getByLabel('Damage').fill('5');
+  await snake.getByRole('button', { name: 'Damage', exact: true }).click();
+  await expect(snake).toContainText('HP 9/12');
+  await snake.getByRole('button', { name: 'Morale' }).click();
+  await expect(snake.getByRole('status')).toContainText(/(holds|flees or surrenders)$/);
+
+  const href = (await snake.getByRole('link').first().getAttribute('href'))!;
+  await gm.goto(href);
+  await expect(gm.getByText('Creature · Snake')).toBeVisible();
+  await expect(gm.getByText(/Swallow whole/).first()).toBeVisible();
+
+  // Players never see creature sheets.
+  await player.goto(href);
+  await expect(player.getByText('Mouse not found')).toBeVisible();
+  await player.goto(`/c/${campaignId}`);
+  await expect(player.getByText(/\(Snake\)/)).toHaveCount(0);
+  const log = await rpc<Array<{ title: string }>>(player, 'play/log', { campaignId });
+  expect(log.some((e) => e.title.includes('Snake'))).toBe(false);
+});

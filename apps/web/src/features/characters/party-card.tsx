@@ -34,11 +34,11 @@ export function PartyCard({ campaignId }: { campaignId: string }) {
       </div>
       {party.isPending ? <p className="text-sm text-ink-muted">Loading…</p> : null}
       <ErrorText>{party.isError ? errorMessage(party.error) : null}</ErrorText>
-      {party.data?.length === 0 ? (
+      {party.data && party.data.every((c) => c.kind === 'npc') ? (
         <p className="text-sm text-ink-muted">No mice yet. Roll one up — it takes about a minute.</p>
       ) : null}
       <ul className="divide-y divide-rule">
-        {ordered(party.data ?? []).map(({ c: m, nested }) => (
+        {ordered((party.data ?? []).filter((c) => c.kind !== 'npc')).map(({ c: m, nested }) => (
           <li key={m.id} className={nested ? 'pl-5' : undefined}>
             <Link
               href={`/c/${campaignId}/m/${m.id}`}
