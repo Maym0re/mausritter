@@ -206,6 +206,9 @@ export async function acceptInvite(ctx: AuthedCtx, token: string): Promise<Campa
     await repo.appendLog(tx, { campaignId: invite.campaignId, actorUserId: ctx.userId, type: 'member.joined', payload: { inviteId: invite.id, role }, at: now });
     return { campaignRow, role, joined: true };
   });
-  if (result.joined) await notify(ctx, result.campaignRow.id, { type: 'members.changed', campaignId: result.campaignRow.id });
+  if (result.joined) {
+    await notify(ctx, result.campaignRow.id, { type: 'members.changed', campaignId: result.campaignRow.id });
+    await notify(ctx, result.campaignRow.id, { type: 'invites.changed', campaignId: result.campaignRow.id }, 'gm');
+  }
   return toCampaignDto(result.campaignRow, result.role);
 }

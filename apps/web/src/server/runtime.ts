@@ -1,0 +1,55 @@
+import 'server-only';
+import {
+  createAuth,
+  createDb,
+  InMemoryRealtime,
+  migrateDb,
+  readEnv,
+  type Auth,
+  type Ctx,
+  type DbHandle,
+} from '@mausritter/server';
+
+/**
+ * Process-wide singletons for the Next.js server. The only file (besides route handlers)
+ * that may import @mausritter/server.
+ *
+ * Realtime: InMemoryRealtime fans out within one server process (local dev, self-hosting).
+ * On serverless (Vercel) instances don't share memory, so clients also poll as a fallback
+ * until the hosted broker adapter is configured (docs/rebuild/08 §2).
+ */
+type Runtime = { db: DbHandle; auth: Auth; realtime: InMemoryRealtime };
+
+const globalForRuntime = globalThis as unknown as { __mausritterRuntime?: Promise<Runtime> };
+
+async function boot(): Promise<Runtime> {
+  const env = readEnv();
+  const db = await createDb(env.DATABASE_URL);
+  if (env.AUTO_MIGRATE || db.kind === 'pglite') await migrateDb(db);
+  const auth = createAuth({ db: db.db, secret: env.BETTER_AUTH_SECRET, baseURL: env.APP_URL, production: env.NODE_ENV === 'production' });
+  return { db, auth, realtime: new InMemoryRealtime() };
+}
+
+export function getRuntime(): Promise<Runtime> {
+  globalForRuntime.__mausritterRuntime ??= boot().catch((e) => {
+    globalForRuntime.__mausritterRuntime = undefined;
+    throw e;
+  });
+  return globalForRuntime.__mausritterRuntime;
+}
+
+export async function getSessionUserId(headers: Headers): Promise<string | null> {
+  const { auth } = await getRuntime();
+  const session = await auth.api.getSession({ headers });
+  return session?.user.id ?? null;
+}
+
+export async function createContext(request: Request): Promise<Ctx> {
+  const runtime = await getRuntime();
+  return {
+    db: runtime.db.db,
+    userId: await getSessionUserId(request.headers),
+    realtime: runtime.realtime,
+    now: () => new Date(),
+  };
+}

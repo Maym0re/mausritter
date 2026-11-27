@@ -18,6 +18,10 @@ export async function createDb(url: string): Promise<DbHandle> {
     const { PGlite } = await import('@electric-sql/pglite');
     const { drizzle } = await import('drizzle-orm/pglite');
     const location = url.slice('pglite://'.length);
+    if (location !== 'memory') {
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(location, { recursive: true });
+    }
     const client = location === 'memory' ? new PGlite() : new PGlite(location);
     const db = drizzle(client, { schema }) as unknown as Db;
     return { db, kind: 'pglite', close: () => client.close() };

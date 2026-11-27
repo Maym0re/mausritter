@@ -13,3 +13,4 @@ next-env.d.ts
 .data/
 # SRD source copy (kept outside the repo)
 /mausritter-srd-2.3.md
+.claude/

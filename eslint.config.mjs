@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 // Architectural boundaries (docs/rebuild/05 §3.3, docs/rebuild/10 B.4):
 // - packages/rules: pure. No I/O, no Math.random / Date.now, imports nothing from other workspace packages.
@@ -53,6 +54,11 @@ export default tseslint.config(
         { patterns: [{ group: ['next', 'next/*', 'react', 'react-dom'], message: 'packages/server must not depend on Next.js or React.' }] },
       ],
     },
+  },
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
   },
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],

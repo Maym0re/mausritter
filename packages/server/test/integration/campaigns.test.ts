@@ -135,6 +135,8 @@ describe('invites', () => {
     const [listed] = await call(router.invite.list, { campaignId: c.id }, as(GM));
     expect(listed).toMatchObject({ uses: 1 });
     expect(env.realtime.published).toContainEqual({ channel: `campaign:${c.id}`, event: { type: 'members.changed', campaignId: c.id } });
+    // the GM's invite list (use counts) refreshes too
+    expect(env.realtime.published).toContainEqual({ channel: `campaign:${c.id}:gm`, event: { type: 'invites.changed', campaignId: c.id } });
   });
 
   it('invite changes are announced on the GM-only channel', async () => {
