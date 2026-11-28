@@ -49,7 +49,8 @@ export default function HomePage() {
         ))}
       </section>
       <p className="text-center text-xs text-ink-muted">
-        Early rebuild: campaigns and invites work today; mice, the table and maps are next.
+        Early rebuild, ready for a first playtest: mouse sheets, the GM table, hexcrawls and travel, notes,
+        sessions and the SRD rules reference all work today.
       </p>
     </div>
   );
