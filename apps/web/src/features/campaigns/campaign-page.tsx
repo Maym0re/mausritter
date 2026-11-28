@@ -107,6 +107,14 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
         ) : null}
         {isGm ? (
           <Link
+            href={`/c/${campaignId}/factions`}
+            className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
+          >
+            Factions
+          </Link>
+        ) : null}
+        {isGm ? (
+          <Link
             href={`/c/${campaignId}/generators`}
             className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
           >

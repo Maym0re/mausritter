@@ -54,6 +54,9 @@ export function useCampaignEvents(campaignId: string, onDeleted?: () => void): {
         case 'sessions.changed':
           void queryClient.invalidateQueries({ queryKey: orpc.sessions.key() });
           break;
+        case 'factions.changed':
+          void queryClient.invalidateQueries({ queryKey: orpc.factions.key() });
+          break;
         case 'tables.changed':
           void queryClient.invalidateQueries({ queryKey: orpc.tables.key() });
           break;

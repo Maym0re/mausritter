@@ -9,6 +9,8 @@ Mausritter terms and the names used for them in code. Use these names; don't inv
 | Employer                   | The mouse that hired a hireling and pays its wages                  | `character.employerId`                        |
 | Wage                       | A hireling's pay per day in pips, by type                           | `character.wage`, `HIRELING_TYPES`            |
 | Note / handout             | Shared text with a visibility (party, chosen members, GM, private)  | `note`, `NoteDto`, `canRead()`                |
+| Faction                    | A major power of the hexcrawl with resources and goals (GM only)    | `faction`, `FactionDto`, FAC-1…6              |
+| Progress marks             | The ○ a faction goal needs; filled by rolls or the mice's help      | `goal.marks`, `goal.progress`                 |
 | Morale                     | A hireling's WIL save to stay in a bad spot; failure = flee         | HIRE-5 (morale check on the hireling sheet)   |
 | GM / player                | Campaign roles                                                      | `MemberRole` = `'gm' \| 'player'`             |
 | Campaign                   | One table's game                                                    | `campaign` table, `CampaignDto`               |

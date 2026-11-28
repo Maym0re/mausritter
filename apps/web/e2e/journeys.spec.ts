@@ -639,3 +639,50 @@ test('(q) presence: the GM and the player see each other online and where; a ret
   expect((await send()).ok()).toBe(true);
   expect(total(await rpc<Sheet>(gm, 'character/get', ref))).toBe(total(before) - 1);
 });
+
+test('(r) factions: start from an SRD example, roll progress between sessions, and the mice finish a goal', async () => {
+  await gm.goto(`/c/${campaignId}`);
+  await gm.getByRole('link', { name: 'Factions' }).click();
+  await expect(gm).toHaveURL(new RegExp(`/c/${campaignId}/factions$`));
+  const form = gm.getByRole('form', { name: 'New faction' });
+  await form.getByLabel('Start from').selectOption({ label: 'SRD: Rat bandits' });
+  await expect(form.getByLabel('Faction name')).toHaveValue('Rat bandits');
+  await form.getByRole('button', { name: 'Add faction' }).click();
+
+  const rats = gm.getByRole('article', { name: 'Rat bandits' });
+  await expect(rats.getByRole('region', { name: 'Resources' })).toContainText('Secret hideout');
+  await expect(rats.getByRole('region', { name: 'Goals' })).toContainText('Capture a fortress');
+  await expect(rats.getByText('current', { exact: true })).toBeVisible();
+
+  // FAC-3: both resources are relevant, so the d6 gets +2.
+  const roll = rats.getByRole('form', { name: 'Roll goal progress' });
+  await roll.getByLabel('Ruthless gang').check();
+  await roll.getByLabel('Secret hideout').check();
+  await roll.getByRole('button', { name: 'Roll progress' }).click();
+  await expect(roll.getByRole('status')).toContainText(/d6 \d \+2 −0 = \d+ → (no|\d) progress/);
+
+  // FAC-5 then FAC-4: the mice help with the 4-mark goal (the roll only touched the first goal) until it is
+  // complete; the GM adds a resource.
+  await rats.getByLabel('Players’ help or interference marks or erases').selectOption('3');
+  const help = rats.getByRole('button', { name: 'The mice helped: Capture a fortress' });
+  await help.click();
+  await expect(rats.getByLabel('3 of 4 progress')).toBeVisible();
+  await help.click();
+  await expect(rats.getByRole('status').filter({ hasText: 'is complete' })).toContainText(
+    '“Capture a fortress” is complete',
+  );
+  await rats.getByLabel('New resource').fill('Control of the trade route');
+  await rats.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(rats.getByText('can field a warband')).toBeVisible();
+  await expect(
+    rats.getByRole('region', { name: 'Goals' }).getByText('current', { exact: true }),
+  ).toBeVisible();
+
+  // GM only: players can't open the page and don't see the rolls in the log.
+  await player.goto(`/c/${campaignId}/factions`);
+  await expect(player.getByText('Factions are the GM’s')).toBeVisible();
+  const playerLog = await rpc<unknown[]>(player, 'play/log', { campaignId });
+  expect(JSON.stringify(playerLog)).not.toContain('Rat bandits');
+  const gmLog = await rpc<Array<{ title: string; hidden: boolean }>>(gm, 'play/log', { campaignId });
+  expect(gmLog.find((e) => e.title.includes('Rat bandits works towards'))).toMatchObject({ hidden: true });
+});

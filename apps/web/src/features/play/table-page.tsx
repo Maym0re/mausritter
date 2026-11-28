@@ -64,6 +64,16 @@ export function TablePage({ campaignId }: { campaignId: string }) {
         >
           Tables
         </Link>{' '}
+        {campaign.data.role === 'gm' ? (
+          <>
+            <Link
+              href={`/c/${campaignId}/factions`}
+              className="align-middle text-sm font-normal text-accent underline"
+            >
+              Factions
+            </Link>{' '}
+          </>
+        ) : null}
         <Link
           href={`/c/${campaignId}/generators`}
           className="align-middle text-sm font-normal text-accent underline"
