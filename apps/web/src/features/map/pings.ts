@@ -2,8 +2,19 @@
 
 import { useEffect, useState } from 'react';
 
-/** A ripple on the map (docs/design/tabletop.md). Positions are in hex units; nothing is stored anywhere. */
-export type Ping = { pingId: string; campaignId: string; x: number; y: number; userId: string; name: string };
+/**
+ * A ripple on a map (docs/design/tabletop.md); nothing is stored anywhere. On the hex map (`siteId` null) positions
+ * are in hex units; on a site's location map they are fractions of its picture.
+ */
+export type Ping = {
+  pingId: string;
+  campaignId: string;
+  siteId: string | null;
+  x: number;
+  y: number;
+  userId: string;
+  name: string;
+};
 export type ActivePing = Ping & { at: number };
 
 /** How long a ripple stays on screen. */
@@ -23,13 +34,13 @@ export function emitPing(ping: Ping) {
   for (const listener of listeners) listener(ping);
 }
 
-/** The campaign's pings that are still rippling. */
-export function usePings(campaignId: string): ActivePing[] {
+/** The pings still rippling on one map: the hex map (`siteId` null) or a site's location map. */
+export function usePings(campaignId: string, siteId: string | null = null): ActivePing[] {
   const [pings, setPings] = useState<ActivePing[]>([]);
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const listener = (ping: Ping) => {
-      if (ping.campaignId !== campaignId) return;
+      if (ping.campaignId !== campaignId || ping.siteId !== siteId) return;
       setPings((list) => [...list.slice(-11), { ...ping, at: performance.now() }]);
       const timer = setTimeout(() => {
         timers.delete(timer);
@@ -42,7 +53,7 @@ export function usePings(campaignId: string): ActivePing[] {
       listeners.delete(listener);
       timers.forEach(clearTimeout);
     };
-  }, [campaignId]);
+  }, [campaignId, siteId]);
   return pings;
 }
 

@@ -62,7 +62,7 @@ function newMouse(seed: string) {
   };
 }
 
-const assetIdOf = (url: string) => url.split('/').at(-1)!;
+const assetIdOf = (url: string | null) => url!.split('/').at(-1)!;
 const assetCount = async () => (await env.handle.db.select({ id: asset.id }).from(asset)).length;
 const update = (userId: string, patch: Record<string, unknown>) =>
   call(router.sites.updateLocation, { ...ref(), ...patch } as never, as(userId));
@@ -221,5 +221,111 @@ describe('location maps', () => {
     await expectError(call(router.sites.removeLocation, target, as(GM)), 'SITE_RULE', {
       rule: 'NO_LOCATION',
     });
+  });
+});
+
+describe('fog and pings on location maps', () => {
+  const FOG_COLS = 32;
+  let hollow = { campaignId: '', siteId: '' };
+  let original = '';
+  // A 32×24 grid: the left half hidden, the right half clear.
+  const halfFog = Array.from({ length: 24 }, () => '1'.repeat(16) + '0'.repeat(16)).join('');
+  const setFog = (userId: string, input: Record<string, unknown>) =>
+    call(router.sites.setFog, { ...hollow, ...input } as never, as(userId));
+  const ping = (userId: string, x: number, y: number) =>
+    call(
+      router.map.ping,
+      { campaignId, pingId: crypto.randomUUID(), siteId: hollow.siteId, x, y },
+      as(userId),
+    );
+
+  beforeAll(async () => {
+    const id = (await call(router.sites.generate, { campaignId, name: 'Hollow', rooms: 2 }, as(GM))).id;
+    hollow = { campaignId, siteId: id };
+    const loc = await call(router.sites.setLocationImage, { ...hollow, file: png(800, 600) }, as(GM));
+    original = assetIdOf(loc.imageUrl);
+    await call(
+      router.sites.updateLocation,
+      { ...hollow, shared: true, room: { index: 0, pin: { x: 0.25, y: 0.5 } } },
+      as(GM),
+    );
+  });
+
+  it('only GMs set fog, and fog always comes with the fogged picture for players', async () => {
+    await expectError(setFog(PIP, { fog: halfFog, playerImage: png(800, 600) }), 'FORBIDDEN');
+    await expectError(setFog(GM, { fog: halfFog }), 'SITE_RULE', { rule: 'FOG_IMAGE_REQUIRED' });
+    await expectError(setFog(GM, { fog: '01'.repeat(5), playerImage: png(800, 600) }), 'BAD_REQUEST');
+  });
+
+  it('with fog, players get only the fogged copy; the original picture is GM-only', async () => {
+    const gmView = await setFog(GM, { fog: halfFog, playerImage: png(800, 600) });
+    expect(gmView.fog).toEqual({ cols: FOG_COLS, rows: 24, hidden: halfFog });
+    expect(assetIdOf(gmView.imageUrl)).toBe(original);
+    const copy = assetIdOf(gmView.playersImageUrl);
+    expect(copy).not.toBe(original);
+
+    const seen = await call(router.sites.location, hollow, as(PIP));
+    expect(assetIdOf(seen.imageUrl)).toBe(copy);
+    expect((await readMapAsset(authed(PIP), campaignId, copy)).contentType).toBe('image/png');
+    await expectError(readMapAsset(authed(PIP), campaignId, original), 'NOT_FOUND');
+  });
+
+  it('revealing a room can update the fog in the same step, and the old copy is deleted', async () => {
+    const before = await assetCount();
+    const cleared = '0'.repeat(FOG_COLS * 24);
+    const loc = await setFog(GM, {
+      fog: cleared,
+      playerImage: png(800, 600),
+      room: { index: 0, revealed: true },
+    });
+    expect(loc.rooms[0]).toMatchObject({ revealed: true });
+    expect(await assetCount()).toBe(before);
+    await setFog(GM, { fog: halfFog, playerImage: png(800, 600) });
+  });
+
+  it('a GM’s ping in the fog reaches GMs only; in the clear, everyone; a player’s ping always everyone', async () => {
+    env.clock.now = new Date(env.clock.now.getTime() + 60_000);
+    expect(await ping(GM, 0.2, 0.5)).toEqual({ delivered: true });
+    expect(env.realtime.published.at(-1)).toMatchObject({
+      channel: `campaign:${campaignId}:gm`,
+      event: { type: 'map.ping', siteId: hollow.siteId, x: 0.2, y: 0.5 },
+    });
+    await ping(GM, 0.8, 0.5);
+    expect(env.realtime.published.at(-1)?.channel).toBe(`campaign:${campaignId}`);
+    await ping(PIP, 0.2, 0.5);
+    expect(env.realtime.published.at(-1)?.channel).toBe(`campaign:${campaignId}`);
+    // Off the picture: dropped.
+    expect(await ping(PIP, 1.5, 0.5)).toEqual({ delivered: false });
+  });
+
+  it('players cannot ping a map they cannot open; GMs ping an unshared map for GMs only', async () => {
+    env.clock.now = new Date(env.clock.now.getTime() + 60_000);
+    await call(router.sites.updateLocation, { ...hollow, shared: false }, as(GM));
+    expect(await ping(PIP, 0.8, 0.5)).toEqual({ delivered: false });
+    await ping(GM, 0.8, 0.5);
+    expect(env.realtime.published.at(-1)?.channel).toBe(`campaign:${campaignId}:gm`);
+    await expectError(ping(OUTSIDER, 0.8, 0.5), 'NOT_FOUND');
+    await call(router.sites.updateLocation, { ...hollow, shared: true }, as(GM));
+  });
+
+  it('replacing the picture drops the fogged copy until a new one is sent; clearing the fog shows the original', async () => {
+    await call(router.sites.setLocationImage, { ...hollow, file: png(800, 600) }, as(GM));
+    const waiting = await call(router.sites.location, hollow, as(PIP));
+    expect(waiting.imageUrl).toBeNull();
+    expect(waiting.fog?.hidden).toBe(halfFog);
+
+    const before = await assetCount();
+    const clear = await setFog(GM, { fog: null });
+    expect(clear.fog).toBeNull();
+    const seen = await call(router.sites.location, hollow, as(PIP));
+    expect(seen.imageUrl).toBe(clear.imageUrl);
+    expect(await assetCount()).toBe(before);
+  });
+
+  it('deleting the site deletes the original and the fogged copy', async () => {
+    await setFog(GM, { fog: halfFog, playerImage: png(800, 600) });
+    const before = await assetCount();
+    await call(router.sites.delete, hollow, as(GM));
+    expect(await assetCount()).toBe(before - 2);
   });
 });

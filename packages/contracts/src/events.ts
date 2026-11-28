@@ -28,6 +28,8 @@ export const CampaignEventSchema = z.discriminatedUnion('type', [
     type: z.literal('map.ping'),
     campaignId: CampaignIdSchema,
     pingId: z.uuid(),
+    /** On a site's location map (x/y are fractions of its picture); the hex map when absent. */
+    siteId: z.uuid().optional(),
     x: z.number(),
     y: z.number(),
     userId: z.string(),

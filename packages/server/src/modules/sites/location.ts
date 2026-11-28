@@ -1,5 +1,6 @@
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, or } from 'drizzle-orm';
 import {
+  FOG_COLS,
   MAP_QUOTAS,
   campaignChannel,
   type LocationDto,
@@ -66,6 +67,9 @@ async function project(conn: Conn, ref: Ref, member: Member): Promise<LocationDt
   const isGm = can.editCampaign(member);
   const loc = row.location;
   if (!loc || (!isGm && !loc.shared)) return fail('NOT_FOUND');
+  // With fog, players only ever get the fogged copy, never the original picture.
+  const playersAsset = loc.fogCells === null ? loc.assetId : loc.playerAssetId;
+  const url = (id: string | null) => (id ? `/api/assets/${ref.campaignId}/${id}` : null);
   const rooms = row.document.rooms.map((room, index) => {
     const pin = loc.pins[index] ?? null;
     return {
@@ -98,7 +102,12 @@ async function project(conn: Conn, ref: Ref, member: Member): Promise<LocationDt
   return {
     siteId: row.siteId,
     name: row.name,
-    imageUrl: `/api/assets/${ref.campaignId}/${loc.assetId}`,
+    imageUrl: url(isGm ? loc.assetId : playersAsset),
+    playersImageUrl: url(playersAsset),
+    fog:
+      loc.fogCells === null
+        ? null
+        : { cols: FOG_COLS, rows: loc.fogCells.length / FOG_COLS, hidden: loc.fogCells },
     aspect: row.width && row.height ? row.height / row.width : 0.75,
     shared: loc.shared,
     rooms: isGm ? rooms : rooms.filter((r) => r.revealed && r.pin),
@@ -171,11 +180,13 @@ export async function setLocationImage(ctx: AuthedCtx, input: Ref & { file: File
     });
     const old = row.location;
     if (old) {
+      // The fogged copy shows the old picture; players wait until the GM's browser renders a new one.
       await tx
         .update(siteLocation)
-        .set({ assetId: stored.id, version: old.version + 1, updatedAt: ctx.now() })
+        .set({ assetId: stored.id, playerAssetId: null, version: old.version + 1, updatedAt: ctx.now() })
         .where(eq(siteLocation.siteId, row.siteId));
       await deleteAsset(tx, old.assetId);
+      if (old.playerAssetId) await deleteAsset(tx, old.playerAssetId);
     } else {
       await tx.insert(siteLocation).values({ siteId: row.siteId, assetId: stored.id, updatedAt: ctx.now() });
     }
@@ -190,6 +201,7 @@ export async function removeLocation(ctx: AuthedCtx, input: Ref): Promise<{ ok: 
     const row = await loadRow(tx, input, true);
     if (!row.location) return fail('SITE_RULE', { rule: 'NO_LOCATION' });
     // The location row goes with its image (on delete cascade).
+    if (row.location.playerAssetId) await deleteAsset(tx, row.location.playerAssetId);
     await deleteAsset(tx, row.location.assetId);
     await tx.delete(siteToken).where(eq(siteToken.siteId, row.siteId));
     return row.location.shared;
@@ -285,19 +297,118 @@ export async function dropRoomPin(tx: Tx, siteId: string, index: number) {
 export async function dropLocationImages(tx: Tx, siteIds: string[]) {
   if (!siteIds.length) return;
   const rows = await tx
-    .select({ assetId: siteLocation.assetId })
+    .select({ assetId: siteLocation.assetId, playerAssetId: siteLocation.playerAssetId })
     .from(siteLocation)
     .where(inArray(siteLocation.siteId, siteIds));
-  for (const { assetId } of rows) await deleteAsset(tx, assetId);
+  for (const { assetId, playerAssetId } of rows) {
+    if (playerAssetId) await deleteAsset(tx, playerAssetId);
+    await deleteAsset(tx, assetId);
+  }
 }
 
-/** Whether an asset is the image of a location map players may open. */
+/**
+ * Whether an asset is the picture players get for a shared location map: the original without fog, or the fogged
+ * copy with fog (the original stays GM-only then).
+ */
 export async function isSharedLocationAsset(conn: Conn, campaignId: string, assetId: string) {
-  const [row] = await conn
-    .select({ shared: siteLocation.shared })
+  const rows = await conn
+    .select({ shared: siteLocation.shared, fogCells: siteLocation.fogCells, assetId: siteLocation.assetId })
     .from(siteLocation)
     .innerJoin(adventureSite, eq(adventureSite.id, siteLocation.siteId))
-    .where(and(eq(adventureSite.campaignId, campaignId), eq(siteLocation.assetId, assetId)))
+    .where(
+      and(
+        eq(adventureSite.campaignId, campaignId),
+        or(eq(siteLocation.assetId, assetId), eq(siteLocation.playerAssetId, assetId)),
+      ),
+    );
+  return rows.some((r) => r.shared && (r.fogCells === null ? r.assetId === assetId : r.assetId !== assetId));
+}
+
+// ---------- Fog and pings
+
+/** Whether a point (fractions of the picture) lies in a hidden fog cell. */
+export function inFog(fogCells: string | null, at: Point): boolean {
+  if (fogCells === null) return false;
+  const rows = fogCells.length / FOG_COLS;
+  const col = Math.min(FOG_COLS - 1, Math.floor(at.x * FOG_COLS));
+  const row = Math.min(rows - 1, Math.floor(at.y * rows));
+  return fogCells[row * FOG_COLS + col] === '1';
+}
+
+/**
+ * Who hears a ping on a location map: nobody if the pinger can't open the map; everyone for a player's ping;
+ * GMs only for a GM's ping on an unshared map or into the fog.
+ */
+export async function locationPingAudience(
+  conn: Conn,
+  member: Member,
+  campaignId: string,
+  siteId: string,
+  at: Point,
+): Promise<'all' | 'gm' | null> {
+  if (at.x < 0 || at.x > 1 || at.y < 0 || at.y > 1) return null;
+  const [loc] = await conn
+    .select({ shared: siteLocation.shared, fogCells: siteLocation.fogCells })
+    .from(siteLocation)
+    .innerJoin(adventureSite, eq(adventureSite.id, siteLocation.siteId))
+    .where(and(eq(adventureSite.campaignId, campaignId), eq(siteLocation.siteId, siteId)))
     .limit(1);
-  return row?.shared === true;
+  const isGm = can.editCampaign(member);
+  if (!loc || (!isGm && !loc.shared)) return null;
+  if (!isGm) return 'all';
+  return loc.shared && !inFog(loc.fogCells, at) ? 'all' : 'gm';
+}
+
+/**
+ * Set or clear the fog. With fog, the GM's browser sends the picture with the fog painted in; players get only
+ * that copy. A room can be revealed or hidden in the same step (revealing usually clears fog around it).
+ */
+export async function setFog(
+  ctx: AuthedCtx,
+  input: Ref & { fog: string | null; playerImage?: File; room?: { index: number; revealed: boolean } },
+): Promise<LocationDto> {
+  let image: { bytes: Uint8Array; info: NonNullable<ReturnType<typeof sniffImage>> } | null = null;
+  if (input.fog !== null) {
+    if (!input.playerImage) fail('SITE_RULE', { rule: 'FOG_IMAGE_REQUIRED' });
+    const bytes = new Uint8Array(await input.playerImage!.arrayBuffer());
+    const info = sniffImage(bytes);
+    if (
+      !info ||
+      bytes.byteLength > MAP_QUOTAS.imageBytes ||
+      Math.max(info.width, info.height) > MAP_QUOTAS.imageMaxSide
+    )
+      fail('SITE_RULE', { rule: 'BAD_IMAGE' });
+    image = { bytes, info: info! };
+  }
+  return gmLocationChange(ctx, input, async (tx, row) => {
+    const loc = row.location ?? fail('SITE_RULE', { rule: 'NO_LOCATION' });
+    const pins: Array<LocationPin | null> = [...loc.pins];
+    if (input.room) {
+      if (input.room.index >= row.document.rooms.length) fail('SITE_RULE', { rule: 'ROOM_NOT_FOUND' });
+      const pin = pins[input.room.index];
+      if (pin) pins[input.room.index] = { ...pin, revealed: input.room.revealed };
+    }
+    const stored = image
+      ? await putAsset(tx, {
+          campaignId: input.campaignId,
+          uploaderUserId: ctx.userId,
+          contentType: image.info.contentType,
+          width: image.info.width,
+          height: image.info.height,
+          bytes: image.bytes,
+        })
+      : null;
+    await tx
+      .update(siteLocation)
+      .set({
+        fogCells: input.fog,
+        playerAssetId: stored?.id ?? null,
+        pins,
+        version: loc.version + 1,
+        updatedAt: ctx.now(),
+      })
+      .where(eq(siteLocation.siteId, row.siteId));
+    if (loc.playerAssetId) await deleteAsset(tx, loc.playerAssetId);
+    return { wasShared: loc.shared, isShared: loc.shared };
+  });
 }

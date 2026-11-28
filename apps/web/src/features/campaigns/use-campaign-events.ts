@@ -80,7 +80,7 @@ export function useCampaignEvents(campaignId: string, onDeleted?: () => void): {
           void queryClient.invalidateQueries({ queryKey: orpc.sites.locations.key(ref) });
           break;
         case 'map.ping':
-          emitPing(event);
+          emitPing({ ...event, siteId: event.siteId ?? null });
           break;
         case 'log.appended':
           void queryClient.invalidateQueries({ queryKey: orpc.play.log.key(ref) });

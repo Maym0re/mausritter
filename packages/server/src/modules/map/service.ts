@@ -41,7 +41,8 @@ import {
 } from '../../db/schema';
 import { portraitUrl } from '../characters/projections';
 import { isShownAsset } from '../cards/service';
-import { isSharedLocationAsset } from '../sites/location';
+import { isSharedLocationAsset, locationPingAudience } from '../sites/location';
+import { allowPing } from './ping-limit';
 import { canCharacter } from '../characters/policy';
 import { sniffImage } from '../../assets/image';
 import { assetUsage, deleteAsset, getAsset, putAsset } from '../../assets/store';
@@ -913,56 +914,49 @@ export async function moveToken(
   return loadMap(ctx, input.campaignId, member);
 }
 
-/** At most this many pings per member and campaign in the window; extra pings are dropped, not refused. */
-export const PING_LIMIT = { count: 5, windowMs: 3000 } as const;
-const recentPings = new Map<string, number[]>();
-
-function allowPing(key: string, now: number): boolean {
-  const recent = (recentPings.get(key) ?? []).filter((t) => now - t < PING_LIMIT.windowMs);
-  if (recent.length >= PING_LIMIT.count) {
-    recentPings.set(key, recent);
-    return false;
-  }
-  recent.push(now);
-  recentPings.set(key, recent);
-  if (recentPings.size > 5000) {
-    for (const [k, times] of recentPings)
-      if (times.every((t) => now - t >= PING_LIMIT.windowMs)) recentPings.delete(k);
-  }
-  return true;
-}
+export { PING_LIMIT } from './ping-limit';
 
 /**
  * A brief ripple on everyone's map; nothing is stored. A player's ping goes to everyone (players only know
- * revealed hexes, so it can't give anything away). A GM's ping off the revealed map goes to GMs only.
+ * revealed hexes, so it can't give anything away). A GM's ping off the revealed map goes to GMs only. Pings on a
+ * site's location map follow that map's sharing and fog (sites/location.ts).
  */
 export async function ping(
   ctx: AuthedCtx,
-  input: { campaignId: string; pingId: string; x: number; y: number },
+  input: { campaignId: string; pingId: string; siteId?: string; x: number; y: number },
 ): Promise<{ delivered: boolean }> {
   const member = await requireMember(ctx, input.campaignId);
   if (!allowPing(`${input.campaignId}:${ctx.userId}`, ctx.now().getTime())) return { delivered: false };
-  const [map] = await ctx.db.select().from(hexMap).where(eq(hexMap.campaignId, input.campaignId)).limit(1);
-  if (!map) return { delivered: false };
-  let audience: 'all' | 'gm' = 'all';
-  if (can.editCampaign(member)) {
-    const target = pixelToAxial(input.x, input.y, 1);
-    const [onHex] = await ctx.db
-      .select({ revealed: hex.revealed })
-      .from(hex)
-      .where(and(eq(hex.mapId, map.id), eq(hex.q, target.q), eq(hex.r, target.r)))
-      .limit(1);
-    if (!onHex?.revealed) audience = 'gm';
+  let audience: 'all' | 'gm' | null = 'all';
+  if (input.siteId) {
+    audience = await locationPingAudience(ctx.db, member, input.campaignId, input.siteId, input);
+  } else {
+    const [map] = await ctx.db.select().from(hexMap).where(eq(hexMap.campaignId, input.campaignId)).limit(1);
+    if (!map) return { delivered: false };
+    if (can.editCampaign(member)) audience = await hexPingAudience(ctx, map.id, input);
   }
+  if (!audience) return { delivered: false };
   const [me] = await ctx.db.select({ name: user.name }).from(user).where(eq(user.id, ctx.userId)).limit(1);
   await notify(ctx, input.campaignId, audience, {
     type: 'map.ping',
     campaignId: input.campaignId,
     pingId: input.pingId,
+    ...(input.siteId ? { siteId: input.siteId } : {}),
     x: input.x,
     y: input.y,
     userId: ctx.userId,
     name: me?.name ?? '',
   });
   return { delivered: true };
+}
+
+/** A GM's ping on a hidden hex, or off the map, is for GMs only. */
+async function hexPingAudience(ctx: AuthedCtx, mapId: string, at: { x: number; y: number }) {
+  const target = pixelToAxial(at.x, at.y, 1);
+  const [onHex] = await ctx.db
+    .select({ revealed: hex.revealed })
+    .from(hex)
+    .where(and(eq(hex.mapId, mapId), eq(hex.q, target.q), eq(hex.r, target.r)))
+    .limit(1);
+  return onHex?.revealed ? ('all' as const) : ('gm' as const);
 }

@@ -174,10 +174,14 @@ export const MoveTokenInput = z.strictObject({
   characterId: z.uuid(),
   position: z.strictObject({ x: WorldCoord, y: WorldCoord }).nullable(),
 });
-/** A brief ripple on everyone's map; nothing is stored. `pingId` lets the sender ignore its own echo. */
+/**
+ * A brief ripple on everyone's map; nothing is stored. `pingId` lets the sender ignore its own echo. With `siteId`
+ * the ping is on that site's location map and `x`/`y` are fractions of its picture.
+ */
 export const PingInput = z.strictObject({
   campaignId: CampaignIdSchema,
   pingId: z.uuid(),
+  siteId: z.uuid().optional(),
   x: WorldCoord,
   y: WorldCoord,
 });

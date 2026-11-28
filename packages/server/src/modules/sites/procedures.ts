@@ -18,6 +18,9 @@ export const sitesProcedures = {
   updateLocation: authed.sites.updateLocation.handler(({ context, input, errors }) =>
     run(errors, () => location.updateLocation(asAuthed(context), input)),
   ),
+  setFog: authed.sites.setFog.handler(({ context, input, errors }) =>
+    run(errors, () => location.setFog(asAuthed(context), input)),
+  ),
   moveLocationToken: authed.sites.moveLocationToken.handler(({ context, input, errors }) =>
     run(errors, () => location.moveLocationToken(asAuthed(context), input)),
   ),

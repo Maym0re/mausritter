@@ -470,6 +470,10 @@ export const siteLocation = pgTable('site_location', {
     .references(() => asset.id, { onDelete: 'cascade' }),
   shared: boolean('shared').notNull().default(false),
   pins: jsonb('pins').$type<Array<LocationPin | null>>().notNull().default([]),
+  /** Fog of war over the picture: one '1' (hidden) or '0' per grid cell, row by row; null = no fog. */
+  fogCells: text('fog_cells'),
+  /** The picture as players get it while there is fog: rendered with the fog by the GM's browser. */
+  playerAssetId: uuid('player_asset_id').references(() => asset.id, { onDelete: 'set null' }),
   version: integer('version').notNull().default(0),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });

@@ -98,6 +98,10 @@ export const RoomIndexInput = z.strictObject({
 const Fraction = z.number().min(0).max(1);
 const Point = z.strictObject({ x: Fraction, y: Fraction });
 
+/** Fog grid width; the number of rows follows the picture's shape (at most FOG_MAX_ROWS). */
+export const FOG_COLS = 32;
+export const FOG_MAX_ROWS = 64;
+
 export const LocationSummaryDto = z.object({ siteId: z.uuid(), name: z.string(), shared: z.boolean() });
 export type LocationSummaryDto = z.infer<typeof LocationSummaryDto>;
 
@@ -108,7 +112,15 @@ export type LocationSummaryDto = z.infer<typeof LocationSummaryDto>;
 export const LocationDto = z.object({
   siteId: z.uuid(),
   name: z.string(),
-  imageUrl: z.string(),
+  /**
+   * The picture this viewer gets: the original for GMs, the fogged copy for players (null while that copy is
+   * being made).
+   */
+  imageUrl: z.string().nullable(),
+  /** What players get (the shared screen draws this). */
+  playersImageUrl: z.string().nullable(),
+  /** The fog grid, or null without fog. `hidden` has one character per cell: '1' hidden, '0' clear. */
+  fog: z.object({ cols: z.int(), rows: z.int(), hidden: z.string() }).nullable(),
   /** Height divided by width, so the map keeps its shape before the image loads. */
   aspect: z.number(),
   shared: z.boolean(),
@@ -155,6 +167,33 @@ export const UpdateLocationInput = z.strictObject({
     })
     .optional(),
 });
+/**
+ * Set the fog (or remove it with null). With fog, `playerImage` is the picture with the fog painted in, rendered by
+ * the GM's browser, and is all players ever receive. `room` reveals or hides a room in the same step.
+ */
+export const SetFogInput = z.strictObject({
+  ...SiteRef,
+  fog: z
+    .string()
+    .regex(/^[01]+$/)
+    .max(FOG_COLS * FOG_MAX_ROWS)
+    .refine((s) => s.length % FOG_COLS === 0)
+    .nullable(),
+  playerImage: z
+    .file()
+    .max(MAP_QUOTAS.imageBytes)
+    .mime([...IMAGE_TYPES])
+    .optional(),
+  room: z
+    .strictObject({
+      index: z
+        .int()
+        .min(0)
+        .max(MAX_SITE_ROOMS - 1),
+      revealed: z.boolean(),
+    })
+    .optional(),
+});
 export const MoveLocationTokenInput = z.strictObject({
   ...SiteRef,
   characterId: z.uuid(),
@@ -172,6 +211,7 @@ const SITE_RULE = {
       'LAST_ROOM',
       'BAD_IMAGE',
       'NO_LOCATION',
+      'FOG_IMAGE_REQUIRED',
     ]),
   }),
 } as const;
@@ -194,6 +234,7 @@ export const sitesContract = {
     .input(SiteRefInput)
     .output(z.object({ ok: z.literal(true) })),
   updateLocation: oc.errors(write).input(UpdateLocationInput).output(LocationDto),
+  setFog: oc.errors(write).input(SetFogInput).output(LocationDto),
   /** A mouse's player or a GM; players only on a shared map. */
   moveLocationToken: oc
     .errors({ ...write })

@@ -86,12 +86,29 @@ Any card can carry a line for the table ("It watches you from the rafters."). Sh
   - `site_token`: one row per mouse on a place's map.
 - **Built with plain HTML rather than the canvas:** pins and tokens are real buttons (focusable, named, nudged with the arrow keys). A single image with a few dozen markers doesn't need Konva.
 
+## Implemented: fog and pings on location maps
+
+**Fog of war.** "Cover the map with fog" hides the whole picture. Two brushes, **Clear fog** and **Add fog**, paint on a grid of 32 columns (rows follow the picture's shape, at most 64). "Cover everything" and "Remove the fog" reset it. With fog on, revealing a room also clears a round patch around its pin, in the same step. The GM sees the picture through a translucent veil; players see solid fog.
+
+- **Real fog, not a sheet on top:** the GM's browser paints the fog into a copy of the picture (canvas → WebP) and sends it with the grid. Players are only ever served that copy.
+  - While there is fog, the original picture is GM-only, including through the asset route.
+  - Replacing the picture drops the old copy. Players see "The GM is updating this map…" until the GM's open page sends a new one, which it does by itself.
+  - Old copies are deleted when replaced, and with the map or the site.
+- **Storage:** `site_location.fog_cells` (one character per cell, null without fog) and `player_asset_id`. `sites.setFog` takes the grid, the fogged copy and an optional room reveal; the copy is required whenever there is fog.
+
+**Pings on places.** The same **Ping** tool (or Alt-click) works on a place; `map.ping` takes an optional `siteId`, and positions are fractions of the picture.
+
+- A player's ping on a shared map reaches everyone.
+- A GM's ping reaches players only if the map is shared and the spot isn't fogged; otherwise only GMs.
+- Players can't ping a map they can't open.
+- The shared screen leaves out pings into the fog.
+- The rings are CSS animations (still with reduced motion), and screen readers hear who pinged.
+
 ## Recommended next steps (in order of value per effort)
 
-| Idea                                                                                              | How it fits                                                                                                | Effort |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------ |
-| **Subtle animation.** The party token walks along the route on travel; revealed hexes fade in.    | Canvas-only, honours reduced motion.                                                                       | S      |
-| **Pings and fog on location maps.** Ping a spot in a place; hide unexplored parts of the picture. | Pings reuse `map.ping` with a site id; fog is a GM-painted mask over the picture, revealed with the rooms. | S–M    |
+| Idea                                                                                           | How it fits                          | Effort |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------ | ------ |
+| **Subtle animation.** The party token walks along the route on travel; revealed hexes fade in. | Canvas-only, honours reduced motion. | S      |
 
 Not recommended: grids with measured movement, initiative trackers with turn timers, dynamic lighting, character sheets embedded in the canvas. Mausritter's rules don't need them, and they bring Roll20's complexity.
 

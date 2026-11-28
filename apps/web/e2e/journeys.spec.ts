@@ -878,3 +878,29 @@ test('(x) location maps: the GM maps a site, reveals a room and shares it; the p
     gm.getByRole('group', { name: 'Map of The Old Mill' }).getByRole('img', { name: 'Room 1', exact: true }),
   ).toBeVisible();
 });
+
+test('(y) fog and pings on a place: players get only the fogged picture; a player’s ping reaches the GM', async () => {
+  type Loc = { imageUrl: string | null; playersImageUrl: string | null; fog: { hidden: string } | null };
+  const [mill] = await rpc<Array<{ siteId: string; name: string }>>(gm, 'sites/locations', { campaignId });
+  const place = `/c/${campaignId}/places/${mill!.siteId}`;
+  const ref = { campaignId, siteId: mill!.siteId };
+
+  await gm.goto(place);
+  await gm.getByRole('button', { name: 'Cover the map with fog' }).click();
+  // The GM's browser renders the fogged copy and sends it with the fog.
+  await expect.poll(async () => (await rpc<Loc>(gm, 'sites/location', ref)).playersImageUrl).not.toBeNull();
+  const gmView = await rpc<Loc>(gm, 'sites/location', ref);
+  const playerView = await rpc<Loc>(player, 'sites/location', ref);
+  expect(gmView.fog?.hidden).toMatch(/^1+$/);
+  expect(playerView.imageUrl).toBe(gmView.playersImageUrl);
+  expect(playerView.imageUrl).not.toBe(gmView.imageUrl);
+  const original = await player.request.get(gmView.imageUrl!);
+  expect(original.status()).toBe(404);
+
+  // A player pings the place; the GM's map announces it.
+  await player.goto(place);
+  await player.getByRole('radio', { name: 'Ping' }).click();
+  const box = (await player.getByRole('group', { name: 'Map of The Old Mill' }).boundingBox())!;
+  await player.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.4);
+  await expect(gm.getByText('Pip pinged the map')).toBeAttached();
+});

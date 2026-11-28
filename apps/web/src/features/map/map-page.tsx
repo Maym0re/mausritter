@@ -92,7 +92,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
     (x: number, y: number) => {
       const pingId = crypto.randomUUID();
       // Show it at once; the realtime echo carries the same id and is ignored.
-      if (me) emitPing({ pingId, campaignId, x, y, userId: me.id, name: me.name });
+      if (me) emitPing({ pingId, campaignId, siteId: null, x, y, userId: me.id, name: me.name });
       orpc.map.ping.call({ campaignId, pingId, x, y }).catch(() => undefined);
     },
     [campaignId, me],

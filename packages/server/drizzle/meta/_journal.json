@@ -141,6 +141,13 @@
       "when": 1795892679957,
       "tag": "0019_site_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795894207353,
+      "tag": "0020_location_fog",
+      "breakpoints": true
     }
   ]
 }
