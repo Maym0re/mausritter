@@ -9,3 +9,4 @@ export * from './hirelings';
 export * from './adventure-sites';
 export * from './useful-tables';
 export * from './creatures';
+export * from './factions';

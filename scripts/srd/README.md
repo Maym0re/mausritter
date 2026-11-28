@@ -8,6 +8,7 @@ These scripts transcribe the Mausritter SRD 2.3 (CC BY 4.0) into the TypeScript 
 | `emit.py`      | `character.ts`, `magic.ts`, `seasons.ts`, `encounters.ts`, `hexcrawl.ts`, `settlements.ts`, `hirelings.ts`, `adventure-sites.ts`, `useful-tables.ts` |
 | `reference.py` | `reference.ts`: the sections shown at `/rules`, and the SRD passages about each Condition                                                            |
 | `creatures.py` | `creatures.ts`: the SRD creatures (stat blocks, wants and d6 variant lists)                                                                          |
+| `factions.py`  | `factions.ts`: the SRD example factions (resources, and goals with their progress marks)                                                             |
 | `generate.sh`  | runs them all, then Prettier                                                                                                                         |
 
 ## Regenerating
