@@ -15,3 +15,4 @@ One file per decision; supersede rather than edit accepted ADRs.
 - [0011 — Playwright for end-to-end journeys](0011-playwright-e2e.md) — Accepted
 - [0012 — Map images in Postgres for now, behind an asset-store port](0012-image-storage.md) — Accepted (interim)
 - [0013 — The demo sandbox is a throwaway server account](0013-demo-sandbox.md) — Accepted
+- [0014 — In-house typed i18n; Russian terms from the official edition, no copied text](0014-i18n.md) — Accepted
