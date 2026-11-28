@@ -104,11 +104,16 @@ Any card can carry a line for the table ("It watches you from the rafters."). Sh
 - The shared screen leaves out pings into the fog.
 - The rings are CSS animations (still with reduced motion), and screen readers hear who pinged.
 
-## Recommended next steps (in order of value per effort)
+## Implemented: travel animation
 
-| Idea                                                                                           | How it fits                          | Effort |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------ | ------ |
-| **Subtle animation.** The party token walks along the route on travel; revealed hexes fade in. | Canvas-only, honours reduced motion. | S      |
+- **The party walks:** when the party moves (travel, or the GM placing it), its token glides from the old hex to the new one, and the mice riding with it go along. They share one canvas group, and a Konva tween moves it: about half a second for one hex, at most 1.4 s for a long jump.
+- **Revealed hexes fade in:** a hex revealed while the map is open fades in for players over 0.7 s. For GMs, the dark veil over a hidden hex lifts. Hexes already there when the map is first drawn don't animate.
+- **Where it runs:** the hex map and the shared screen. Nothing is stored, and no server change was needed.
+- **Reduced motion:** with `prefers-reduced-motion`, everything jumps straight to its new state.
+
+## Further ideas
+
+The ideas proposed in this document are all built. Candidates if the table asks for more: footprints along the route already travelled; a "show this to the players" camera that pans the shared screen to a hex; and sound cues for pings, off by default.
 
 Not recommended: grids with measured movement, initiative trackers with turn timers, dynamic lighting, character sheets embedded in the canvas. Mausritter's rules don't need them, and they bring Roll20's complexity.
 

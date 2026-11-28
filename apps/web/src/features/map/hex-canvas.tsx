@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Circle, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
 import Konva from 'konva';
 import type { HexDto, MapObjectDto, MapTokenDto } from '@mausritter/contracts';
@@ -50,20 +50,52 @@ function useTileImages() {
   return images;
 }
 
-/** One hex: a closed polygon filled with the terrain tile (or colour), memoised per version so pans don't redraw it. */
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Hexes that mount this long after the canvas are new to the viewer (just revealed) and fade in. */
+const SETTLE_MS = 1500;
+
+/**
+ * One hex: a closed polygon filled with the terrain tile (or colour), memoised per version so pans don't redraw it.
+ * A hex revealed while the map is open fades in: for players it appears, for GMs its dark veil lifts.
+ */
 const HexShape = memo(function HexShape({
   hex,
   image,
   dim,
+  bornAt,
 }: {
   hex: HexDto;
   image: HTMLImageElement | undefined;
   dim: boolean;
+  /** When the map was first drawn (performance.now()). */
+  bornAt: number;
 }) {
   const { x, y } = axialToPixel(hex, SIZE);
   const style = TERRAIN_STYLE[hex.terrain];
+  const group = useRef<Konva.Group>(null);
+  const veil = useRef<Konva.Line>(null);
+  const wasDim = useRef(dim);
+  useEffect(() => {
+    const node = group.current;
+    if (!node || reducedMotion() || performance.now() - bornAt < SETTLE_MS) return;
+    node.opacity(0);
+    const tween = new Konva.Tween({ node, duration: 0.7, opacity: 1, easing: Konva.Easings.EaseOut });
+    tween.play();
+    return () => tween.destroy();
+  }, [bornAt]);
+  useEffect(() => {
+    const node = veil.current;
+    const lifted = wasDim.current && !dim;
+    wasDim.current = dim;
+    if (!node || !lifted || reducedMotion()) return;
+    node.opacity(1);
+    const tween = new Konva.Tween({ node, duration: 0.7, opacity: 0, easing: Konva.Easings.EaseOut });
+    tween.play();
+    return () => tween.destroy();
+  }, [dim]);
   return (
-    <Group x={x} y={y} listening={false}>
+    <Group ref={group} x={x} y={y} listening={false}>
       <Line
         points={CORNERS}
         closed
@@ -75,7 +107,7 @@ const HexShape = memo(function HexShape({
         stroke="#1c1b21"
         strokeWidth={1.5}
       />
-      {dim ? <Line points={CORNERS} closed fill="rgba(28,27,33,0.55)" /> : null}
+      <Line ref={veil} points={CORNERS} closed fill="rgba(28,27,33,0.55)" opacity={dim ? 1 : 0} />
     </Group>
   );
 });
@@ -321,27 +353,27 @@ function MapObjectShape({
 const TOKEN_R = 11;
 const PARTY_Y = -SIZE * 0.15;
 
-/** Where each token is drawn, in world pixels: split-off mice where they stand, the rest ringed round the party. */
-function tokenSpots(tokens: MapTokenDto[], party: Axial | null) {
+/**
+ * Where each token is drawn. Mice with the party are ringed round it, relative to the party's centre (they ride in
+ * its group and walk with it); split-off mice stand where they are, in world pixels.
+ */
+function tokenSpots(tokens: MapTokenDto[]) {
   const withParty = tokens.filter((t) => !t.position);
-  const centre = party ? axialToPixel(party, SIZE) : null;
-  const spots = new Map<string, { x: number; y: number }>();
+  const riding = new Map<string, { x: number; y: number }>();
   withParty.forEach((t, i) => {
-    if (!centre) return;
     const angle = ((-90 + (i * 360) / Math.max(withParty.length, 1)) * Math.PI) / 180;
-    spots.set(t.characterId, {
-      x: centre.x + Math.cos(angle) * 29,
-      y: centre.y + PARTY_Y + Math.sin(angle) * 29,
-    });
+    riding.set(t.characterId, { x: Math.cos(angle) * 29, y: PARTY_Y + Math.sin(angle) * 29 });
   });
+  const standing = new Map<string, { x: number; y: number }>();
   for (const t of tokens)
-    if (t.position) spots.set(t.characterId, { x: t.position.x * SIZE, y: t.position.y * SIZE });
-  return spots;
+    if (t.position) standing.set(t.characterId, { x: t.position.x * SIZE, y: t.position.y * SIZE });
+  return { riding, standing };
 }
 
 function TokenShape({
   token,
   at,
+  origin = { x: 0, y: 0 },
   image,
   draggable,
   showName,
@@ -350,6 +382,8 @@ function TokenShape({
 }: {
   token: MapTokenDto;
   at: { x: number; y: number };
+  /** World position of the group the token is drawn in (the party, for mice riding with it). */
+  origin?: { x: number; y: number };
   image: HTMLImageElement | undefined;
   draggable: boolean;
   showName: boolean;
@@ -369,8 +403,8 @@ function TokenShape({
       onDragEnd={(e) => {
         e.cancelBubble = true;
         const node = e.target;
-        const x = node.x() / SIZE;
-        const y = node.y() / SIZE;
+        const x = (node.x() + origin.x) / SIZE;
+        const y = (node.y() + origin.y) / SIZE;
         // Snap back; the page draws it at the new spot once the move is accepted.
         node.position(at);
         onDrop(x, y);
@@ -567,7 +601,34 @@ export function HexCanvas({
     ],
     [objects, tokens],
   );
-  const spots = useMemo(() => tokenSpots(tokens, party), [tokens, party]);
+  const spots = useMemo(() => tokenSpots(tokens), [tokens]);
+  // When the map was first drawn: hexes that mount later are new to the viewer and fade in.
+  const [bornAt, setBornAt] = useState(0);
+  // The party walks from hex to hex: its group (with the mice riding along) glides to the new spot.
+  const partyGroup = useRef<Konva.Group>(null);
+  const partyAt = party ? axialToPixel(party, SIZE) : null;
+  const lastParty = useRef<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const node = partyGroup.current;
+    const from = lastParty.current;
+    lastParty.current = partyAt;
+    if (!node || !from || !partyAt || (from.x === partyAt.x && from.y === partyAt.y) || reducedMotion())
+      return;
+    const hexes = Math.hypot(partyAt.x - from.x, partyAt.y - from.y) / HEX_HEIGHT;
+    node.position(from);
+    const tween = new Konva.Tween({
+      node,
+      x: partyAt.x,
+      y: partyAt.y,
+      duration: Math.min(1.4, 0.45 + hexes * 0.35),
+      easing: Konva.Easings.EaseInOut,
+    });
+    tween.play();
+    return () => {
+      tween.destroy();
+      node.position(partyAt);
+    };
+  }, [partyAt?.x, partyAt?.y]); // eslint-disable-line react-hooks/exhaustive-deps
   const images = useLoadedImages(imageUrls);
 
   const byKey = useMemo(() => new Map(hexes.map((h) => [hexKey(h), h])), [hexes]);
@@ -589,6 +650,7 @@ export function HexCanvas({
       setSize({ width, height });
       if (!fitted && width > 0) {
         fitted = true;
+        setBornAt(performance.now());
         setView(fitView(hexesRef.current, width, height));
       }
     });
@@ -785,7 +847,13 @@ export function HexCanvas({
                   })
                 : null}
               {hexes.map((h) => (
-                <HexShape key={hexKey(h)} hex={h} image={tiles[h.terrain]} dim={isGm && !h.revealed} />
+                <HexShape
+                  key={hexKey(h)}
+                  hex={h}
+                  image={tiles[h.terrain]}
+                  dim={isGm && !h.revealed}
+                  bornAt={bornAt}
+                />
               ))}
             </Layer>
             <Layer listening={false}>
@@ -894,21 +962,35 @@ export function HexCanvas({
                   opacity={0.85}
                 />
               ) : null}
-              {party
-                ? (() => {
-                    const { x, y } = axialToPixel(party, SIZE);
-                    return (
-                      <Group x={x} y={y - SIZE * 0.15}>
-                        <Circle radius={17} fill="#fbfaf7" stroke="#4f6b3a" strokeWidth={4} />
-                        <Text text="🐭" x={-12} y={-11} width={24} align="center" fontSize={18} />
-                      </Group>
-                    );
-                  })()
-                : null}
             </Layer>
             <Layer>
+              {partyAt ? (
+                <Group ref={partyGroup} x={partyAt.x} y={partyAt.y}>
+                  <Group y={PARTY_Y} listening={false}>
+                    <Circle radius={17} fill="#fbfaf7" stroke="#4f6b3a" strokeWidth={4} />
+                    <Text text="🐭" x={-12} y={-11} width={24} align="center" fontSize={18} />
+                  </Group>
+                  {tokens.map((tk) => {
+                    const at = spots.riding.get(tk.characterId);
+                    if (!at) return null;
+                    return (
+                      <TokenShape
+                        key={tk.characterId}
+                        token={tk}
+                        at={at}
+                        origin={partyAt}
+                        image={tk.portraitUrl ? images[tk.portraitUrl] : undefined}
+                        draggable={tokensDraggable && tk.canMove && tool === 'select'}
+                        showName={false}
+                        font={font}
+                        onDrop={(x, y) => dropToken(tk, x, y)}
+                      />
+                    );
+                  })}
+                </Group>
+              ) : null}
               {tokens.map((tk) => {
-                const at = spots.get(tk.characterId);
+                const at = spots.standing.get(tk.characterId);
                 if (!at) return null;
                 return (
                   <TokenShape

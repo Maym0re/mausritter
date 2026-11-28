@@ -190,6 +190,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-067 | P2 ✅ | Encounter cards: the GM shows a creature, bestiary entry, note, site room or custom card to the table (shared screen, players' pop-up) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-052, B-054, B-062 |
 | B-068 | P2 ✅ | Location maps for adventure sites: an uploaded map, room pins revealed one by one, mice moved by their players, a view on the shared screen — [docs/design/tabletop.md](../design/tabletop.md) | M | B-054, B-066 |
 | B-069 | P2 ✅ | Fog of war and pings on location maps (players get only a fogged copy of the picture, rendered by the GM's browser) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-068 |
+| B-070 | P2 ✅ | Travel animation: the party token walks between hexes and revealed hexes fade in (reduced motion respected) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-057 |
 | B-080 | P3 | Warbands (scale flag, battle rules, upkeep) | M | B-051 |
 | B-081 | P3 | Constructions calculator | S | — |
 | B-082 | P3 | Offline read-only PWA for sheets | M | B-027 |
