@@ -392,6 +392,26 @@ export const mapObject = pgTable(
   ],
 );
 
+/**
+ * Where a mouse stands on the hex map when it has split off from the party (docs/design/tabletop.md).
+ * No row means the mouse is with the party token. Positions are in hex units, like map objects.
+ */
+export const mapToken = pgTable(
+  'map_token',
+  {
+    characterId: uuid('character_id')
+      .primaryKey()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    mapId: uuid('map_id')
+      .notNull()
+      .references(() => hexMap.id, { onDelete: 'cascade' }),
+    x: doublePrecision('x').notNull(),
+    y: doublePrecision('y').notNull(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('map_token_map_idx').on(t.mapId)],
+);
+
 // ---------- Adventure sites (docs/rules/adventure-sites.md)
 
 /** GM prep: a generated adventure site (theme, stocked rooms, encounter table), optionally placed on a hex. */
@@ -622,6 +642,7 @@ export const schema = {
   noteReader,
   asset,
   mapObject,
+  mapToken,
   adventureSite,
   customTable,
   gameSession,

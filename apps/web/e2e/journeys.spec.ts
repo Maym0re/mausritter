@@ -772,3 +772,32 @@ test('(u) look and feel: theme switch is remembered; the player adds and removes
   await expect(gm.getByRole('region', { name: 'Party' })).toContainText('Bramble');
   await expect(gm.getByText('GM only')).toHaveCount(0);
 });
+
+test('(v) tabletop: a player splits their mouse off from the party and brings it back; a ping shows on the GM’s map', async () => {
+  type Tokens = { tokens: Array<{ name: string; position: unknown; canMove: boolean }> };
+  await gm.goto(`/c/${campaignId}/map`);
+  const gmMice = gm.getByRole('complementary', { name: 'Hex details' });
+  await expect(gmMice.getByText('Mice on the map')).toBeVisible();
+  await expect(gmMice.getByRole('listitem').filter({ hasText: 'Bramble' })).toContainText('with the party');
+
+  // The party is on 1,0 after (m); the player sends Bramble to the revealed hex 0,0 with the keyboard path.
+  await player.goto(`/c/${campaignId}/map?hex=0,0`);
+  const details = player.getByRole('complementary', { name: 'Hex details' });
+  await details.getByRole('button', { name: 'Move Bramble here' }).click();
+  await expect(details.getByText('Mice here')).toBeVisible();
+  await expect(details.getByRole('button', { name: 'Send Bramble back to the party' })).toBeVisible();
+  // The GM's map follows live.
+  await expect(gmMice.getByRole('listitem').filter({ hasText: 'Bramble' })).toContainText(/on /);
+  const seen = await rpc<Tokens>(gm, 'map/get', { campaignId });
+  expect(seen.tokens.find((t) => t.name === 'Bramble')?.position).not.toBeNull();
+
+  await details.getByRole('button', { name: 'Send Bramble back to the party' }).click();
+  await expect(gmMice.getByRole('listitem').filter({ hasText: 'Bramble' })).toContainText('with the party');
+
+  // Ping: the player picks the tool and taps the map; the GM's map announces it.
+  await player.getByRole('radio', { name: 'Ping' }).click();
+  const canvas = player.locator('canvas').first();
+  const box = (await canvas.boundingBox())!;
+  await player.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(gm.getByText('Pip pinged the map')).toBeAttached();
+});

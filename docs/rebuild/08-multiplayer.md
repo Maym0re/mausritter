@@ -54,7 +54,7 @@ sequenceDiagram
 
 Rules:
 
-1. **Events are notifications, not data.** They carry `{type, campaignId, entityId, version, logId}`, plus full payloads only for log entries visible to everyone. The client refetches through the normal, projected, authorised query, so the realtime channel cannot leak GM-only fields.
+1. **Events are notifications, not data.** They carry `{type, campaignId, entityId, version, logId}`, plus full payloads only for log entries visible to everyone. The client refetches through the normal, projected, authorised query, so the realtime channel cannot leak GM-only fields. The one exception is `map.ping` (docs/design/tabletop.md): an ephemeral pointer that is never stored, carrying a position, a ping id and the pinging member's display name. A GM's ping off the revealed map goes to `campaign:{id}:gm` only, and pings are rate-limited per member (excess pings are dropped).
 2. **Channels per audience:** `campaign:{id}` for everyone, `campaign:{id}:gm` for GM-only events (e.g. "GM edited an unrevealed hex"). The subscribe handler authorises channels by role.
 3. **Client handling:** one `useCampaignEvents(campaignId)` hook maps event types to TanStack Query keys and calls `invalidateQueries`; the dice log appends directly.
 4. **Ordering and resume:** stream history covers short disconnects. After a longer gap, or on `visibilitychange` back to visible, the client invalidates every campaign query (`resync`). `campaign_log.id` stays the canonical order for the log UI.

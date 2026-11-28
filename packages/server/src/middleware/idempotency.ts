@@ -2,8 +2,18 @@ import { and, eq, lt } from 'drizzle-orm';
 import type { Ctx } from '../context';
 import { commandReceipt } from '../db/schema';
 
-/** Procedures that only read are never recorded (their last path segment). */
-const READS = new Set(['get', 'list', 'state', 'log', 'members', 'preview', 'exportMap', 'heartbeat']);
+/** Procedures that only read, or are ephemeral (a map ping), are never recorded (their last path segment). */
+const READS = new Set([
+  'get',
+  'list',
+  'state',
+  'log',
+  'members',
+  'preview',
+  'exportMap',
+  'heartbeat',
+  'ping',
+]);
 export const RECEIPT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const isReadPath = (path: readonly string[]) => READS.has(path.at(-1) ?? '');

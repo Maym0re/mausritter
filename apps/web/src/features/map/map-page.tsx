@@ -6,10 +6,11 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ORPCError } from '@orpc/client';
-import type { HexDto, MapDto, MapObjectDto, SettlementDto } from '@mausritter/contracts';
+import type { HexDto, MapDto, MapObjectDto, MapTokenDto, SettlementDto } from '@mausritter/contracts';
 import { MAP_QUOTAS, MARKER_ICONS, TERRAIN_LIST } from '@mausritter/contracts';
-import { axialToPixel, hexKey, planRoute, type Axial } from '@mausritter/rules';
+import { axialToPixel, hexKey, pixelToAxial, planRoute, type Axial } from '@mausritter/rules';
 import { orpc } from '@/lib/orpc';
+import { authClient } from '@/lib/auth-client';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
@@ -17,6 +18,7 @@ import type { MapTool } from './hex-canvas';
 import { TERRAIN_STYLE, hexLabel } from './terrain';
 import { MARKER_STYLE } from './markers';
 import { TravelCard } from './travel-card';
+import { emitPing, usePings } from './pings';
 import { download, exportMapFile, fileSafe, importMapFile } from './map-file';
 import { LiveStatus } from '@/features/campaigns/presence';
 import { activeLocale, useT } from '@/i18n/client';
@@ -81,6 +83,19 @@ export function MapPage({ campaignId }: { campaignId: string }) {
   const reveal = useMapCommand(campaignId, (input: { hexes: Axial[]; revealed: boolean }) =>
     orpc.map.setRevealed.call({ campaignId, ...input }),
   );
+  const moveToken = useMoveToken(campaignId);
+  const pings = usePings(campaignId);
+  const session = authClient.useSession();
+  const me = session.data?.user;
+  const sendPing = useCallback(
+    (x: number, y: number) => {
+      const pingId = crypto.randomUUID();
+      // Show it at once; the realtime echo carries the same id and is ignored.
+      if (me) emitPing({ pingId, campaignId, x, y, userId: me.id, name: me.name });
+      orpc.map.ping.call({ campaignId, pingId, x, y }).catch(() => undefined);
+    },
+    [campaignId, me],
+  );
 
   const settlementNames = useMemo(
     () => new Map((map.data?.settlements ?? []).map((s) => [s.id, s.name])),
@@ -107,7 +122,22 @@ export function MapPage({ campaignId }: { campaignId: string }) {
   const planned = isGm && data.party && selected ? planRoute(data.hexes, data.party, selected) : null;
   const plannedRoute = planned && data.party ? [data.party, ...planned.path] : [];
   const hex = selected ? (data.hexes.find((h) => h.q === selected.q && h.r === selected.r) ?? null) : null;
-  const commandError = add.error ?? reveal.error ?? marker.error ?? image.error ?? move.error;
+  const commandError =
+    add.error ?? reveal.error ?? marker.error ?? image.error ?? move.error ?? moveToken.error;
+  const tools = (
+    isGm
+      ? [
+          ['select', 'toolSelect'],
+          ['add', 'toolAdd'],
+          ['reveal', 'toolReveal'],
+          ['marker', 'toolMarker'],
+          ['ping', 'toolPing'],
+        ]
+      : [
+          ['select', 'toolSelect'],
+          ['ping', 'toolPing'],
+        ]
+  ) as ReadonlyArray<readonly [MapTool, 'toolSelect' | 'toolAdd' | 'toolReveal' | 'toolMarker' | 'toolPing']>;
 
   return (
     <div className="space-y-4">
@@ -141,20 +171,13 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                 </button>
               ))}
             </div>
-            {isGm && view === 'map' ? (
+            {view === 'map' ? (
               <div
                 role="radiogroup"
                 aria-label={t('tool')}
                 className="flex rounded-[var(--radius-card)] border border-rule"
               >
-                {(
-                  [
-                    ['select', 'toolSelect'],
-                    ['add', 'toolAdd'],
-                    ['reveal', 'toolReveal'],
-                    ['marker', 'toolMarker'],
-                  ] as const
-                ).map(([id, label]) => (
+                {tools.map(([id, label]) => (
                   <button
                     key={id}
                     type="button"
@@ -175,7 +198,9 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                   ? t('hintReveal')
                   : tool === 'marker' && isGm
                     ? t('hintMarker')
-                    : t('hintSelect')}
+                    : tool === 'ping'
+                      ? t('hintPing')
+                      : t('hintSelect')}
             </p>
             {isGm && view === 'map' && tool === 'marker' ? (
               <div role="radiogroup" aria-label={t('markerIcon')} className="flex gap-1">
@@ -312,6 +337,11 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                   const o = data.objects.find((obj) => obj.id === id);
                   if (o) move.mutate({ objectId: id, expectedVersion: o.version, x, y });
                 }}
+                tokens={data.tokens}
+                tokensDraggable
+                onMoveToken={(characterId, position) => moveToken.mutate({ characterId, position })}
+                pings={pings}
+                onPing={sendPing}
               />
             ) : (
               <HexList
@@ -346,6 +376,17 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                   <Legend />
                 </Card>
               )}
+              {data.tokens.length && !selectedObject ? (
+                <div className="mt-4">
+                  <MiceCard
+                    map={data}
+                    hex={hex}
+                    settlementNames={settlementNames}
+                    pending={moveToken.isPending}
+                    onMove={(characterId, position) => moveToken.mutate({ characterId, position })}
+                  />
+                </div>
+              ) : null}
               {/* Outside the inspector, which remounts when the hex's version changes (travel reveals hexes). */}
               {isGm && hex && !selectedObject ? (
                 <div className="mt-4">
@@ -357,6 +398,134 @@ export function MapPage({ campaignId }: { campaignId: string }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Moves a mouse token; the map redraws it at once and settles on the server's answer. */
+function useMoveToken(campaignId: string) {
+  const queryClient = useQueryClient();
+  const key = orpc.map.get.queryKey({ input: { campaignId } });
+  return useMutation({
+    mutationFn: (input: { characterId: string; position: { x: number; y: number } | null }) =>
+      orpc.map.moveToken.call({ campaignId, ...input }),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData<MapDto>(key, (m) =>
+        m
+          ? {
+              ...m,
+              tokens: m.tokens.map((tk) =>
+                tk.characterId === input.characterId ? { ...tk, position: input.position } : tk,
+              ),
+            }
+          : m,
+      );
+    },
+    onSuccess: (m) => queryClient.setQueryData(key, m),
+    onError: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/**
+ * Where each mouse is, and buttons to move them: the keyboard (and screen reader) way to do what dragging a
+ * token does on the canvas.
+ */
+function MiceCard({
+  map,
+  hex,
+  settlementNames,
+  pending,
+  onMove,
+}: {
+  map: MapDto;
+  hex: HexDto | null;
+  settlementNames: Map<string, string>;
+  pending: boolean;
+  onMove: (characterId: string, position: { x: number; y: number } | null) => void;
+}) {
+  const t = useT(mapMessages);
+  const hexOf = (tk: MapTokenDto): Axial | null =>
+    tk.position ? pixelToAxial(tk.position.x, tk.position.y, 1) : map.party;
+  const placeName = (tk: MapTokenDto) => {
+    if (!tk.position) return t('withParty');
+    const at = hexOf(tk)!;
+    const h = map.hexes.find((x) => x.q === at.q && x.r === at.r);
+    const name = h
+      ? hexLabel(h, h.settlementId ? (settlementNames.get(h.settlementId) ?? null) : null)
+      : null;
+    return t('onHex', { hex: name ?? `${at.q}, ${at.r}` });
+  };
+
+  if (!hex) {
+    return (
+      <Card>
+        <h2 className="font-heading text-lg">{t('mice')}</h2>
+        <ul className="mt-2 space-y-1 text-sm">
+          {map.tokens.map((tk) => (
+            <li key={tk.characterId}>
+              <span className="font-medium">{tk.name}</span>{' '}
+              <span className="text-ink-muted">{placeName(tk)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-ink-muted">{t('miceHint')}</p>
+      </Card>
+    );
+  }
+
+  const here = (tk: MapTokenDto) => {
+    const at = hexOf(tk);
+    return at !== null && at.q === hex.q && at.r === hex.r;
+  };
+  const centre = axialToPixel(hex, 1);
+  const spot = (i: number) => {
+    const angle = (i * Math.PI) / 3;
+    return { x: centre.x + Math.cos(angle) * 0.3, y: centre.y + Math.sin(angle) * 0.3 };
+  };
+  const present = map.tokens.filter(here);
+  const movable = map.tokens.filter((tk) => tk.canMove);
+  if (!present.length && !movable.length) return null;
+  return (
+    <Card>
+      <h2 className="font-heading text-lg">{t('miceHere')}</h2>
+      {present.length ? (
+        <p className="mt-1 text-sm">{present.map((tk) => tk.name).join(', ')}</p>
+      ) : (
+        <p className="mt-1 text-sm text-ink-muted">—</p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {movable.map((tk) =>
+          here(tk) ? (
+            tk.position ? (
+              <Button
+                key={tk.characterId}
+                variant="secondary"
+                className="px-3 py-1.5"
+                disabled={pending}
+                aria-label={t('rejoinNamed', { name: tk.name })}
+                onClick={() => onMove(tk.characterId, null)}
+              >
+                {movable.length > 1 ? t('rejoinNamed', { name: tk.name }) : t('rejoin')}
+              </Button>
+            ) : null
+          ) : (
+            <Button
+              key={tk.characterId}
+              variant="secondary"
+              className="px-3 py-1.5"
+              disabled={pending}
+              onClick={() =>
+                map.party && map.party.q === hex.q && map.party.r === hex.r
+                  ? onMove(tk.characterId, null)
+                  : onMove(tk.characterId, spot(map.tokens.indexOf(tk)))
+              }
+            >
+              {t('moveHere', { name: tk.name })}
+            </Button>
+          ),
+        )}
+      </div>
+    </Card>
   );
 }
 
@@ -1129,6 +1298,7 @@ function mapError(t: T, error: unknown): string {
         mb: MAP_QUOTAS.campaignImageBytes / 1024 / 1024,
       });
     if (rule === 'BAD_IMAGE') return t('badImage');
+    if (rule === 'OFF_MAP') return t('offMap');
   }
   if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT') return t('versionConflict');
   return errorMessage(error);

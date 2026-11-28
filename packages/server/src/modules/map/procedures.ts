@@ -47,6 +47,12 @@ export const mapProcedures = {
   deleteObject: authed.map.deleteObject.handler(({ context, input, errors }) =>
     run(errors, () => service.deleteObject(asAuthed(context), input)),
   ),
+  moveToken: authed.map.moveToken.handler(({ context, input, errors }) =>
+    run(errors, () => service.moveToken(asAuthed(context), input)),
+  ),
+  ping: authed.map.ping.handler(({ context, input, errors }) =>
+    run(errors, () => service.ping(asAuthed(context), input)),
+  ),
   exportMap: authed.map.exportMap.handler(({ context, input, errors }) =>
     run(errors, () => service.exportMap(asAuthed(context), input.campaignId)),
   ),

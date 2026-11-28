@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CampaignEventSchema } from '@mausritter/contracts';
 import { orpc } from '@/lib/orpc';
+import { emitPing } from '@/features/map/pings';
 
 /**
  * Subscribes to a campaign's notification stream and invalidates the affected queries
@@ -68,6 +69,9 @@ export function useCampaignEvents(campaignId: string, onDeleted?: () => void): {
           break;
         case 'map.updated':
           void queryClient.invalidateQueries({ queryKey: orpc.map.get.key(ref) });
+          break;
+        case 'map.ping':
+          emitPing(event);
           break;
         case 'log.appended':
           void queryClient.invalidateQueries({ queryKey: orpc.play.log.key(ref) });

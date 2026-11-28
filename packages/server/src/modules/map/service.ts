@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, ne, or } from 'drizzle-orm';
 import {
   cryptoRng,
   frontier,
@@ -23,11 +23,23 @@ import {
   type HexDto,
   type MapDto,
   type MapObjectDto,
+  type MapTokenDto,
   type SettlementDto,
 } from '@mausritter/contracts';
 import type { AuthedCtx } from '../../context';
 import type { Db, Tx } from '../../db/client';
-import { asset, campaign, character, hex, hexMap, mapObject, settlement } from '../../db/schema';
+import {
+  asset,
+  campaign,
+  character,
+  hex,
+  hexMap,
+  mapObject,
+  mapToken,
+  settlement,
+  user,
+} from '../../db/schema';
+import { portraitUrl } from '../characters/projections';
 import { canCharacter } from '../characters/policy';
 import { sniffImage } from '../../assets/image';
 import { assetUsage, deleteAsset, getAsset, putAsset } from '../../assets/store';
@@ -94,6 +106,7 @@ async function loadMap(ctx: AuthedCtx, campaignId: string, member: Member): Prom
       settlements: [],
       objects: [],
       party: null,
+      tokens: [],
     };
   const rows = await ctx.db
     .select()
@@ -105,6 +118,7 @@ async function loadMap(ctx: AuthedCtx, campaignId: string, member: Member): Prom
     : settlementIds.length
       ? await ctx.db.select().from(settlement).where(inArray(settlement.id, settlementIds))
       : [];
+  const party = await partyFor(ctx, campaignId, rows, isGm);
   return {
     role: member.role,
     exists: true,
@@ -112,7 +126,11 @@ async function loadMap(ctx: AuthedCtx, campaignId: string, member: Member): Prom
     hexes: rows.map((h) => toHexDto(h, isGm)),
     settlements: settlements.map((s) => toSettlementDto(s, isGm)),
     objects: await loadObjects(ctx.db, campaignId, map.id, isGm),
-    party: await partyFor(ctx, campaignId, rows, isGm),
+    party,
+    tokens: await loadTokens(ctx.db, campaignId, map.id, member, {
+      revealed: new Set(rows.filter((h) => h.revealed).map(hexKey)),
+      partyVisible: party !== null,
+    }),
   };
 }
 
@@ -188,6 +206,51 @@ async function loadObjects(
   const rows = await selectObjects(conn, mapId);
   const revealed = isGm ? null : await revealedKeys(conn, mapId);
   return rows.filter((r) => isGm || playerCanSee(r.obj, revealed!)).map((r) => toObjectDto(r, campaignId));
+}
+
+// ---------- Mouse tokens (docs/design/tabletop.md)
+
+/** Mice on the map: living mice of the campaign. Dead mice leave the map. */
+const onMap = (campaignId: string) =>
+  and(eq(character.campaignId, campaignId), eq(character.kind, 'mouse'), ne(character.status, 'dead'));
+
+/**
+ * Players see a mouse with the party only when they can see the party, and a mouse that split off only on a
+ * revealed hex, so a token never gives away a hidden hex.
+ */
+async function loadTokens(
+  conn: Db | Tx,
+  campaignId: string,
+  mapId: string,
+  member: Member,
+  seen: { revealed: Set<string>; partyVisible: boolean },
+): Promise<MapTokenDto[]> {
+  const isGm = can.editCampaign(member);
+  const rows = await conn
+    .select({
+      id: character.id,
+      name: character.name,
+      ownerUserId: character.ownerUserId,
+      campaignId: character.campaignId,
+      portraitAssetId: character.portraitAssetId,
+      x: mapToken.x,
+      y: mapToken.y,
+    })
+    .from(character)
+    .leftJoin(mapToken, and(eq(mapToken.characterId, character.id), eq(mapToken.mapId, mapId)))
+    .where(onMap(campaignId))
+    .orderBy(character.createdAt);
+  return rows
+    .filter((r) =>
+      isGm ? true : r.x === null || r.y === null ? seen.partyVisible : seen.revealed.has(hexAt(r.x, r.y)),
+    )
+    .map((r) => ({
+      characterId: r.id,
+      name: r.name,
+      portraitUrl: portraitUrl(r),
+      position: r.x === null || r.y === null ? null : { x: r.x, y: r.y },
+      canMove: canCharacter.edit(member, r),
+    }));
 }
 
 // ---------- Helpers
@@ -791,4 +854,111 @@ export function importMap(ctx: AuthedCtx, input: { campaignId: string; file: Map
       log: { type: 'map.imported', payload: { hexes: input.file.hexes.length, replaced: input.replace } },
     };
   });
+}
+
+// ---------- Mouse tokens and pings (docs/design/tabletop.md)
+
+/**
+ * Split a mouse off onto a hex, or send it back to the party (`position: null`). Its player or a GM may move it;
+ * players only onto revealed hexes, GMs onto any hex of the map. Token moves are not logged.
+ */
+export async function moveToken(
+  ctx: AuthedCtx,
+  input: { campaignId: string; characterId: string; position: { x: number; y: number } | null },
+): Promise<MapDto> {
+  const member = await requireMember(ctx, input.campaignId);
+  const isGm = can.editCampaign(member);
+  const audience = await ctx.db.transaction(async (tx): Promise<'all' | 'gm'> => {
+    const [mouse] = await tx
+      .select({ id: character.id, ownerUserId: character.ownerUserId })
+      .from(character)
+      .where(and(eq(character.id, input.characterId), onMap(input.campaignId)))
+      .limit(1)
+      .for('update');
+    if (!mouse) return fail('NOT_FOUND');
+    if (!canCharacter.edit(member, mouse)) fail('FORBIDDEN');
+    const [map] = await tx.select().from(hexMap).where(eq(hexMap.campaignId, input.campaignId)).limit(1);
+    if (!map) return fail('MAP_RULE', { rule: 'NO_MAP' });
+    const [prev] = await tx.select().from(mapToken).where(eq(mapToken.characterId, mouse.id)).limit(1);
+    const revealed = await revealedKeys(tx, map.id);
+    const wasSeen = !prev || revealed.has(hexAt(prev.x, prev.y));
+    if (input.position === null) {
+      await tx.delete(mapToken).where(eq(mapToken.characterId, mouse.id));
+      return 'all';
+    }
+    const { x, y } = input.position;
+    const target = pixelToAxial(x, y, 1);
+    const [onHex] = await tx
+      .select({ revealed: hex.revealed })
+      .from(hex)
+      .where(and(eq(hex.mapId, map.id), eq(hex.q, target.q), eq(hex.r, target.r)))
+      .limit(1);
+    // Players get the same answer for a hidden hex as for empty space, so they can't probe the fog.
+    if (!onHex || (!isGm && !onHex.revealed)) fail('MAP_RULE', { rule: 'OFF_MAP' });
+    await tx
+      .insert(mapToken)
+      .values({ characterId: mouse.id, mapId: map.id, x, y, updatedAt: ctx.now() })
+      .onConflictDoUpdate({
+        target: mapToken.characterId,
+        set: { mapId: map.id, x, y, updatedAt: ctx.now() },
+      });
+    // A move between hidden hexes is announced to GMs only.
+    return wasSeen || onHex!.revealed ? 'all' : 'gm';
+  });
+  await notify(ctx, input.campaignId, audience);
+  return loadMap(ctx, input.campaignId, member);
+}
+
+/** At most this many pings per member and campaign in the window; extra pings are dropped, not refused. */
+export const PING_LIMIT = { count: 5, windowMs: 3000 } as const;
+const recentPings = new Map<string, number[]>();
+
+function allowPing(key: string, now: number): boolean {
+  const recent = (recentPings.get(key) ?? []).filter((t) => now - t < PING_LIMIT.windowMs);
+  if (recent.length >= PING_LIMIT.count) {
+    recentPings.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  recentPings.set(key, recent);
+  if (recentPings.size > 5000) {
+    for (const [k, times] of recentPings)
+      if (times.every((t) => now - t >= PING_LIMIT.windowMs)) recentPings.delete(k);
+  }
+  return true;
+}
+
+/**
+ * A brief ripple on everyone's map; nothing is stored. A player's ping goes to everyone (players only know
+ * revealed hexes, so it can't give anything away). A GM's ping off the revealed map goes to GMs only.
+ */
+export async function ping(
+  ctx: AuthedCtx,
+  input: { campaignId: string; pingId: string; x: number; y: number },
+): Promise<{ delivered: boolean }> {
+  const member = await requireMember(ctx, input.campaignId);
+  if (!allowPing(`${input.campaignId}:${ctx.userId}`, ctx.now().getTime())) return { delivered: false };
+  const [map] = await ctx.db.select().from(hexMap).where(eq(hexMap.campaignId, input.campaignId)).limit(1);
+  if (!map) return { delivered: false };
+  let audience: 'all' | 'gm' = 'all';
+  if (can.editCampaign(member)) {
+    const target = pixelToAxial(input.x, input.y, 1);
+    const [onHex] = await ctx.db
+      .select({ revealed: hex.revealed })
+      .from(hex)
+      .where(and(eq(hex.mapId, map.id), eq(hex.q, target.q), eq(hex.r, target.r)))
+      .limit(1);
+    if (!onHex?.revealed) audience = 'gm';
+  }
+  const [me] = await ctx.db.select({ name: user.name }).from(user).where(eq(user.id, ctx.userId)).limit(1);
+  await notify(ctx, input.campaignId, audience, {
+    type: 'map.ping',
+    campaignId: input.campaignId,
+    pingId: input.pingId,
+    x: input.x,
+    y: input.y,
+    userId: ctx.userId,
+    name: me?.name ?? '',
+  });
+  return { delivered: true };
 }

@@ -77,6 +77,20 @@ export const MapObjectDto = z.object({
 });
 export type MapObjectDto = z.infer<typeof MapObjectDto>;
 
+/**
+ * A mouse on the map (docs/design/tabletop.md). `position` null means it travels with the party token.
+ * Players only receive tokens they could see: with a visible party, or split off onto a revealed hex.
+ */
+export const MapTokenDto = z.object({
+  characterId: z.uuid(),
+  name: z.string(),
+  portraitUrl: z.string().nullable(),
+  position: z.object({ x: z.number(), y: z.number() }).nullable(),
+  /** The viewer may move it: the mouse's player or a GM. */
+  canMove: z.boolean(),
+});
+export type MapTokenDto = z.infer<typeof MapTokenDto>;
+
 export const MapDto = z.object({
   role: MemberRoleSchema,
   exists: z.boolean(),
@@ -86,6 +100,7 @@ export const MapDto = z.object({
   objects: z.array(MapObjectDto),
   /** Where the party is; players only get it on a revealed hex. */
   party: z.object({ q: z.int(), r: z.int() }).nullable(),
+  tokens: z.array(MapTokenDto),
 });
 export type MapDto = z.infer<typeof MapDto>;
 
@@ -153,6 +168,20 @@ export const UpdateObjectInput = z.strictObject({
   width: z.number().min(0.5).max(20).optional(),
 });
 export const ObjectRefInput = z.strictObject({ campaignId: CampaignIdSchema, objectId: z.uuid() });
+/** Split a mouse off onto a hex (`position`), or send it back to the party (`null`). */
+export const MoveTokenInput = z.strictObject({
+  campaignId: CampaignIdSchema,
+  characterId: z.uuid(),
+  position: z.strictObject({ x: WorldCoord, y: WorldCoord }).nullable(),
+});
+/** A brief ripple on everyone's map; nothing is stored. `pingId` lets the sender ignore its own echo. */
+export const PingInput = z.strictObject({
+  campaignId: CampaignIdSchema,
+  pingId: z.uuid(),
+  x: WorldCoord,
+  y: WorldCoord,
+});
+export const PingResult = z.object({ delivered: z.boolean() });
 /** Replace = delete the current map (hexes, settlements, markers, images) before importing. */
 export const ImportMapInput = z.strictObject({
   campaignId: CampaignIdSchema,
@@ -173,7 +202,15 @@ const MAP_RULE = {
   status: 409,
   message: 'That map change is not possible',
   data: z.object({
-    rule: z.enum(['MAP_NOT_EMPTY', 'HEX_EXISTS', 'NOT_ADJACENT', 'NO_MAP', 'QUOTA_EXCEEDED', 'BAD_IMAGE']),
+    rule: z.enum([
+      'MAP_NOT_EMPTY',
+      'HEX_EXISTS',
+      'NOT_ADJACENT',
+      'NO_MAP',
+      'QUOTA_EXCEEDED',
+      'BAD_IMAGE',
+      'OFF_MAP',
+    ]),
   }),
 } as const;
 const read = { UNAUTHORIZED: errors.UNAUTHORIZED, NOT_FOUND: errors.NOT_FOUND } as const;
@@ -213,6 +250,11 @@ export const mapContract = {
     .input(UpdateObjectInput)
     .output(MapDto),
   deleteObject: oc.errors(write).input(ObjectRefInput).output(MapDto),
+  moveToken: oc
+    .errors({ ...write, MAP_RULE })
+    .input(MoveTokenInput)
+    .output(MapDto),
+  ping: oc.errors(read).input(PingInput).output(PingResult),
   /** B-060: the whole map as a version-1 file (GM only; includes GM notes). */
   exportMap: oc.errors(write).input(MapRefInput).output(MapFileSchema),
   importMap: oc

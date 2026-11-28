@@ -4,6 +4,8 @@ import { CampaignIdSchema } from './common';
 /**
  * Realtime events are notifications, not data (docs/rebuild/08 §3).
  * Clients react by invalidating queries and refetching through the authorised API.
+ * The one exception is `map.ping`: an ephemeral pointer that is never stored. It carries only a position
+ * and the pinging member's display name, and a GM's ping off the revealed map goes to GMs only.
  */
 export const CampaignEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('campaign.updated'), campaignId: CampaignIdSchema, version: z.int() }),
@@ -20,6 +22,15 @@ export const CampaignEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('presence.changed'), campaignId: CampaignIdSchema }),
   z.object({ type: z.literal('factions.changed'), campaignId: CampaignIdSchema }),
   z.object({ type: z.literal('log.appended'), campaignId: CampaignIdSchema, id: z.int() }),
+  z.object({
+    type: z.literal('map.ping'),
+    campaignId: CampaignIdSchema,
+    pingId: z.uuid(),
+    x: z.number(),
+    y: z.number(),
+    userId: z.string(),
+    name: z.string(),
+  }),
   z.object({
     type: z.literal('character.updated'),
     campaignId: CampaignIdSchema,

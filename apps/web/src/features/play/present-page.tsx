@@ -10,6 +10,7 @@ import { play } from '@/i18n/messages/play';
 import { game } from '@/i18n/messages/game';
 import { HexCanvas } from '@/features/map/hex-canvas';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
+import { usePings } from '@/features/map/pings';
 
 const noop = () => undefined;
 
@@ -29,6 +30,7 @@ export function PresentPage({ campaignId }: { campaignId: string }) {
   const log = useQuery(orpc.play.log.queryOptions({ input: { campaignId, limit: 20 } }));
   useCampaignEvents(campaignId);
   const [fullscreen, setFullscreen] = useState(false);
+  const allPings = usePings(campaignId);
 
   const view = useMemo(() => {
     const m = mapQ.data;
@@ -40,8 +42,16 @@ export function PresentPage({ campaignId }: { campaignId: string }) {
     );
     const partyHex = m.party && revealed.has(hexKey(m.party)) ? m.party : null;
     const names = new Map(m.settlements.map((s) => [s.id, s.name] as const));
-    return { hexes, objects, partyHex, names };
+    // Mice as players see them: with a visible party, or on a revealed hex. Nobody drags them here.
+    const tokens = m.tokens
+      .filter((tk) =>
+        tk.position ? revealed.has(hexKey(pixelToAxial(tk.position.x, tk.position.y, 1))) : partyHex !== null,
+      )
+      .map((tk) => ({ ...tk, canMove: false }));
+    return { hexes, objects, partyHex, names, revealed, tokens };
   }, [mapQ.data]);
+  // A GM's own pings off the revealed map reach a GM's screen; the shared screen leaves them out.
+  const pings = view ? allPings.filter((p) => view.revealed.has(hexKey(pixelToAxial(p.x, p.y, 1)))) : [];
 
   const mice = (party.data ?? []).filter((c) => c.kind === 'mouse');
   const entries = (log.data ?? []).filter((e) => !e.hidden).slice(0, 6);
@@ -90,6 +100,8 @@ export function PresentPage({ campaignId }: { campaignId: string }) {
               onMoveObject={noop}
               party={view.partyHex}
               route={[]}
+              tokens={view.tokens}
+              pings={pings}
             />
           ) : null}
         </div>

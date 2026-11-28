@@ -2,15 +2,16 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Circle, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
-import type Konva from 'konva';
-import type { HexDto, MapObjectDto } from '@mausritter/contracts';
+import Konva from 'konva';
+import type { HexDto, MapObjectDto, MapTokenDto } from '@mausritter/contracts';
 import { axialToPixel, frontier, hexCorners, hexKey, pixelToAxial, type Axial } from '@mausritter/rules';
 import { TERRAIN_STYLE, hexLabel } from './terrain';
 import { MARKER_STYLE } from './markers';
+import { PING_MS, pingColour, type ActivePing } from './pings';
 import { useT } from '@/i18n/client';
 import { map } from '@/i18n/messages/map';
 
-export type MapTool = 'select' | 'add' | 'reveal' | 'marker';
+export type MapTool = 'select' | 'add' | 'reveal' | 'marker' | 'ping';
 
 const SIZE = 48;
 const CORNERS = hexCorners(SIZE);
@@ -317,6 +318,170 @@ function MapObjectShape({
   );
 }
 
+const TOKEN_R = 11;
+const PARTY_Y = -SIZE * 0.15;
+
+/** Where each token is drawn, in world pixels: split-off mice where they stand, the rest ringed round the party. */
+function tokenSpots(tokens: MapTokenDto[], party: Axial | null) {
+  const withParty = tokens.filter((t) => !t.position);
+  const centre = party ? axialToPixel(party, SIZE) : null;
+  const spots = new Map<string, { x: number; y: number }>();
+  withParty.forEach((t, i) => {
+    if (!centre) return;
+    const angle = ((-90 + (i * 360) / Math.max(withParty.length, 1)) * Math.PI) / 180;
+    spots.set(t.characterId, {
+      x: centre.x + Math.cos(angle) * 29,
+      y: centre.y + PARTY_Y + Math.sin(angle) * 29,
+    });
+  });
+  for (const t of tokens)
+    if (t.position) spots.set(t.characterId, { x: t.position.x * SIZE, y: t.position.y * SIZE });
+  return spots;
+}
+
+function TokenShape({
+  token,
+  at,
+  image,
+  draggable,
+  showName,
+  font,
+  onDrop,
+}: {
+  token: MapTokenDto;
+  at: { x: number; y: number };
+  image: HTMLImageElement | undefined;
+  draggable: boolean;
+  showName: boolean;
+  font: string;
+  /** World position in hex units where the token was let go. */
+  onDrop: (x: number, y: number) => void;
+}) {
+  return (
+    <Group
+      x={at.x}
+      y={at.y}
+      draggable={draggable}
+      onDragStart={(e) => {
+        e.cancelBubble = true;
+        e.target.moveToTop();
+      }}
+      onDragEnd={(e) => {
+        e.cancelBubble = true;
+        const node = e.target;
+        const x = node.x() / SIZE;
+        const y = node.y() / SIZE;
+        // Snap back; the page draws it at the new spot once the move is accepted.
+        node.position(at);
+        onDrop(x, y);
+      }}
+      onMouseEnter={(e) => {
+        if (draggable) e.target.getStage()!.container().style.cursor = 'move';
+      }}
+      onMouseLeave={(e) => {
+        e.target.getStage()!.container().style.cursor = '';
+      }}
+    >
+      <Group clipFunc={(ctx) => ctx.arc(0, 0, TOKEN_R, 0, Math.PI * 2)}>
+        <Circle radius={TOKEN_R} fill="#f3dcbd" />
+        {image ? (
+          // Portraits are 4:5; show the upper part, where the face usually is.
+          <KonvaImage
+            image={image}
+            x={-TOKEN_R}
+            y={-TOKEN_R * 1.1}
+            width={TOKEN_R * 2}
+            height={TOKEN_R * 2.5}
+          />
+        ) : (
+          <Text
+            text={token.name.slice(0, 1).toUpperCase()}
+            x={-TOKEN_R}
+            y={-7}
+            width={TOKEN_R * 2}
+            align="center"
+            fontSize={14}
+            fontFamily={font}
+            fill="#1c1b21"
+          />
+        )}
+      </Group>
+      <Circle radius={TOKEN_R} stroke="#1c1b21" strokeWidth={2} />
+      {showName ? (
+        <Text
+          text={token.name}
+          x={-50}
+          y={TOKEN_R + 3}
+          width={100}
+          align="center"
+          fontSize={10}
+          fontStyle="bold"
+          fill="#1c1b21"
+          stroke="#fbfaf7"
+          strokeWidth={3}
+          fillAfterStrokeEnabled
+          listening={false}
+        />
+      ) : null}
+    </Group>
+  );
+}
+
+/** Two expanding rings and the pinger's name, the same size on screen at any zoom. */
+function PingRipple({ ping, scale }: { ping: ActivePing; scale: number }) {
+  const ringA = useRef<Konva.Circle>(null);
+  const ringB = useRef<Konva.Circle>(null);
+  const colour = pingColour(ping.userId);
+  useEffect(() => {
+    const a = ringA.current;
+    const b = ringB.current;
+    if (!a || !b) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      a.radius(22);
+      b.visible(false);
+      a.getLayer()?.batchDraw();
+      return;
+    }
+    const anim = new Konva.Animation(() => {
+      const t = Math.min(1, (performance.now() - ping.at) / PING_MS);
+      for (const [ring, offset] of [
+        [a, 0],
+        [b, 0.5],
+      ] as const) {
+        const p = (t * 2 + offset) % 1;
+        ring.radius(6 + p * 38);
+        ring.opacity((1 - p) * (1 - t * 0.6));
+      }
+    }, a.getLayer());
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [ping.at]);
+  return (
+    <Group x={ping.x * SIZE} y={ping.y * SIZE} scaleX={1 / scale} scaleY={1 / scale}>
+      <Circle ref={ringA} radius={6} stroke={colour} strokeWidth={4} />
+      <Circle ref={ringB} radius={6} stroke={colour} strokeWidth={3} />
+      <Circle radius={5} fill={colour} stroke="#fbfaf7" strokeWidth={1.5} />
+      {ping.name ? (
+        <Text
+          text={ping.name}
+          x={-70}
+          y={-34}
+          width={140}
+          align="center"
+          fontSize={13}
+          fontStyle="bold"
+          fill={colour}
+          stroke="#fbfaf7"
+          strokeWidth={3}
+          fillAfterStrokeEnabled
+        />
+      ) : null}
+    </Group>
+  );
+}
+
 export function HexCanvas({
   hexes,
   settlementNames,
@@ -334,6 +499,11 @@ export function HexCanvas({
   party,
   route,
   onExportReady,
+  tokens = [],
+  tokensDraggable = false,
+  onMoveToken,
+  pings = [],
+  onPing,
 }: {
   hexes: HexDto[];
   settlementNames: Map<string, string>;
@@ -357,6 +527,15 @@ export function HexCanvas({
   route: Axial[];
   /** Receives a function that renders the whole map to a PNG data URL (B-060). */
   onExportReady?: (exportPng: () => string | null) => void;
+  /** Mice on the map (docs/design/tabletop.md). */
+  tokens?: MapTokenDto[];
+  /** Let the viewer drag the tokens they may move (not on the shared screen). */
+  tokensDraggable?: boolean;
+  /** A mouse was dropped on a hex (`position`) or back on the party (`null`). */
+  onMoveToken?: (characterId: string, position: { x: number; y: number } | null) => void;
+  pings?: ActivePing[];
+  /** Ping tool or Alt-click: a position in hex units. */
+  onPing?: (x: number, y: number) => void;
 }) {
   const t = useT(map);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -381,7 +560,14 @@ export function HexCanvas({
   const brush = useRef<{ target: boolean; keys: Set<string> } | null>(null);
   const [brushView, setBrushView] = useState<{ target: boolean; keys: string[] } | null>(null);
   const tiles = useTileImages();
-  const imageUrls = useMemo(() => objects.flatMap((o) => (o.image ? [o.image.url] : [])), [objects]);
+  const imageUrls = useMemo(
+    () => [
+      ...objects.flatMap((o) => (o.image ? [o.image.url] : [])),
+      ...tokens.flatMap((tk) => (tk.portraitUrl ? [tk.portraitUrl] : [])),
+    ],
+    [objects, tokens],
+  );
+  const spots = useMemo(() => tokenSpots(tokens, party), [tokens, party]);
   const images = useLoadedImages(imageUrls);
 
   const byKey = useMemo(() => new Map(hexes.map((h) => [hexKey(h), h])), [hexes]);
@@ -486,7 +672,33 @@ export function HexCanvas({
       );
   };
 
-  const handleClick = () => {
+  const worldPointer = () => {
+    const stage = stageRef.current;
+    const pos = stage?.getPointerPosition();
+    if (!stage || !pos) return null;
+    return {
+      x: (pos.x - stage.x()) / stage.scaleX() / SIZE,
+      y: (pos.y - stage.y()) / stage.scaleY() / SIZE,
+    };
+  };
+
+  const dropToken = (token: MapTokenDto, x: number, y: number) => {
+    const h = pixelToAxial(x, y, 1);
+    const onParty = party && hexKey(party) === hexKey(h);
+    if (onParty) {
+      if (token.position) onMoveToken?.(token.characterId, null);
+      return;
+    }
+    // Only onto hexes this viewer can see (players receive revealed hexes only); otherwise it snaps back.
+    if (byKey.has(hexKey(h))) onMoveToken?.(token.characterId, { x, y });
+  };
+
+  const handleClick = (e?: Konva.KonvaEventObject<MouseEvent | TouchEvent | Event>) => {
+    if (onPing && (tool === 'ping' || (e?.evt as MouseEvent | undefined)?.altKey)) {
+      const p = worldPointer();
+      if (p) onPing(p.x, p.y);
+      return;
+    }
     if (tool === 'reveal') return;
     if (tool === 'marker' && isGm) {
       const stage = stageRef.current;
@@ -520,6 +732,9 @@ export function HexCanvas({
         className="absolute inset-0"
         style={{ cursor: tool === 'select' ? 'grab' : 'crosshair', touchAction: 'none' }}
       >
+        <p className="sr-only" aria-live="polite">
+          {pings.length ? t('pingFrom', { name: pings.at(-1)!.name }) : ''}
+        </p>
         {size.width > 0 ? (
           <Stage
             ref={stageRef}
@@ -690,6 +905,29 @@ export function HexCanvas({
                     );
                   })()
                 : null}
+            </Layer>
+            <Layer>
+              {tokens.map((tk) => {
+                const at = spots.get(tk.characterId);
+                if (!at) return null;
+                return (
+                  <TokenShape
+                    key={tk.characterId}
+                    token={tk}
+                    at={at}
+                    image={tk.portraitUrl ? images[tk.portraitUrl] : undefined}
+                    draggable={tokensDraggable && tk.canMove && tool === 'select'}
+                    showName={tk.position !== null && view.scale >= LABEL_MIN_SCALE}
+                    font={font}
+                    onDrop={(x, y) => dropToken(tk, x, y)}
+                  />
+                );
+              })}
+            </Layer>
+            <Layer listening={false}>
+              {pings.map((p) => (
+                <PingRipple key={p.pingId} ping={p} scale={view.scale} />
+              ))}
             </Layer>
           </Stage>
         ) : null}

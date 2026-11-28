@@ -186,6 +186,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-063 | P2 ✅ | Game sessions (numbered) + recap generated from the log | S | B-029 |
 | B-064 | P2 ✅ | No-login demo sandbox (built as a throwaway server account instead of an in-browser repository, [ADR 0013](../adr/0013-demo-sandbox.md)) | S | Phase 5 |
 | B-065 | P2 ✅ | Factions with goal progress tracks | S | B-052 |
+| B-066 | P2 ✅ | Tabletop: map pings and mouse tokens (split the party on the hex map) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-032, B-061 |
 | B-080 | P3 | Warbands (scale flag, battle rules, upkeep) | M | B-051 |
 | B-081 | P3 | Constructions calculator | S | — |
 | B-082 | P3 | Offline read-only PWA for sheets | M | B-027 |
