@@ -3,6 +3,9 @@ import { defineMessages } from '../core';
 /** The character sheet: scores, harm and healing, inventory grid, save prompts and the party card. */
 export const sheet = defineMessages(
   {
+    inlineHint: 'Click a number to change it.',
+    editValue: 'New value for {label}',
+    editValueOf: '{label}: {value}. Change',
     portraitAdd: 'Add a portrait',
     portraitChange: 'Change portrait',
     portraitRemove: 'Remove',
@@ -160,6 +163,9 @@ export const sheet = defineMessages(
   },
   {
     ru: {
+      inlineHint: 'Нажмите на число, чтобы изменить его.',
+      editValue: 'Новое значение: {label}',
+      editValueOf: '{label}: {value}. Изменить',
       portraitAdd: 'Добавить портрет',
       portraitChange: 'Сменить портрет',
       portraitRemove: 'Убрать',

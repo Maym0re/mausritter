@@ -1,4 +1,5 @@
 import { TURNS_PER_WATCH, readClock } from '@mausritter/rules';
+import { logT, type LogLocale, type LogMessageKey } from '../play/log-messages';
 
 /**
  * Builds a recap draft from a session's public log entries (B-063). Only entries everyone could already see are
@@ -6,7 +7,10 @@ import { TURNS_PER_WATCH, readClock } from '@mausritter/rules';
  */
 export type RecapEntry = { type: string; payload: Record<string, unknown>; title: string };
 
-const SECTIONS: Array<{ heading: string; pick: (e: RecapEntry) => boolean }> = [
+type Heading =
+  'Travel' | 'Weather' | 'Danger' | 'Magic' | 'Discoveries' | 'Encounters' | 'Hirelings' | 'New faces';
+
+const SECTIONS: Array<{ heading: Heading; pick: (e: RecapEntry) => boolean }> = [
   { heading: 'Travel', pick: (e) => e.type === 'travel' || e.type === 'forage' },
   { heading: 'Weather', pick: (e) => e.type === 'weather' },
   {
@@ -40,16 +44,17 @@ const SECTIONS: Array<{ heading: string; pick: (e: RecapEntry) => boolean }> = [
 ];
 
 /** The game time a session covered, e.g. "Day 1, Morning Watch → Day 2, Evening Watch (6 Watches)". */
-export function gameTimeSpan(startTurns: number, endTurns: number): string {
+export function gameTimeSpan(startTurns: number, endTurns: number, locale: LogLocale = 'en'): string {
+  const t = logT(locale);
   const a = readClock(startTurns);
   const b = readClock(endTurns);
   const watches = Math.floor((endTurns - startTurns) / TURNS_PER_WATCH);
-  const from = `Day ${a.day}, ${a.watchName} Watch`;
-  const to = `Day ${b.day}, ${b.watchName} Watch`;
-  if (endTurns === startTurns) return `${from} (no game time passed)`;
+  const from = t('spanPoint', { day: a.day, watch: t(`watch.${a.watchName}` as LogMessageKey) });
+  const to = t('spanPoint', { day: b.day, watch: t(`watch.${b.watchName}` as LogMessageKey) });
+  if (endTurns === startTurns) return t('spanNoTime', { from });
   const length =
-    watches >= 1 ? `${watches} Watch${watches === 1 ? '' : 'es'}` : `${endTurns - startTurns} Turns`;
-  return from === to ? `${from} (${length})` : `${from} → ${to} (${length})`;
+    watches >= 1 ? t('spanWatches', { count: watches }) : t('spanTurns', { count: endTurns - startTurns });
+  return from === to ? t('spanSame', { from, length }) : t('spanRange', { from, to, length });
 }
 
 export function buildRecap(input: {
@@ -58,27 +63,30 @@ export function buildRecap(input: {
   startTurns: number;
   endTurns: number;
   entries: readonly RecapEntry[];
+  /** Language of the headings and time line; entry titles come already written (listPublicLogBetween). */
+  locale?: LogLocale;
 }): string {
+  const t = logT(input.locale);
   const lines = [
-    `Session ${input.number}${input.title ? `: ${input.title}` : ''}`,
-    gameTimeSpan(input.startTurns, input.endTurns),
+    t('recapSession', { number: input.number, title: input.title ? `: ${input.title}` : '' }),
+    gameTimeSpan(input.startTurns, input.endTurns, input.locale),
   ];
   let any = false;
   for (const section of SECTIONS) {
     const titles = input.entries.filter(section.pick).map((e) => e.title);
     // Collapse immediate repeats ("Rat patrol 3" rolled twice in a row) into one line with a count.
     const items: string[] = [];
-    for (const t of titles) {
+    for (const title of titles) {
       const last = items.at(-1);
       const m = last?.match(/^(.*) \(×(\d+)\)$/);
-      if (last === t) items[items.length - 1] = `${t} (×2)`;
-      else if (m && m[1] === t) items[items.length - 1] = `${t} (×${Number(m[2]) + 1})`;
-      else items.push(t);
+      if (last === title) items[items.length - 1] = `${title} (×2)`;
+      else if (m && m[1] === title) items[items.length - 1] = `${title} (×${Number(m[2]) + 1})`;
+      else items.push(title);
     }
     if (!items.length) continue;
     any = true;
-    lines.push('', section.heading, ...items.map((t) => `- ${t}`));
+    lines.push('', t(`recap.${section.heading}`), ...items.map((item) => `- ${item}`));
   }
-  if (!any) lines.push('', 'Nothing was logged for everyone this session.');
+  if (!any) lines.push('', t('recapNothing'));
   return lines.join('\n');
 }

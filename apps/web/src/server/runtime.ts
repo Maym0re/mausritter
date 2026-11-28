@@ -9,6 +9,7 @@ import {
   type Ctx,
   type DbHandle,
 } from '@mausritter/server';
+import { LOCALE_COOKIE, pickLocale, type Locale } from '@/i18n/core';
 
 /**
  * Process-wide singletons for the Next.js server. The only file (besides route handlers)
@@ -57,7 +58,27 @@ export async function createContext(request: Request): Promise<Ctx> {
     realtime: runtime.realtime,
     now: () => new Date(),
     commandId: commandIdFrom(request.headers),
+    locale: localeFrom(request.headers),
   };
+}
+
+/** The reader's language for server-written text (log, recaps): same choice as the pages (src/i18n/server.ts). */
+function localeFrom(headers: Headers): Locale {
+  return pickLocale(cookieValue(headers.get('cookie'), LOCALE_COOKIE), headers.get('accept-language'));
+}
+
+function cookieValue(header: string | null, name: string): string | null {
+  for (const part of (header ?? '').split(';')) {
+    const eq = part.indexOf('=');
+    if (eq > 0 && part.slice(0, eq).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

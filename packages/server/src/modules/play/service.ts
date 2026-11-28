@@ -99,7 +99,7 @@ async function writeLog(
     }),
   );
   await notify(ctx, campaignId, { type: 'log.appended', campaignId, id }, hidden ? 'gm' : 'all');
-  const entry = await getLogEntry(ctx.db, id);
+  const entry = await getLogEntry(ctx.db, id, ctx.locale);
   return entry!;
 }
 
@@ -284,6 +284,7 @@ export async function getLog(ctx: AuthedCtx, input: { campaignId: string; before
     includeHidden: can.editCampaign(member),
     before: input.before,
     limit: input.limit,
+    locale: ctx.locale,
   });
 }
 

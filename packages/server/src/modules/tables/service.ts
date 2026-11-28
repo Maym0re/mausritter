@@ -177,5 +177,5 @@ export async function rollTable(
     }),
   );
   await notify(ctx, input.campaignId, { type: 'log.appended', campaignId: input.campaignId, id }, audience);
-  return { roll, entry, log: (await getLogEntry(ctx.db, id))! };
+  return { roll, entry, log: (await getLogEntry(ctx.db, id, ctx.locale))! };
 }

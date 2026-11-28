@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, inArray, lt } from 'drizzle-orm';
 import type { LogEntryDto } from '@mausritter/contracts';
 import type { Db, Tx } from '../../db/client';
 import { campaignLog, character, user } from '../../db/schema';
+import { localizeReading, logT, type LogLocale } from './log-messages';
 
 type Conn = Db | Tx;
 type LogRow = typeof campaignLog.$inferSelect;
@@ -43,14 +44,24 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   forage: 'clock',
 };
 
-const ATTR: Record<string, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
+const ATTRS = new Set(['str', 'dex', 'wil']);
+const REST_KINDS = new Set(['short', 'long', 'full']);
 
 type P = Record<string, unknown>;
 const num = (v: unknown) => (typeof v === 'number' ? v : null);
 const str = (v: unknown) => (typeof v === 'string' ? v : null);
 
-/** Turns a raw log row into a display line. Unknown payload shapes degrade to a generic line. */
-export function describe(row: LogRow, actorName: string | null, characterName: string | null): LogEntryDto {
+/**
+ * Turns a raw log row into a display line in the reader's language (wording in log-messages.ts). Unknown payload
+ * shapes degrade to a generic line.
+ */
+export function describe(
+  row: LogRow,
+  actorName: string | null,
+  characterName: string | null,
+  locale: LogLocale = 'en',
+): LogEntryDto {
+  const t = logT(locale);
   const p = row.payload as P;
   const base = {
     id: row.id,
@@ -62,55 +73,70 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
     result: null as number | null,
     tone: 'neutral' as LogEntryDto['tone'],
   };
-  const who = characterName ?? 'A mouse';
+  const who = characterName ?? t('aMouse');
+  const reading = localizeReading(str(p.reading), locale);
   switch (row.type) {
     case 'roll': {
       const dice = Array.isArray(p.dice) ? (p.dice as number[]) : [];
       return {
         ...base,
-        title: `${str(p.label) ?? 'Roll'}: ${str(p.notation) ?? ''}`,
+        title: t('rollTitle', { label: str(p.label) ?? t('rollLabel'), notation: str(p.notation) ?? '' }),
         result: num(p.total),
         detail: dice.length ? dice.join(', ') : null,
       };
     }
     case 'save': {
       const rolls = Array.isArray(p.rolls) ? (p.rolls as number[]) : [];
-      const mode =
-        p.mode === 'advantage' ? ' with Advantage' : p.mode === 'disadvantage' ? ' with Disadvantage' : '';
+      const attribute = String(p.attribute);
       return {
         ...base,
-        title: `${str(p.characterName) ?? who}: ${ATTR[String(p.attribute)] ?? ''} save${mode}${p.label ? ` (${String(p.label)})` : ''}`,
+        title: t('saveTitle', {
+          name: str(p.characterName) ?? who,
+          attr: ATTRS.has(attribute) ? t(`attr.${attribute as 'str'}`) : '',
+          mode:
+            p.mode === 'advantage'
+              ? t('saveAdvantage')
+              : p.mode === 'disadvantage'
+                ? t('saveDisadvantage')
+                : '',
+          label: p.label ? t('saveLabel', { label: String(p.label) }) : '',
+        }),
         result: num(p.used),
-        detail: `${rolls.join(' & ')} vs ${num(p.target) ?? '?'} → ${p.success ? 'success' : 'failure'}`,
+        detail: t('saveDetail', {
+          rolls: rolls.join(t('saveRollsJoin')),
+          target: num(p.target) ?? '?',
+          outcome: p.success ? t('success') : t('failure'),
+        }),
         tone: p.success ? 'good' : 'bad',
       };
     }
     case 'luck':
       return {
         ...base,
-        title: `${str(p.label) ?? 'Luck'} (${num(p.chance) ?? '?'}-in-6)`,
+        title: t('luckTitle', { label: str(p.label) ?? t('luckLabel'), chance: num(p.chance) ?? '?' }),
         result: num(p.roll),
-        detail: p.happens ? 'It happens' : 'It doesn’t happen',
+        detail: p.happens ? t('luckHappens') : t('luckNotHappens'),
         tone: p.happens ? 'good' : 'neutral',
       };
     case 'reaction':
       return {
         ...base,
-        title: `Reaction: ${str(p.label) ?? '?'}`,
+        title: t('reactionTitle', { label: str(p.label) ?? '?' }),
         result: num(p.roll),
         detail: str(p.prompt),
       };
     case 'encounter': {
       const result = str(p.result);
+      const hour = num(p.hour);
       const text =
         result === 'encounter'
-          ? `Encounter!${num(p.hour) ? ` In hour ${num(p.hour)}.` : ''}`
+          ? t('encounterYes', { hour: hour ? t('encounterHour', { hour }) : '' })
           : result === 'omen'
-            ? 'An omen — signs of an encounter'
-            : 'All quiet';
+            ? t('encounterOmen')
+            : t('encounterNone');
       return {
         ...base,
-        title: 'Encounter check',
+        title: t('encounterTitle'),
         result: num(p.roll),
         detail: text,
         tone: result === 'none' ? 'neutral' : 'bad',
@@ -119,24 +145,24 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
     case 'weather':
       return {
         ...base,
-        title: `Day ${num(p.day) ?? '?'}: ${str(p.text) ?? '?'}`,
+        title: t('weatherTitle', { day: num(p.day) ?? '?', text: str(p.text) ?? '?' }),
         result: num(p.roll),
-        detail: p.poor ? 'Poor weather: STR save per Watch of travel, or Exhausted' : null,
+        detail: p.poor ? t('weatherPoor') : null,
         tone: p.poor ? 'bad' : 'neutral',
       };
     case 'clock':
-      return { ...base, title: `Time passes: +${num(p.by) ?? '?'} Turns`, detail: str(p.reading) };
+      return { ...base, title: t('clockTitle', { count: num(p.by) ?? '?' }), detail: reading };
     case 'character.created':
-      return { ...base, title: `${str(p.name) ?? who} joins the party` };
+      return { ...base, title: t('joins', { name: str(p.name) ?? who }) };
     case 'character.damaged': {
       const total = (num(p.hpLost) ?? 0) + (num(p.strLost) ?? 0);
       const parts = [
-        num(p.prevented) ? `${num(p.prevented)} stopped by armour` : null,
-        num(p.strLost) ? `${num(p.strLost)} to STR` : null,
+        num(p.prevented) ? t('damageArmour', { count: num(p.prevented)! }) : null,
+        num(p.strLost) ? t('damageStr', { count: num(p.strLost)! }) : null,
       ].filter(Boolean);
       return {
         ...base,
-        title: p.died ? `${who} has died` : `${who} takes ${total} damage`,
+        title: p.died ? t('died', { who }) : t('takesDamage', { who, total }),
         detail: parts.join(', ') || null,
         tone: 'bad',
       };
@@ -144,39 +170,51 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
     case 'character.creature':
       return {
         ...base,
-        title: `${str(p.name) ?? 'A creature'} enters the fray (${str(p.kind) ?? 'creature'})`,
+        title: t('creatureEnters', {
+          name: str(p.name) ?? t('aCreature'),
+          kind: str(p.kind) ?? t('creatureKind'),
+        }),
       };
     case 'character.str-save':
       return {
         ...base,
         title: p.passed
-          ? `${who} passes the STR save`
+          ? t('strSavePassed', { who })
           : p.critical
-            ? `${who} fails the STR save — ${str(p.critical)}`
-            : `${who} fails the STR save — Injured`,
+            ? t('strSaveCritical', { who, critical: String(str(p.critical)) })
+            : t('strSaveInjured', { who }),
         tone: p.passed ? 'good' : 'bad',
       };
-    case 'character.rest':
+    case 'character.rest': {
+      const kind = str(p.kind);
       return {
         ...base,
-        title: `${who} takes a ${str(p.kind) ?? ''} rest`,
-        detail: num(p.restored) !== null ? `restored ${num(p.restored)}` : null,
+        title: t('restTitle', {
+          who,
+          kind: kind && REST_KINDS.has(kind) ? t(`rest.${kind as 'short'}`) : (kind ?? ''),
+        }),
+        detail: num(p.restored) !== null ? t('restRestored', { restored: num(p.restored)! }) : null,
         tone: 'good',
       };
+    }
     case 'character.cast': {
       const dice = Array.isArray(p.dice) ? (p.dice as number[]) : [];
       const sixes = num(p.sixes) ?? 0;
       const parts = [
-        dice.length ? `dice ${dice.join(', ')}` : null,
-        num(p.marked) ? `${num(p.marked)} usage marked` : null,
-        p.depleted ? 'spell depleted' : null,
-        sixes ? `miscast: ${num(p.wilLost) ?? 0} WIL damage` : null,
-        p.drained ? 'Drained' : null,
-        p.physical ? 'physical dice' : null,
+        dice.length ? t('castDice', { dice: dice.join(', ') }) : null,
+        num(p.marked) ? t('castMarked', { count: num(p.marked)! }) : null,
+        p.depleted ? t('castDepleted') : null,
+        sixes ? t('castMiscast', { wilLost: num(p.wilLost) ?? 0 }) : null,
+        p.drained ? t('castDrained') : null,
+        p.physical ? t('castPhysical') : null,
       ].filter(Boolean);
       return {
         ...base,
-        title: `${who} casts ${str(p.spellName) ?? 'a spell'} at power ${num(p.power) ?? '?'}`,
+        title: t('castTitle', {
+          who,
+          spell: str(p.spellName) ?? t('aSpell'),
+          power: num(p.power) ?? '?',
+        }),
         result: num(p.sum),
         detail: parts.join(' · ') || null,
         tone: sixes ? 'bad' : 'neutral',
@@ -185,31 +223,36 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
     case 'character.miscast-save':
       return {
         ...base,
-        title: p.passed
-          ? `${who} passes the WIL save after a miscast`
-          : `${who} fails the WIL save — Drained`,
+        title: p.passed ? t('miscastPassed', { who }) : t('miscastFailed', { who }),
         tone: p.passed ? 'good' : 'bad',
       };
     case 'character.spell-recharged':
-      return { ...base, title: `${who} recharges ${str(p.spellName) ?? 'a spell'}`, tone: 'good' };
+      return {
+        ...base,
+        title: t('recharges', { who, spell: str(p.spellName) ?? t('aSpell') }),
+        tone: 'good',
+      };
     case 'character.spell-found':
       return {
         ...base,
-        title: `${who} gains a spell: ${str(p.spellName) ?? '?'}`,
-        detail: num(p.roll) !== null ? `rolled ${num(p.roll)} on 2d8` : null,
+        title: t('spellFound', { who, spell: str(p.spellName) ?? '?' }),
+        detail: num(p.roll) !== null ? t('spellFoundRoll', { roll: num(p.roll)! }) : null,
       };
     case 'hireling.recruited': {
-      const type = str(p.typeName) ?? 'hirelings';
+      const type = str(p.typeName) ?? t('hirelingsFallback');
       const hired = num(p.hired) ?? 0;
       const how =
         p.method === 'pay'
-          ? `paid ${num(p.paid) ?? 20}p to ask around`
-          : `WIL save ${num(p.saveRoll) ?? '(physical)'}: ${p.success ? 'passed' : 'failed'}`;
+          ? t('recruitPaid', { paid: num(p.paid) ?? 20 })
+          : t('recruitSave', {
+              roll: num(p.saveRoll) ?? t('recruitPhysical'),
+              outcome: p.success ? t('passed') : t('failed'),
+            });
       return {
         ...base,
         title: p.success
-          ? `${who} finds ${num(p.available) ?? 0} × ${type} looking for work and hires ${hired}`
-          : `${who} finds no ${type} looking for work`,
+          ? t('recruitHired', { who, available: num(p.available) ?? 0, type, hired })
+          : t('recruitNone', { who, type }),
         result: num(p.available),
         detail: how,
         tone: hired ? 'good' : 'neutral',
@@ -218,51 +261,66 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
     case 'hireling.wages':
       return {
         ...base,
-        title: `${who} pays ${str(p.hirelingName) ?? 'a hireling'} ${num(p.paid) ?? 0}p in wages`,
-        detail: num(p.days) ? `${num(p.days)} day(s)` : null,
+        title: t('wagesTitle', { who, name: str(p.hirelingName) ?? t('aHireling'), paid: num(p.paid) ?? 0 }),
+        detail: num(p.days) ? t('wagesDays', { count: num(p.days)! }) : null,
       };
     case 'hireling.share':
       return {
         ...base,
-        title: `${who} gives ${str(p.hirelingName) ?? 'a hireling'} a ${num(p.paid) ?? 0}p share`,
-        detail: num(p.xp) ? `+${num(p.xp)} XP` : 'no XP (not above the daily wage)',
+        title: t('shareTitle', { who, name: str(p.hirelingName) ?? t('aHireling'), paid: num(p.paid) ?? 0 }),
+        detail: num(p.xp) ? t('shareXp', { xp: num(p.xp)! }) : t('shareNoXp'),
         tone: 'good',
       };
     case 'session.started':
       return {
         ...base,
-        title: `Session ${num(p.number) ?? '?'} begins${str(p.title) ? `: ${str(p.title)}` : ''}`,
+        title: t('sessionStarted', {
+          number: num(p.number) ?? '?',
+          title: str(p.title) ? t('sessionTitle', { title: str(p.title)! }) : '',
+        }),
       };
     case 'session.ended':
-      return { ...base, title: `Session ${num(p.number) ?? '?'} ends` };
+      return { ...base, title: t('sessionEnded', { number: num(p.number) ?? '?' }) };
     case 'map.imported':
       return {
         ...base,
-        title: `A map with ${num(p.hexes) ?? 0} hexes was imported${p.replaced ? ', replacing the old one' : ''}`,
+        title: t('mapImported', {
+          count: num(p.hexes) ?? 0,
+          replaced: p.replaced ? t('mapReplaced') : '',
+        }),
       };
     case 'note.shared':
-      return { ...base, title: `${actorName ?? 'Someone'} shares a note: ${str(p.title) ?? ''}` };
+      return {
+        ...base,
+        title: t('noteShared', { who: actorName ?? t('someone'), title: str(p.title) ?? '' }),
+      };
     case 'site.encounter':
       return {
         ...base,
-        title: `Encounter table — ${str(p.siteName) ?? 'site'}`,
+        title: t('siteEncounter', { site: str(p.siteName) ?? t('siteFallback') }),
         result: num(p.roll),
         detail: str(p.entry),
       };
     case 'faction.progress': {
       const marks = num(p.marks) ?? 0;
-      const goal = str(p.goalName) ?? 'its goal';
       return {
         ...base,
-        title: `${str(p.factionName) ?? 'A faction'} works towards “${goal}”`,
+        title: t('factionProgress', {
+          faction: str(p.factionName) ?? t('aFaction'),
+          goal: str(p.goalName) ?? t('itsGoal'),
+        }),
         result: num(p.total),
         tone: marks > 0 ? 'good' : 'neutral',
         detail: [
           `d6 ${num(p.roll) ?? '?'} +${num(p.bonus) ?? 0} −${num(p.penalty) ?? 0}`,
           marks > 0
-            ? `${marks} progress (${num(p.progress) ?? '?'}/${num(p.goalMarks) ?? '?'})`
-            : 'no progress',
-          p.completed === true ? 'goal complete: add a new resource' : null,
+            ? t('factionMarks', {
+                marks,
+                progress: num(p.progress) ?? '?',
+                goalMarks: num(p.goalMarks) ?? '?',
+              })
+            : t('factionNoProgress'),
+          p.completed === true ? t('factionComplete') : null,
         ]
           .filter(Boolean)
           .join(' · '),
@@ -270,13 +328,22 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
     }
     case 'faction.interference': {
       const amount = num(p.amount) ?? 0;
+      const names = {
+        faction: str(p.factionName) ?? t('aFactionLower'),
+        goal: str(p.goalName) ?? t('aGoal'),
+      };
       return {
         ...base,
-        title: `The mice ${amount > 0 ? 'help' : 'set back'} ${str(p.factionName) ?? 'a faction'}: “${str(p.goalName) ?? 'a goal'}”`,
+        title: amount > 0 ? t('factionHelp', names) : t('factionSetBack', names),
         detail: [
-          `${amount > 0 ? '+' : '−'}${Math.abs(amount)} progress (${num(p.progress) ?? '?'}/${num(p.goalMarks) ?? '?'})`,
+          t('factionInterference', {
+            sign: amount > 0 ? '+' : '−',
+            amount: Math.abs(amount),
+            progress: num(p.progress) ?? '?',
+            goalMarks: num(p.goalMarks) ?? '?',
+          }),
           str(p.note),
-          p.completed === true ? 'goal complete: add a new resource' : null,
+          p.completed === true ? t('factionComplete') : null,
         ]
           .filter(Boolean)
           .join(' · '),
@@ -285,44 +352,39 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
     case 'table.roll':
       return {
         ...base,
-        title: `${str(p.tableName) ?? 'Table'} (${str(p.die) ?? 'd6'})`,
+        title: `${str(p.tableName) ?? t('tableFallback')} (${str(p.die) ?? 'd6'})`,
         result: num(p.roll),
         detail: str(p.entry),
       };
     case 'generator':
-      return { ...base, title: str(p.title) ?? 'Generated', detail: str(p.summary) };
+      return { ...base, title: str(p.title) ?? t('generatedFallback'), detail: str(p.summary) };
     case 'travel': {
       const watches = num(p.watches) ?? 1;
       const saves = num(p.saves) ?? 0;
       return {
         ...base,
-        title: `The party travels to ${str(p.to) ?? 'a new hex'} (${watches} Watch${watches > 1 ? 'es' : ''}${p.difficult ? ', difficult terrain' : ''})`,
-        detail: [
-          str(p.reading),
-          saves ? `poor weather: ${saves} STR save${saves > 1 ? 's' : ''} each or Exhausted` : null,
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        title: t('travelTitle', {
+          to: str(p.to) ?? t('aNewHex'),
+          watches: t('travelWatches', { count: watches }),
+          difficult: p.difficult ? t('travelDifficult') : '',
+        }),
+        detail: [reading, saves ? t('travelSaves', { count: saves }) : null].filter(Boolean).join(' · '),
         tone: saves ? 'bad' : 'neutral',
       };
     }
-    case 'forage': {
-      const n = num(p.rations) ?? 0;
+    case 'forage':
       return {
         ...base,
-        title: `The party forages: ${n} use${n === 1 ? '' : 's'} of rations`,
-        detail: str(p.reading),
+        title: t('forageTitle', { count: num(p.rations) ?? 0 }),
+        detail: reading,
         tone: 'good',
       };
-    }
     case 'member.joined':
-      return { ...base, title: `${actorName ?? 'Someone'} joined the table` };
+      return { ...base, title: t('memberJoined', { who: actorName ?? t('someone') }) };
     case 'map.generated':
-      return { ...base, title: 'A new hexcrawl map was drawn' };
-    case 'map.revealed': {
-      const n = num(p.count) ?? 1;
-      return { ...base, title: `${n} ${n === 1 ? 'hex' : 'hexes'} revealed on the map` };
-    }
+      return { ...base, title: t('mapGenerated') };
+    case 'map.revealed':
+      return { ...base, title: t('mapRevealed', { count: num(p.count) ?? 1 }) };
     default:
       return { ...base, title: row.type };
   }
@@ -331,7 +393,7 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
 export async function listLog(
   db: Conn,
   campaignId: string,
-  opts: { includeHidden: boolean; before?: number; limit: number },
+  opts: { includeHidden: boolean; before?: number; limit: number; locale?: LogLocale },
 ): Promise<LogEntryDto[]> {
   const conditions = [eq(campaignLog.campaignId, campaignId), inArray(campaignLog.type, Object.keys(SHOWN))];
   if (!opts.includeHidden) conditions.push(eq(campaignLog.visibility, 'all'));
@@ -357,11 +419,11 @@ export async function listLog(
     for (const c of chars) names.set(c.id, c.name);
   }
   return rows.map((r) =>
-    describe(r.row, r.actorName, names.get(String((r.row.payload as P).characterId)) ?? null),
+    describe(r.row, r.actorName, names.get(String((r.row.payload as P).characterId)) ?? null, opts.locale),
   );
 }
 
-export async function getLogEntry(db: Conn, id: number): Promise<LogEntryDto | null> {
+export async function getLogEntry(db: Conn, id: number, locale?: LogLocale): Promise<LogEntryDto | null> {
   const rows = await db
     .select({ row: campaignLog, actorName: user.name })
     .from(campaignLog)
@@ -369,7 +431,7 @@ export async function getLogEntry(db: Conn, id: number): Promise<LogEntryDto | n
     .where(eq(campaignLog.id, id))
     .limit(1);
   const r = rows[0];
-  return r ? describe(r.row, r.actorName, null) : null;
+  return r ? describe(r.row, r.actorName, null, locale) : null;
 }
 
 /** Public log entries strictly between two log ids, oldest first, with display titles (for session recaps). */
@@ -378,6 +440,7 @@ export async function listPublicLogBetween(
   campaignId: string,
   afterId: number,
   beforeId: number,
+  locale?: LogLocale,
 ): Promise<Array<{ type: string; payload: Record<string, unknown>; title: string }>> {
   const rows = await db
     .select({ row: campaignLog, actorName: user.name })
@@ -408,6 +471,7 @@ export async function listPublicLogBetween(
   return rows.map((r) => ({
     type: r.row.type,
     payload: r.row.payload as Record<string, unknown>,
-    title: describe(r.row, r.actorName, names.get(String((r.row.payload as P).characterId)) ?? null).title,
+    title: describe(r.row, r.actorName, names.get(String((r.row.payload as P).characterId)) ?? null, locale)
+      .title,
   }));
 }

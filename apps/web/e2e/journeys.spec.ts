@@ -751,6 +751,12 @@ test('(u) look and feel: theme switch is remembered; the player adds and removes
   await player.reload();
   await expect(player.locator('html')).toHaveAttribute('data-theme', 'dark');
 
+  // Inline editing: click a number on the sheet, type, Enter.
+  await player.getByRole('button', { name: /^Pips: \d+\. Change$/ }).click();
+  await player.getByRole('spinbutton', { name: 'New value for Pips' }).fill('17');
+  await player.keyboard.press('Enter');
+  await expect(player.getByRole('button', { name: 'Pips: 17. Change' })).toBeVisible();
+
   // Portrait: any picture is cropped and re-encoded in the browser, then shown on the sheet.
   await player.getByLabel('Add a portrait').setInputFiles('public/images/hexes/hex-forest.webp');
   const img = player.getByRole('img', { name: 'Portrait of Bramble' });

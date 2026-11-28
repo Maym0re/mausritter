@@ -391,6 +391,19 @@ function Scores({
     }),
   );
 
+  // Inline edits send only the value that changed; the version check catches edits made elsewhere meanwhile.
+  const inline = useMutation(orpc.character.setStats.mutationOptions({ onSuccess: onSaved, onError }));
+  const ref = { campaignId: sheet.campaignId, characterId: sheet.id, expectedVersion: sheet.version };
+  const commitAttr = (a: (typeof ATTRIBUTES)[number], value: number) =>
+    inline.mutate({
+      ...ref,
+      attributes: {
+        ...s.attributes,
+        [a]: { current: Math.min(value, s.attributes[a].max), max: s.attributes[a].max },
+      },
+    });
+  const editable = sheet.canEdit && !inline.isPending;
+
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -475,7 +488,12 @@ function Scores({
         <div className="grid grid-cols-3 gap-2">
           {ATTRIBUTES.map((a) => (
             <div key={a} className="space-y-1">
-              <ScoreBox label={tg(`${a}Long`)} current={s.attributes[a].current} max={s.attributes[a].max} />
+              <ScoreBox
+                label={tg(`${a}Long`)}
+                current={s.attributes[a].current}
+                max={s.attributes[a].max}
+                onCommit={editable ? (v) => commitAttr(a, v) : undefined}
+              />
               {sheet.canEdit ? (
                 <Button
                   variant="secondary"
@@ -497,8 +515,21 @@ function Scores({
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <ScoreBox label={tg('hp')} current={s.hp.current} max={s.hp.max} />
-          <ScoreBox label={t('pipsLabel')} current={s.pips} />
+          <ScoreBox
+            label={tg('hp')}
+            current={s.hp.current}
+            max={s.hp.max}
+            onCommit={
+              editable
+                ? (v) => inline.mutate({ ...ref, hp: { current: Math.min(v, s.hp.max), max: s.hp.max } })
+                : undefined
+            }
+          />
+          <ScoreBox
+            label={t('pipsLabel')}
+            current={s.pips}
+            onCommit={editable ? (v) => inline.mutate({ ...ref, pips: v }) : undefined}
+          />
           <ScoreBox
             label={tg('level')}
             current={s.level}
@@ -507,6 +538,7 @@ function Scores({
           <ScoreBox
             label={tg('xp')}
             current={s.xp}
+            onCommit={editable ? (v) => inline.mutate({ ...ref, xp: v }) : undefined}
             hint={sheet.derived.nextLevelXp ? t('nextLevelXp', { xp: sheet.derived.nextLevelXp }) : undefined}
           />
         </div>
@@ -516,7 +548,9 @@ function Scores({
           {saveRoll.data.title}: {saveRoll.data.detail}
         </p>
       ) : null}
-      <p className="mt-2 text-xs text-ink-muted">{t('savesHint')}</p>
+      <p className="mt-2 text-xs text-ink-muted">
+        {t('savesHint')} {sheet.canEdit ? t('inlineHint') : null}
+      </p>
     </section>
   );
 }
@@ -526,20 +560,62 @@ function ScoreBox({
   current,
   max,
   hint,
+  onCommit,
 }: {
   label: string;
   current: number;
   max?: number;
   hint?: string;
+  /** When set, the value can be edited in place: click, type, Enter (Escape cancels). */
+  onCommit?: (value: number) => void;
 }) {
+  const t = useT(sheetMessages);
+  const [editing, setEditing] = useState(false);
   const low = max !== undefined && current < max;
+  const commit = (raw: string) => {
+    setEditing(false);
+    const value = Math.max(0, Math.trunc(Number(raw)));
+    if (Number.isFinite(value) && value !== current) onCommit?.(value);
+  };
+  const value = (
+    <>
+      {current}
+      {max !== undefined ? <span className="text-base font-normal text-ink-muted">/{max}</span> : null}
+    </>
+  );
   return (
     <div className="border border-rule-strong/70 px-2 py-1.5 text-center">
       <div className="truncate font-heading text-xs font-bold tracking-wide text-ink-muted">{label}</div>
-      <div className={`text-3xl font-medium leading-tight tabular-nums ${low ? 'text-danger' : ''}`}>
-        {current}
-        {max !== undefined ? <span className="text-base font-normal text-ink-muted">/{max}</span> : null}
-      </div>
+      {editing ? (
+        <input
+          type="number"
+          min={0}
+          max={max}
+          defaultValue={current}
+          autoFocus
+          aria-label={t('editValue', { label })}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={(e) => commit(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') setEditing(false);
+          }}
+          className="w-full bg-transparent text-center text-3xl font-medium leading-tight tabular-nums outline-none"
+        />
+      ) : onCommit ? (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          aria-label={t('editValueOf', { label, value: max !== undefined ? `${current}/${max}` : current })}
+          className={`w-full cursor-text text-3xl font-medium leading-tight tabular-nums hover:bg-paper-sunken ${low ? 'text-danger' : ''}`}
+        >
+          {value}
+        </button>
+      ) : (
+        <div className={`text-3xl font-medium leading-tight tabular-nums ${low ? 'text-danger' : ''}`}>
+          {value}
+        </div>
+      )}
       {hint ? <div className="truncate text-[11px] text-ink-muted">{hint}</div> : null}
     </div>
   );

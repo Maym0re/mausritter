@@ -174,6 +174,6 @@ export async function rollGenerator(
     title,
     lines,
     text,
-    log: (await getLogEntry(ctx.db, id))!,
+    log: (await getLogEntry(ctx.db, id, ctx.locale))!,
   };
 }

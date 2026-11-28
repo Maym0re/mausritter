@@ -235,7 +235,7 @@ export async function advanceFaction(
     goalId: result.goalId,
     roll: result.roll,
     completed: result.completed,
-    log: (await getLogEntry(ctx.db, result.logId))!,
+    log: (await getLogEntry(ctx.db, result.logId, ctx.locale))!,
   };
 }
 
@@ -265,6 +265,6 @@ export async function interfere(
   return {
     faction: toDto(result.row),
     completed: result.completed,
-    log: (await getLogEntry(ctx.db, result.logId))!,
+    log: (await getLogEntry(ctx.db, result.logId, ctx.locale))!,
   };
 }

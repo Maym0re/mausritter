@@ -11,6 +11,8 @@ export type Ctx = {
   readonly now: () => Date;
   /** From the `x-command-id` header: lets a retried command replay its first result (see middleware/idempotency). */
   readonly commandId?: string | null;
+  /** The reader's language for text the server writes (campaign log, recaps). English when undefined. */
+  readonly locale?: 'en' | 'ru';
 };
 
 export type AuthedCtx = Ctx & { readonly userId: string };

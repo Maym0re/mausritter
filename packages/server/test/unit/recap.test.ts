@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TURNS_PER_WATCH } from '@mausritter/rules';
-import { buildRecap } from '../../src/modules/sessions/recap';
+import { buildRecap, gameTimeSpan } from '../../src/modules/sessions/recap';
 
 describe('session recap draft (B-063)', () => {
   it('summarises the game time and groups log lines into sections', () => {
@@ -51,5 +51,28 @@ describe('session recap draft (B-063)', () => {
     expect(buildRecap({ number: 2, title: '', startTurns: 0, endTurns: 3, entries: [] }).split('\n')[1]).toBe(
       'Day 1, Morning Watch (3 Turns)',
     );
+  });
+
+  it('writes headings and the time line in Russian, with Russian plural forms', () => {
+    expect(gameTimeSpan(0, 2, 'ru')).toBe('День 1, утренняя вахта (2 хода)');
+    expect(gameTimeSpan(0, 21, 'ru')).toBe('День 1, утренняя вахта (21 ход)');
+    expect(gameTimeSpan(0, 5 * TURNS_PER_WATCH, 'ru')).toBe(
+      'День 1, утренняя вахта → День 2, дневная вахта (5 вахт)',
+    );
+    expect(
+      buildRecap({
+        number: 4,
+        title: 'Мельница',
+        startTurns: 0,
+        endTurns: 0,
+        entries: [{ type: 'weather', payload: {}, title: 'День 1: Drizzle' }],
+        locale: 'ru',
+      }),
+    ).toBe(
+      'Сессия 4: Мельница\nДень 1, утренняя вахта (игровое время не прошло)\n\nПогода\n- День 1: Drizzle',
+    );
+    expect(
+      buildRecap({ number: 5, title: '', startTurns: 0, endTurns: 0, entries: [], locale: 'ru' }),
+    ).toMatch(/\n\nВ этой сессии в общий журнал ничего не попало\.$/);
   });
 });

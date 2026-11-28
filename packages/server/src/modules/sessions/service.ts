@@ -6,6 +6,7 @@ import { gameSession } from '../../db/schema';
 import { fail } from '../../errors';
 import { appendLog, findMember, lockCampaign } from '../campaigns/repo';
 import { listPublicLogBetween } from '../play/log';
+import type { LogLocale } from '../play/log-messages';
 import { buildRecap, gameTimeSpan } from './recap';
 import type { Member } from '../campaigns/policy';
 
@@ -30,12 +31,12 @@ async function notify(ctx: AuthedCtx, campaignId: string, event: CampaignEvent) 
   }
 }
 
-function gameTime(row: Row): string | null {
-  return row.endTurns === null ? null : gameTimeSpan(row.startTurns, row.endTurns);
+function gameTime(row: Row, locale: LogLocale | undefined): string | null {
+  return row.endTurns === null ? null : gameTimeSpan(row.startTurns, row.endTurns, locale);
 }
 
 /** Players see the session list; a recap only once the GM shares it. */
-function toDto(row: Row, member: Member): SessionDto {
+function toDto(row: Row, member: Member, locale?: LogLocale): SessionDto {
   const isGm = member.role === 'gm';
   return {
     id: row.id,
@@ -43,21 +44,23 @@ function toDto(row: Row, member: Member): SessionDto {
     title: row.title,
     startedAt: row.startedAt.toISOString(),
     endedAt: row.endedAt?.toISOString() ?? null,
-    gameTime: gameTime(row),
+    gameTime: gameTime(row, locale),
     recap: isGm || row.shared ? row.recap : null,
     shared: row.shared,
     version: row.version,
   };
 }
 
-async function draftRecap(conn: Conn, row: Row): Promise<string> {
-  const entries = await listPublicLogBetween(conn, row.campaignId, row.startLogId, row.endLogId!);
+/** Written in the language of the GM who ends the session (or rewrites the draft); the GM edits it before sharing. */
+async function draftRecap(conn: Conn, row: Row, locale: LogLocale | undefined): Promise<string> {
+  const entries = await listPublicLogBetween(conn, row.campaignId, row.startLogId, row.endLogId!, locale);
   return buildRecap({
     number: row.number,
     title: row.title,
     startTurns: row.startTurns,
     endTurns: row.endTurns!,
     entries,
+    locale,
   });
 }
 
@@ -68,7 +71,7 @@ export async function listSessions(ctx: AuthedCtx, input: { campaignId: string }
     .from(gameSession)
     .where(eq(gameSession.campaignId, input.campaignId))
     .orderBy(desc(gameSession.number));
-  return rows.map((r) => toDto(r, member));
+  return rows.map((r) => toDto(r, member, ctx.locale));
 }
 
 export async function startSession(
@@ -112,7 +115,7 @@ export async function startSession(
   });
   await notify(ctx, input.campaignId, { type: 'sessions.changed', campaignId: input.campaignId });
   await notify(ctx, input.campaignId, { type: 'log.appended', campaignId: input.campaignId, id: logId });
-  return toDto(row, member);
+  return toDto(row, member, ctx.locale);
 }
 
 export async function endSession(ctx: AuthedCtx, input: { campaignId: string }): Promise<SessionDto> {
@@ -141,7 +144,7 @@ export async function endSession(ctx: AuthedCtx, input: { campaignId: string }):
         endedAt: now,
         endLogId: logId,
         endTurns: current.elapsedTurns,
-        recap: await draftRecap(tx, ended),
+        recap: await draftRecap(tx, ended, ctx.locale),
         version: open.version + 1,
       })
       .where(eq(gameSession.id, open.id))
@@ -150,7 +153,7 @@ export async function endSession(ctx: AuthedCtx, input: { campaignId: string }):
   });
   await notify(ctx, input.campaignId, { type: 'sessions.changed', campaignId: input.campaignId });
   await notify(ctx, input.campaignId, { type: 'log.appended', campaignId: input.campaignId, id: logId });
-  return toDto(row, member);
+  return toDto(row, member, ctx.locale);
 }
 
 async function changeSession(
@@ -180,7 +183,7 @@ async function changeSession(
     return { row: row!, member };
   });
   await notify(ctx, input.campaignId, { type: 'sessions.changed', campaignId: input.campaignId });
-  return toDto(row, member);
+  return toDto(row, member, ctx.locale);
 }
 
 export function updateSession(
@@ -204,6 +207,6 @@ export function updateSession(
 export function regenerateRecap(ctx: AuthedCtx, input: { campaignId: string; sessionId: string }) {
   return changeSession(ctx, input, undefined, async (row, tx) => {
     if (row.endLogId === null) fail('SESSION_RULE', { rule: 'NOT_ENDED' });
-    return { recap: await draftRecap(tx, row) };
+    return { recap: await draftRecap(tx, row, ctx.locale) };
   });
 }
