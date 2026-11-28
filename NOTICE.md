@@ -16,11 +16,13 @@ The Russian interface text was written for this app. Its game terms (attribute, 
 
 ## Assets
 
-| Asset                          | Location                                           | Provenance                                                                                                     |
-| ------------------------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Hex tiles, title banner pieces | `apps/web/public/images/hexes`                     | Carried over from the previous app. **Provenance to be confirmed (open question Q-L1)** before public release. |
-| Map pins                       | `apps/web/public/images/pointers`                  | Same as above.                                                                                                 |
-| 3D dice assets                 | `apps/web/public/dice-assets`                      | From `@3d-dice/dice-box` (MIT); confirm theme asset licence before redistributing a modified theme.            |
-| Fonts                          | IM Fell English SC, Alegreya Sans via Google Fonts | SIL Open Font License                                                                                          |
+| Asset                           | Location                                                                        | Provenance                                                                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hex tiles                       | `apps/web/public/images/hexes/hex-*.webp`                                       | Carried over from the previous app. **Provenance to be confirmed (open question Q-L1)** before public release.                                                                |
+| Ribbon label pieces             | `apps/web/public/images/hexes/hex-title-*.webp`                                 | Made by the project owner for the previous app.                                                                                                                               |
+| Landing illustration (6 layers) | `apps/web/public/images/parallax/Mouse1–6.png`                                  | Original artwork made for the project by the owner's family; copied unchanged from the previous app with the owner's permission. Not licensed for reuse outside this project. |
+| Map pins                        | `apps/web/public/images/pointers`                                               | Same as above.                                                                                                                                                                |
+| 3D dice assets                  | `apps/web/public/dice-assets`                                                   | From `@3d-dice/dice-box` (MIT); confirm theme asset licence before redistributing a modified theme.                                                                           |
+| Fonts                           | Pirata One, Alegreya SC, Alegreya Sans (Google Fonts, self-hosted by next/font) | SIL Open Font License 1.1                                                                                                                                                     |
 
-The parallax and demo artwork from the previous app was intentionally not carried over (provenance unknown).
+The demo images from the previous app were not carried over (provenance unknown).
