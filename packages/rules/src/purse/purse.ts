@@ -6,7 +6,7 @@ import { err, ok, type Result } from '../result';
  * PURSE-1  a mouse can't spend, give or deposit more pips than it carries
  * ADV-4    spending pips selflessly on the community: 1 XP per 10 pips (SRD "Advancement")
  * BANK-1   pips can be stored in a bank in a mouse settlement (SRD "Banking")
- * BANK-2   retrieving stored pips costs a fee of 1% of their value (SRD "Banking"; rounding Unverified)
+ * BANK-2   retrieving stored pips costs a fee of 1% of their value (SRD "Banking"; rounding is a table ruling)
  */
 
 export type PurseError =
@@ -33,7 +33,7 @@ export const selflessXp = (pips: number) => Math.floor(Math.max(0, pips) / 10);
 
 /**
  * BANK-2: the fee for retrieving `amount` pips, 1% of the value. The SRD doesn't say how to round; the app
- * rounds to the nearest pip, halves up (Unverified, see docs/rules/purse.md).
+ * rounds to the nearest pip, halves up: a table ruling by the owner (docs/rules/purse.md).
  */
 export const bankFee = (amount: number) => Math.round(Math.max(0, amount) / 100);
 
