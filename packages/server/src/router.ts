@@ -13,6 +13,7 @@ import { sessionsProcedures } from './modules/sessions/procedures';
 import { presenceProcedures } from './modules/presence/procedures';
 import { factionsProcedures } from './modules/factions/procedures';
 import { cardsProcedures } from './modules/cards/procedures';
+import { purseProcedures } from './modules/purse/procedures';
 
 const meProcedures = {
   get: authed.me.get.handler(async ({ context, errors }) => {
@@ -46,6 +47,7 @@ export const router = pub.router({
   presence: presenceProcedures,
   factions: factionsProcedures,
   cards: cardsProcedures,
+  purse: purseProcedures,
 });
 
 export type Router = typeof router;

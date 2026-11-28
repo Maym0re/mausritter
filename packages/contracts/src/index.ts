@@ -10,6 +10,7 @@ import { sessionsContract } from './sessions';
 import { presenceContract } from './presence';
 import { factionsContract } from './factions';
 import { cardsContract } from './cards';
+import { purseContract } from './purse';
 
 export * from './common';
 export * from './campaign';
@@ -26,6 +27,7 @@ export * from './sessions';
 export * from './presence';
 export * from './factions';
 export * from './cards';
+export * from './purse';
 export { ROOM_TYPES_LIST } from './sites-constants';
 export * from './events';
 
@@ -44,5 +46,6 @@ export const contract = {
   presence: presenceContract,
   factions: factionsContract,
   cards: cardsContract,
+  purse: purseContract,
 };
 export type Contract = typeof contract;

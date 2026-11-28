@@ -30,6 +30,7 @@ import { EmployerHirelingsCard, HirelingCard, layoutForKind } from './hirelings'
 import { CreaturePanel } from './creatures';
 import { LiveStatus } from '@/features/campaigns/presence';
 import { Portrait } from './portrait';
+import { PurseCard } from './purse-card';
 import { useT } from '@/i18n/client';
 import type { Translator } from '@/i18n/core';
 import { common as commonMessages } from '@/i18n/messages/common';
@@ -352,6 +353,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
           )}
         </div>
         <div className="space-y-5">
+          <PurseCard campaignId={campaignId} characterId={characterId} />
           <Notes sheet={sheet} onSaved={apply} onError={onError} />
           {canEdit ? (
             <div className="flex justify-end">

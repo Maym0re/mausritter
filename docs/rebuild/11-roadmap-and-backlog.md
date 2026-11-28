@@ -196,7 +196,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-081 | P3 | Constructions calculator | S | — |
 | B-082 | P3 | Offline read-only PWA for sheets | M | B-027 |
 | B-083 | P3 | Per-player hex visibility | M | B-033 |
-| B-084 | P3 | Banking ledger and pip purse management | S | B-027 |
+| B-084 | P3 ✅ | Banking ledger and pip purse management: a ledger of every pip change, gifts, community spending (ADV-4) and settlement banks with the 1% fee (BANK-1/2), see [rules](../rules/purse.md). Items in banks not modelled yet | S | B-027 |
 | B-085 | P3 | Discord webhook/bot for the roll log | M | B-029 |
 | B-086 | P3 | Dungeon/adventure-site room map editor | XL | B-054 |
 | B-087 | P3 | Public read-only campaign/map share links | S | B-033 |

@@ -12,6 +12,7 @@ export type AppErrorCode =
   | 'RULE_VIOLATION'
   | 'BAD_NOTATION'
   | 'MAP_RULE'
+  | 'PURSE_RULE'
   | 'NOTE_RULE'
   | 'SITE_RULE'
   | 'TABLE_RULE'

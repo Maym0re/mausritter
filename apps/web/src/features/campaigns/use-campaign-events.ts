@@ -50,6 +50,7 @@ export function useCampaignEvents(campaignId: string, onDeleted?: () => void): {
           void queryClient.invalidateQueries({
             queryKey: orpc.character.get.key({ input: { campaignId, characterId: event.characterId } }),
           });
+          void queryClient.invalidateQueries({ queryKey: orpc.purse.key() });
           void queryClient.invalidateQueries({ queryKey: orpc.character.list.key() });
           break;
         case 'play.updated':

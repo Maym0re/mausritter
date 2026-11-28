@@ -28,6 +28,12 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'hireling.recruited': 'character',
   'hireling.wages': 'character',
   'hireling.share': 'character',
+  'pips.earned': 'character',
+  'pips.spent': 'character',
+  'pips.given': 'character',
+  'pips.selfless': 'character',
+  'pips.deposited': 'character',
+  'pips.withdrawn': 'character',
   'member.joined': 'table',
   'map.generated': 'table',
   'map.revealed': 'table',
@@ -271,6 +277,44 @@ export function describe(
         title: t('shareTitle', { who, name: str(p.hirelingName) ?? t('aHireling'), paid: num(p.paid) ?? 0 }),
         detail: num(p.xp) ? t('shareXp', { xp: num(p.xp)! }) : t('shareNoXp'),
         tone: 'good',
+      };
+    case 'pips.earned':
+    case 'pips.spent':
+      return {
+        ...base,
+        title: t(row.type === 'pips.earned' ? 'pipsEarned' : 'pipsSpent', {
+          who,
+          amount: num(p.amount) ?? 0,
+        }),
+        detail: str(p.note) || null,
+        tone: row.type === 'pips.earned' ? 'good' : 'neutral',
+      };
+    case 'pips.given':
+      return {
+        ...base,
+        title: t('pipsGiven', { who, name: str(p.toName) ?? t('aCharacter'), amount: num(p.amount) ?? 0 }),
+        detail: str(p.note) || null,
+      };
+    case 'pips.selfless':
+      return {
+        ...base,
+        title: t('pipsSelfless', { who, amount: num(p.amount) ?? 0 }),
+        detail:
+          [num(p.xp) ? t('pipsSelflessXp', { xp: num(p.xp)! }) : null, str(p.note) || null]
+            .filter(Boolean)
+            .join(' · ') || null,
+        tone: 'good',
+      };
+    case 'pips.deposited':
+      return {
+        ...base,
+        title: t('pipsDeposited', { who, amount: num(p.amount) ?? 0, bank: str(p.bank) ?? t('aBank') }),
+      };
+    case 'pips.withdrawn':
+      return {
+        ...base,
+        title: t('pipsWithdrawn', { who, amount: num(p.amount) ?? 0, bank: str(p.bank) ?? t('aBank') }),
+        detail: num(p.fee) ? t('pipsFee', { fee: num(p.fee)! }) : null,
       };
     case 'session.started':
       return {

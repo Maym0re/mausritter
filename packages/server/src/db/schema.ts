@@ -269,6 +269,66 @@ export const character = pgTable(
   ],
 );
 
+/**
+ * A mouse's savings in a settlement's bank (docs/rules/purse.md, BANK-1). `label` keeps the settlement's name, so
+ * the account survives the settlement being removed (e.g. when the map is replaced).
+ */
+export const bankAccount = pgTable(
+  'bank_account',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    characterId: uuid('character_id')
+      .notNull()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    settlementId: uuid('settlement_id').references((): AnyPgColumn => settlement.id, {
+      onDelete: 'set null',
+    }),
+    label: text('label').notNull(),
+    pips: integer('pips').notNull().default(0),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('bank_account_settlement_idx').on(t.characterId, t.settlementId),
+    check('bank_account_pips', sql`${t.pips} >= 0`),
+  ],
+);
+
+/** One line of a character's pip ledger: every change to its purse or bank, with the balance after it. */
+export const pipEntry = pgTable(
+  'pip_entry',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    characterId: uuid('character_id')
+      .notNull()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    /** Change to the purse (negative when pips leave it). */
+    delta: integer('delta').notNull(),
+    purseAfter: integer('purse_after').notNull(),
+    /** Change to a bank account, for deposits and withdrawals. */
+    bankDelta: integer('bank_delta').notNull().default(0),
+    bankAccountId: uuid('bank_account_id').references(() => bankAccount.id, { onDelete: 'set null' }),
+    /** The bank's name when it happened, so the line reads the same if the account goes. */
+    bankLabel: text('bank_label'),
+    fee: integer('fee').notNull().default(0),
+    xp: integer('xp').notNull().default(0),
+    otherCharacterId: uuid('other_character_id').references((): AnyPgColumn => character.id, {
+      onDelete: 'set null',
+    }),
+    otherName: text('other_name'),
+    note: text('note').notNull().default(''),
+    actorUserId: text('actor_user_id').references(() => user.id, { onDelete: 'set null' }),
+    at: ts('at').notNull(),
+  },
+  (t) => [index('pip_entry_character_idx').on(t.characterId, t.id)],
+);
+
 /** One hexcrawl map per campaign (MVP). */
 export const hexMap = pgTable('hex_map', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -706,6 +766,8 @@ export const schema = {
   campaignInvite,
   campaignLog,
   character,
+  bankAccount,
+  pipEntry,
   hexMap,
   hex,
   settlement,

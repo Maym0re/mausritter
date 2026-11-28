@@ -1,4 +1,5 @@
 import { and, asc, eq } from 'drizzle-orm';
+import { recordPips } from '../purse/ledger';
 import { InventoryDocumentSchema, type MouseState, type MouseStatus } from '@mausritter/rules';
 import type { Db, Tx } from '../../db/client';
 import { character, user } from '../../db/schema';
@@ -80,7 +81,19 @@ export async function listCharacters(db: Conn, campaignId: string): Promise<Char
 
 export async function insertCharacter(tx: Tx, values: typeof character.$inferInsert): Promise<CharacterRow> {
   const rows = await tx.insert(character).values(values).returning();
-  return rows[0]!;
+  const row = rows[0]!;
+  // The ledger starts with the pips the character was made with (docs/rules/purse.md).
+  if (row.pips > 0)
+    await recordPips(tx, {
+      campaignId: row.campaignId,
+      characterId: row.id,
+      kind: 'start',
+      delta: row.pips,
+      purseAfter: row.pips,
+      actorUserId: null,
+      at: row.createdAt,
+    });
+  return row;
 }
 
 export async function updateCharacter(

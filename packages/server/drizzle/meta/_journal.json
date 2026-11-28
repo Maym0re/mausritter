@@ -162,6 +162,20 @@
       "when": 1795897575352,
       "tag": "0022_asset_tombstone_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795898704728,
+      "tag": "0023_pip_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795899065562,
+      "tag": "0024_pip_ledger_backfill",
+      "breakpoints": true
     }
   ]
 }

@@ -53,6 +53,7 @@ import type { Member } from '../campaigns/policy';
 import { canCharacter } from './policy';
 import { layoutFor, toSheetDto, toSummaryDto } from './projections';
 import * as repo from './repo';
+import { recordPips } from '../purse/ledger';
 
 type Ref = { campaignId: string; characterId: string };
 
@@ -136,6 +137,17 @@ async function mutate<X>(
       version: row.version + 1,
       updatedAt: now,
     });
+    // Pips edited directly on the sheet still show in the ledger, so it always adds up to the purse.
+    if (updated.pips !== row.pips)
+      await recordPips(tx, {
+        campaignId: ref.campaignId,
+        characterId: row.id,
+        kind: 'adjust',
+        delta: updated.pips - row.pips,
+        purseAfter: updated.pips,
+        actorUserId: ctx.userId,
+        at: now,
+      });
     const logId = await appendLog(tx, {
       campaignId: ref.campaignId,
       actorUserId: ctx.userId,
@@ -632,6 +644,16 @@ export async function recruitHirelings(
       version: employer.version + 1,
       updatedAt: now,
     });
+    if (updated.pips !== employer.pips)
+      await recordPips(tx, {
+        campaignId: input.campaignId,
+        characterId: employer.id,
+        kind: 'recruit',
+        delta: updated.pips - employer.pips,
+        purseAfter: updated.pips,
+        actorUserId: ctx.userId,
+        at: now,
+      });
     const hired: { id: string; name: string }[] = [];
     for (const name of hirelingNames(outcome.type, outcome.hired)) {
       const row = await repo.insertCharacter(tx, {
@@ -731,6 +753,31 @@ async function employerPays(
         })
       : hireling;
     const entry = log(change.paid, change.xp, hireling.name);
+    const kind = entry.type === 'hireling.wages' ? 'wages' : 'share';
+    await recordPips(tx, {
+      campaignId: ref.campaignId,
+      characterId: employer.id,
+      kind,
+      delta: updatedEmployer.pips - employer.pips,
+      purseAfter: updatedEmployer.pips,
+      otherCharacterId: hireling.id,
+      otherName: hireling.name,
+      actorUserId: ctx.userId,
+      at: now,
+    });
+    if (change.hireling && updatedHireling.pips !== hireling.pips)
+      await recordPips(tx, {
+        campaignId: ref.campaignId,
+        characterId: hireling.id,
+        kind: 'share-received',
+        delta: updatedHireling.pips - hireling.pips,
+        purseAfter: updatedHireling.pips,
+        xp: change.xp,
+        otherCharacterId: employer.id,
+        otherName: employer.name,
+        actorUserId: ctx.userId,
+        at: now,
+      });
     const logId = await appendLog(tx, {
       campaignId: ref.campaignId,
       actorUserId: ctx.userId,

@@ -904,3 +904,27 @@ test('(y) fog and pings on a place: players get only the fogged picture; a playe
   await player.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.4);
   await expect(gm.getByText('Pip pinged the map')).toBeAttached();
 });
+
+test('(z) pip purse: the player records earnings and community spending; the ledger and the log follow', async () => {
+  await player.goto(`/c/${campaignId}/m/${characterId}`);
+  const purse = player.getByRole('region', { name: 'Pip purse' });
+  const ledger = purse.getByRole('list', { name: 'Ledger' });
+
+  await purse.getByRole('radio', { name: 'Earn' }).click();
+  await purse.getByLabel('Pips', { exact: true }).fill('40');
+  await purse.getByLabel('Note (optional)').fill('Cheese bounty');
+  await purse.getByRole('button', { name: 'Record' }).click();
+  await expect(ledger.getByRole('listitem').first()).toContainText('Earned');
+  await expect(ledger.getByRole('listitem').first()).toContainText('Cheese bounty');
+
+  // ADV-4: 1 XP per 10 pips spent on the community.
+  await purse.getByRole('radio', { name: 'For the community' }).click();
+  await purse.getByLabel('Pips', { exact: true }).fill('20');
+  await expect(purse.getByText('Earns 2 XP')).toBeVisible();
+  await purse.getByRole('button', { name: 'Record' }).click();
+  await expect(ledger.getByRole('listitem').first()).toContainText('For the community · +2 XP');
+
+  const log = await rpc<Array<{ title: string }>>(gm, 'play/log', { campaignId });
+  expect(log.some((e) => e.title === 'Bramble gains 40p')).toBe(true);
+  expect(log.some((e) => e.title === 'Bramble spends 20p on the community')).toBe(true);
+});
