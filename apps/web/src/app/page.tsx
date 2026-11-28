@@ -16,7 +16,16 @@ const features = [
   },
 ];
 
-export default function HomePage() {
+const DEMO_MESSAGES: Record<string, string> = {
+  address:
+    'Several demos were started from your network in the last hour. Try again later, or create an account.',
+  busy: 'Lots of people are trying the demo right now. Try again in a little while, or create an account.',
+  error: 'The demo could not be started. Try again in a moment.',
+};
+
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ demo?: string }> }) {
+  const { demo } = await searchParams;
+  const demoMessage = demo ? DEMO_MESSAGES[demo] : undefined;
   return (
     <div className="space-y-12">
       <section className="space-y-4 pt-6 text-center">
@@ -35,7 +44,23 @@ export default function HomePage() {
           >
             Create an account
           </Link>
+          <form method="post" action="/api/demo">
+            <button
+              type="submit"
+              className="rounded-[var(--radius-card)] border border-rule bg-paper-raised px-5 py-2.5 font-medium hover:bg-paper-sunken"
+            >
+              Try the demo
+            </button>
+          </form>
         </div>
+        <p className="text-sm text-ink-muted">
+          The demo needs no account: you’re the GM of a ready-made campaign for 24 hours.
+        </p>
+        {demoMessage ? (
+          <p role="alert" className="text-sm text-warn">
+            {demoMessage}
+          </p>
+        ) : null}
       </section>
       <section className="grid gap-4 sm:grid-cols-3">
         {features.map((f) => (

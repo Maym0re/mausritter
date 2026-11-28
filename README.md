@@ -13,6 +13,7 @@ Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps 
 - Live updates (server-sent events) with polling fallback
 - Magic: spell tablets on the sheet with their SRD effect and recharge text; cast from a paw at a chosen power (server dice or your physical dice), charges marked on 4–6, miscast WIL damage with a WIL save prompt and Drained, recharge, and spells added by choice or rolled as loot (2d8)
 - Hirelings: recruit by paying 20p or a WIL save, with SRD availability dice and stats; each hireling gets its own 6-slot sheet linked to its employer, with wages, a share of treasure (XP above the daily wage) and a morale check; party lists group hirelings under their mouse
+- Demo: “Try the demo” on the home page signs a visitor in to a throwaway account as the GM of a ready-made campaign (map, a mouse, factions, a table, a handout), deleted after 24 hours
 - Presence: the page header shows who else is online in the campaign and where (table, map, a sheet…); commands retried after a dropped connection run only once
 - Factions (GM): the hexcrawl's major powers with resources and goals, started from the SRD examples or written from scratch; the between-session progress roll, the mice's help or interference, and a prompt for a new resource when a goal completes
 - Sessions: numbered sessions started and ended by the GM, with a recap draft written from the public log, edited and shared with players

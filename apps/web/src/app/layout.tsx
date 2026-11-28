@@ -4,6 +4,7 @@ import { Alegreya_Sans, IM_Fell_English_SC } from 'next/font/google';
 import { APP_NAME, APP_TAGLINE } from '@/lib/brand';
 import { Providers } from './providers';
 import { AccountMenu } from './account-menu';
+import { DemoBanner } from './demo-banner';
 import './globals.css';
 
 const fell = IM_Fell_English_SC({ weight: '400', subsets: ['latin'], variable: '--font-fell' });
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <AccountMenu />
             </div>
           </header>
+          <DemoBanner />
           <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
           <footer className="border-t border-rule px-4 py-6 text-xs leading-relaxed text-ink-muted">
             <div className="mx-auto max-w-5xl space-y-1">

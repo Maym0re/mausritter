@@ -686,3 +686,33 @@ test('(r) factions: start from an SRD example, roll progress between sessions, a
   const gmLog = await rpc<Array<{ title: string; hidden: boolean }>>(gm, 'play/log', { campaignId });
   expect(gmLog.find((e) => e.title.includes('Rat bandits works towards'))).toMatchObject({ hidden: true });
 });
+
+test('(s) demo: a visitor without an account starts the demo and is the GM of a ready-made campaign', async ({
+  browser,
+}) => {
+  const context = await browser.newContext();
+  const visitor = await context.newPage();
+  await visitor.goto('/');
+  await visitor.getByRole('button', { name: 'Try the demo' }).click();
+  await expect(visitor).toHaveURL(/\/c\/[0-9a-f-]{36}\/table$/);
+  const demoUrl = visitor.url();
+  await expect(visitor.getByRole('note', { name: 'Demo' })).toContainText('deleted on');
+  await expect(visitor.getByRole('heading', { level: 1 })).toContainText('Demo: Bramblewick');
+  await expect(visitor.getByText('Bramble', { exact: true }).first()).toBeVisible();
+
+  await visitor.getByRole('link', { name: 'Factions' }).click();
+  await expect(visitor.getByRole('article', { name: 'Rat bandits' })).toBeVisible();
+
+  // Starting again while signed in to the demo returns to the same campaign instead of making another.
+  await visitor.goto('/');
+  await visitor.getByRole('button', { name: 'Try the demo' }).click();
+  await expect(visitor).toHaveURL(demoUrl);
+
+  // Cross-site posts are refused.
+  const forged = await visitor.request.post('/api/demo', {
+    headers: { origin: 'https://evil.example' },
+    maxRedirects: 0,
+  });
+  expect(forged.status()).toBe(403);
+  await context.close();
+});
