@@ -471,6 +471,28 @@ export const gameSession = pgTable(
   ],
 );
 
+// ---------- Demo sandbox (ADR 0013)
+
+/** Throwaway demo accounts: purged with the campaigns they created once `expiresAt` has passed. */
+export const demoAccount = pgTable(
+  'demo_account',
+  {
+    userId: text('user_id')
+      .primaryKey()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** The demo GM's campaign; null for the demo player. */
+    campaignId: uuid('campaign_id').references(() => campaign.id, { onDelete: 'set null' }),
+    /** Salted SHA-256 of the visitor's IP address, for the per-address limit; null for the demo player. */
+    ipHash: text('ip_hash'),
+    expiresAt: ts('expires_at').notNull(),
+    createdAt: ts('created_at').notNull(),
+  },
+  (t) => [
+    index('demo_account_expires_idx').on(t.expiresAt),
+    index('demo_account_ip_idx').on(t.ipHash, t.createdAt),
+  ],
+);
+
 // ---------- Factions (docs/rules/factions.md), GM only
 
 export const faction = pgTable(
@@ -602,5 +624,6 @@ export const schema = {
   presence,
   commandReceipt,
   faction,
+  demoAccount,
 };
 export type Schema = typeof schema;

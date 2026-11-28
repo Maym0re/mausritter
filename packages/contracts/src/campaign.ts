@@ -71,7 +71,12 @@ export const InvitePreviewDto = z.object({
 });
 export type InvitePreviewDto = z.infer<typeof InvitePreviewDto>;
 
-export const MeDto = z.object({ userId: UserIdSchema, displayName: z.string() });
+export const MeDto = z.object({
+  userId: UserIdSchema,
+  displayName: z.string(),
+  /** Set while signed in to a throwaway demo account (ADR 0013). */
+  demoExpiresAt: z.iso.datetime({ offset: true }).nullable(),
+});
 
 // ---------- Inputs (strict, intent-shaped)
 

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { user } from './db/schema';
+import { demoAccount, user } from './db/schema';
 import { authed, pub } from './orpc';
 import { campaignProcedures, inviteProcedures } from './modules/campaigns/procedures';
 import { characterProcedures } from './modules/characters/procedures';
@@ -16,12 +16,17 @@ import { factionsProcedures } from './modules/factions/procedures';
 const meProcedures = {
   get: authed.me.get.handler(async ({ context, errors }) => {
     const rows = await context.db
-      .select({ name: user.name })
+      .select({ name: user.name, demoExpiresAt: demoAccount.expiresAt })
       .from(user)
+      .leftJoin(demoAccount, eq(demoAccount.userId, user.id))
       .where(eq(user.id, context.userId))
       .limit(1);
     if (!rows[0]) throw errors.UNAUTHORIZED();
-    return { userId: context.userId, displayName: rows[0].name };
+    return {
+      userId: context.userId,
+      displayName: rows[0].name,
+      demoExpiresAt: rows[0].demoExpiresAt?.toISOString() ?? null,
+    };
   }),
 };
 
