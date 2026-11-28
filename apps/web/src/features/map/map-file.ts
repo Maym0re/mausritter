@@ -1,6 +1,9 @@
 import { ORPCError } from '@orpc/client';
 import type { MapDto } from '@mausritter/contracts';
 import { orpc } from '@/lib/orpc';
+import { activeLocale } from '@/i18n/client';
+import { translator } from '@/i18n/core';
+import { map } from '@/i18n/messages/map';
 
 /** Save a Blob or data URL as a download. */
 export function download(name: string, data: Blob | string) {
@@ -31,13 +34,12 @@ export async function exportMapFile(campaignId: string, campaignName: string) {
 
 /** B-060: read a map file and import it, replacing the current map when there is one (after the caller confirms). */
 export async function importMapFile(campaignId: string, picked: File, replace: boolean): Promise<MapDto> {
+  const t = translator(map, activeLocale());
   let parsed: unknown;
   try {
     parsed = JSON.parse(await picked.text());
   } catch (error) {
-    throw new Error('That file is not JSON. Choose a .hexmap.json file exported from a map.', {
-      cause: error,
-    });
+    throw new Error(t('notJson'), { cause: error });
   }
   try {
     return await orpc.map.importMap.call({ campaignId, file: parsed as never, replace });
@@ -45,7 +47,7 @@ export async function importMapFile(campaignId: string, picked: File, replace: b
     if (error instanceof ORPCError && error.code === 'BAD_REQUEST') {
       const issue = (error.data as { issues?: Array<{ message?: string }> } | undefined)?.issues?.[0]
         ?.message;
-      throw new Error(`That is not a valid map file${issue ? `: ${issue}` : ''}.`, { cause: error });
+      throw new Error(issue ? t('invalidFileIssue', { issue }) : t('invalidFile'), { cause: error });
     }
     throw error;
   }

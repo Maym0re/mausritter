@@ -6,6 +6,8 @@ import type { LogEntryDto } from '@mausritter/contracts';
 import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Input } from '@/shared/ui';
+import { useLocale, useT } from '@/i18n/client';
+import { play } from '@/i18n/messages/play';
 
 const KIND_ICON: Record<LogEntryDto['kind'], string> = {
   roll: '🎲',
@@ -32,16 +34,18 @@ export function LogFeed({
   limit?: number;
 }) {
   const log = useQuery(orpc.play.log.queryOptions({ input: { campaignId, limit } }));
+  const t = useT(play);
+  const locale = useLocale();
   return (
     <Card>
-      <h2 className="mb-3 font-display text-xl">Dice & log</h2>
+      <h2 className="mb-3 font-display text-xl">{t('diceAndLog')}</h2>
       <RollBar campaignId={campaignId} isGm={isGm} />
       <ErrorText>{log.isError ? errorMessage(log.error) : null}</ErrorText>
-      {log.data?.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing rolled yet.</p> : null}
+      {log.data?.length === 0 ? <p className="mt-3 text-sm text-ink-muted">{t('nothingRolled')}</p> : null}
       <ol
         className="mt-3 max-h-[28rem] space-y-1 overflow-y-auto pr-1"
         aria-live="polite"
-        aria-label="Campaign log"
+        aria-label={t('campaignLog')}
       >
         {log.data?.map((e) => (
           <li key={e.id} className="flex items-start gap-2 rounded px-1 py-1 text-sm odd:bg-paper-sunken/50">
@@ -53,13 +57,13 @@ export function LogFeed({
               {e.hidden ? (
                 <>
                   {' '}
-                  <Badge tone="gm">GM only</Badge>
+                  <Badge tone="gm">{t('gmOnly')}</Badge>
                 </>
               ) : null}
               {e.detail ? <span className="block text-xs text-ink-muted">{e.detail}</span> : null}
               <span className="block text-[10px] text-ink-muted">
                 {e.actorName ?? '—'} ·{' '}
-                {new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {new Date(e.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
               </span>
             </span>
             {e.result !== null ? (
@@ -82,6 +86,7 @@ function RollBar({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: orpc.play.log.key({ input: { campaignId } }) });
   const roll = useMutation(orpc.play.roll.mutationOptions({ onSuccess: refresh }));
+  const t = useT(play);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -105,15 +110,15 @@ function RollBar({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label="Dice"
+          aria-label={t('dice')}
           value={notation}
           onChange={(e) => setNotation(e.target.value)}
           className="w-24"
           maxLength={20}
         />
         <Input
-          aria-label="What for"
-          placeholder="what for? (optional)"
+          aria-label={t('whatFor')}
+          placeholder={t('whatForPlaceholder')}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           className="w-40 flex-1"
@@ -121,11 +126,12 @@ function RollBar({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
         />
         {isGm ? (
           <label className="flex items-center gap-1 text-xs text-ink-muted">
-            <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> hidden
+            <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />{' '}
+            {t('hidden')}
           </label>
         ) : null}
         <Button type="submit" busy={roll.isPending}>
-          Roll
+          {t('roll')}
         </Button>
       </div>
       <ErrorText>{roll.isError ? errorMessage(roll.error) : null}</ErrorText>

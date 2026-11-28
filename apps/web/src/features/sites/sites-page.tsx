@@ -8,9 +8,14 @@ import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Button, Card, ErrorText, Field, Input, PageTitle } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
+import { useT } from '@/i18n/client';
+import { common } from '@/i18n/messages/common';
+import { sites as sitesMessages } from '@/i18n/messages/sites';
 
 /** Adventure sites (docs/rules/adventure-sites.md): GM prep generated from the SRD toolbox. */
 export function SitesPage({ campaignId }: { campaignId: string }) {
+  const t = useT(sitesMessages);
+  const tc = useT(common);
   const router = useRouter();
   const params = useSearchParams();
   const campaign = useQuery(orpc.campaign.get.queryOptions({ input: { campaignId } }));
@@ -26,13 +31,13 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
     orpc.sites.generate.mutationOptions({ onSuccess: (s) => router.push(`/c/${campaignId}/sites/${s.id}`) }),
   );
 
-  if (campaign.isPending) return <p className="text-ink-muted">Loading…</p>;
+  if (campaign.isPending) return <p className="text-ink-muted">{tc('loading')}</p>;
   if (!isGm) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">Adventure sites are the GM’s prep</p>
+        <p className="font-display text-xl">{t('gmOnly')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
-          Back to the campaign
+          {tc('backToCampaign')}
         </Link>
       </Card>
     );
@@ -44,12 +49,12 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data!.name}
         </Link>{' '}
-        · Adventure sites
+        · {t('title')}
       </PageTitle>
       <Card>
         <form
           className="space-y-3"
-          aria-label="Generate a site"
+          aria-label={t('generateASite')}
           onSubmit={(e) => {
             e.preventDefault();
             const [q, r] = hexKey ? hexKey.split(',').map(Number) : [];
@@ -62,23 +67,20 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
             });
           }}
         >
-          <h2 className="font-display text-xl">Generate a site</h2>
-          <p className="text-sm text-ink-muted">
-            Rolls a theme (history, denizens, secret) and stocks each room with the SRD tables: type,
-            creature, treasure and the room’s detail. Everything can be rerolled or edited afterwards.
-          </p>
+          <h2 className="font-display text-xl">{t('generateASite')}</h2>
+          <p className="text-sm text-ink-muted">{t('generateIntro')}</p>
           <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-            <Field label="Name" htmlFor="site-name">
+            <Field label={t('name')} htmlFor="site-name">
               <Input
                 id="site-name"
                 value={name}
                 maxLength={80}
                 required
-                placeholder="e.g. The Old Mill"
+                placeholder={t('namePlaceholder')}
                 onChange={(e) => setName(e.target.value)}
               />
             </Field>
-            <Field label="Rooms" htmlFor="site-rooms">
+            <Field label={t('rooms')} htmlFor="site-rooms">
               <Input
                 id="site-rooms"
                 type="number"
@@ -88,28 +90,28 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
                 onChange={(e) => setRooms(Number(e.target.value))}
               />
             </Field>
-            <Field label="Seed (optional)" htmlFor="site-seed">
+            <Field label={t('seedOptional')} htmlFor="site-seed">
               <Input
                 id="site-seed"
                 value={seed}
                 maxLength={40}
-                placeholder="random"
+                placeholder={t('seedPlaceholder')}
                 onChange={(e) => setSeed(e.target.value)}
               />
             </Field>
           </div>
           {map.data?.hexes.length ? (
             <label className="block text-xs text-ink-muted">
-              On the map
+              {t('onTheMap')}
               <select
                 value={hexKey}
                 onChange={(e) => setHexKey(e.target.value)}
                 className="mt-1 block w-full max-w-sm rounded-[var(--radius-card)] border border-rule bg-paper-raised px-2 py-1.5 text-sm text-ink"
               >
-                <option value="">Not placed</option>
+                <option value="">{t('notPlaced')}</option>
                 {map.data.hexes.map((h) => (
                   <option key={`${h.q},${h.r}`} value={`${h.q},${h.r}`}>
-                    Hex {h.q},{h.r}
+                    {t('hex', { q: h.q, r: h.r })}
                     {h.name ? ` · ${h.name}` : ''}
                   </option>
                 ))}
@@ -122,13 +124,13 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
             busy={generate.isPending}
             disabled={!name.trim() || !(rooms >= 1 && rooms <= 30)}
           >
-            Generate site
+            {t('generateSite')}
           </Button>
         </form>
       </Card>
 
       {sites.data?.length ? (
-        <ul className="space-y-2" aria-label="Sites">
+        <ul className="space-y-2" aria-label={t('sitesLabel')}>
           {sites.data.map((s) => (
             <li key={s.id}>
               <Link
@@ -137,7 +139,7 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
               >
                 <span className="font-display text-xl">{s.name}</span>
                 <span className="block text-sm text-ink-muted">
-                  {s.construction} · {s.roomCount} room{s.roomCount === 1 ? '' : 's'}
+                  {s.construction} · {t('roomCount', { count: s.roomCount })}
                   {s.hex ? ` · ${s.hex.label}` : ''}
                 </span>
               </Link>
@@ -145,7 +147,7 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
           ))}
         </ul>
       ) : sites.isSuccess ? (
-        <p className="text-sm text-ink-muted">No sites yet.</p>
+        <p className="text-sm text-ink-muted">{t('noSites')}</p>
       ) : null}
     </div>
   );

@@ -8,32 +8,45 @@ import { isAdjacent, planRoute, watchesToEnter } from '@mausritter/rules';
 import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Button, Card, ErrorText } from '@/shared/ui';
+import { useT } from '@/i18n/client';
+import type { Translator } from '@/i18n/core';
+import { game } from '@/i18n/messages/game';
+import { map as mapMessages } from '@/i18n/messages/map';
 
-function describePrompt(p: ClockPromptDto): string {
+type T = Translator<typeof mapMessages>;
+
+function describePrompt(t: T, p: ClockPromptDto): string {
   switch (p.type) {
-    case 'encounter-check':
-      return `Encounter check${p.count > 1 ? ` ×${p.count}` : ''} (${p.reason === 'site' ? 'every 3 Turns' : `start of the ${p.reason === 'morning' ? 'Morning' : 'Evening'} Watch`})`;
+    case 'encounter-check': {
+      const reason = t(
+        p.reason === 'site' ? 'reasonSite' : p.reason === 'morning' ? 'reasonMorning' : 'reasonEvening',
+      );
+      return p.count > 1
+        ? t('promptEncounterTimes', { count: p.count, reason })
+        : t('promptEncounter', { reason });
+    }
     case 'light-usage':
-      return `Mark usage on lit torches and lanterns${p.count > 1 ? ` ×${p.count}` : ''}`;
+      return p.count > 1 ? t('promptLightTimes', { count: p.count }) : t('promptLight');
     case 'new-day':
-      return `Day ${p.day} begins: anyone who didn’t rest a Watch yesterday gains Exhausted; roll today’s weather`;
+      return t('promptNewDay', { day: p.day });
   }
 }
 
-function travelError(error: unknown) {
+function travelError(t: T, error: unknown) {
   if (error instanceof ORPCError && error.code === 'TRAVEL_RULE') {
     const rule = (error.data as { rule?: string } | undefined)?.rule;
-    if (rule === 'NOT_ADJACENT') return 'The party can only travel to a neighbouring hex.';
-    if (rule === 'NO_PARTY') return 'Place the party on the map first.';
-    if (rule === 'NOT_ON_MAP') return 'That hex is not on the map.';
+    if (rule === 'NOT_ADJACENT') return t('notAdjacent');
+    if (rule === 'NO_PARTY') return t('noParty');
+    if (rule === 'NOT_ON_MAP') return t('notOnMap');
   }
   return errorMessage(error);
 }
 
-const watchesText = (w: number) => `${w} Watch${w === 1 ? '' : 'es'}`;
-
 /** GM travel controls for the selected hex (docs/rules/travel.md). */
 export function TravelCard({ campaignId, map, hex }: { campaignId: string; map: MapDto; hex: HexDto }) {
+  const t = useT(mapMessages);
+  const tg = useT(game);
+  const watchesText = (w: number) => t('watches', { count: w });
   const queryClient = useQueryClient();
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: orpc.map.get.key({ input: { campaignId } }) });
@@ -50,31 +63,30 @@ export function TravelCard({ campaignId, map, hex }: { campaignId: string; map: 
 
   return (
     <Card className="space-y-2">
-      <h3 className="font-display text-lg">Party and travel</h3>
+      <h3 className="font-display text-lg">{t('partyAndTravel')}</h3>
       {!party ? (
         <>
-          <p className="text-sm text-ink-muted">The party isn’t on the map yet.</p>
+          <p className="text-sm text-ink-muted">{t('partyNotOnMap')}</p>
           <Button
             variant="secondary"
             busy={place.isPending}
             onClick={() => place.mutate({ campaignId, hex: { q: hex.q, r: hex.r } })}
           >
-            Place the party here
+            {t('placePartyHere')}
           </Button>
         </>
       ) : here ? (
         <>
-          <p className="text-sm">The party is here.</p>
+          <p className="text-sm">{t('partyHere')}</p>
           <Button variant="secondary" busy={forage.isPending} onClick={() => forage.mutate({ campaignId })}>
-            Forage (1 Watch)
+            {t('forage')}
           </Button>
         </>
       ) : route ? (
         <>
           <p className="text-sm">
-            Route from the party: {route.path.length} hex{route.path.length === 1 ? '' : 'es'},{' '}
-            <strong>{watchesText(route.watches)}</strong>
-            {route.path.some((h) => h.difficult) ? ' (includes difficult terrain)' : ''}.
+            {t('routeFrom', { count: route.path.length })} <strong>{watchesText(route.watches)}</strong>
+            {route.path.some((h) => h.difficult) ? ` (${t('routeDifficult')})` : ''}.
           </p>
           <div className="flex flex-wrap gap-2">
             {isAdjacent(party, hex) ? (
@@ -82,14 +94,14 @@ export function TravelCard({ campaignId, map, hex }: { campaignId: string; map: 
                 busy={travel.isPending}
                 onClick={() => travel.mutate({ campaignId, to: { q: hex.q, r: hex.r } })}
               >
-                Travel here ({watchesText(watchesToEnter(hex))})
+                {t('travelHere', { watches: watchesText(watchesToEnter(hex)) })}
               </Button>
             ) : next ? (
               <Button
                 busy={travel.isPending}
                 onClick={() => travel.mutate({ campaignId, to: { q: next.q, r: next.r } })}
               >
-                Travel one step ({watchesText(watchesToEnter(next))})
+                {t('travelStep', { watches: watchesText(watchesToEnter(next)) })}
               </Button>
             ) : null}
             <Button
@@ -97,32 +109,33 @@ export function TravelCard({ campaignId, map, hex }: { campaignId: string; map: 
               busy={place.isPending}
               onClick={() => place.mutate({ campaignId, hex: { q: hex.q, r: hex.r } })}
             >
-              Move the party here (no time)
+              {t('moveParty')}
             </Button>
           </div>
         </>
       ) : (
-        <p className="text-sm text-ink-muted">No route over known hexes from the party to here.</p>
+        <p className="text-sm text-ink-muted">{t('noRoute')}</p>
       )}
 
       {travel.data ? (
         <div role="status" className="space-y-1 rounded-[var(--radius-card)] border border-rule p-2 text-sm">
           <p>
-            Travelled {watchesText(travel.data.watches)}
-            {travel.data.difficult ? ' through difficult terrain' : ''}. Now day {travel.data.state.clock.day}
-            , {travel.data.state.clock.watchName} Watch.
+            {t(travel.data.difficult ? 'travelledDifficult' : 'travelled', {
+              watches: watchesText(travel.data.watches),
+              day: travel.data.state.clock.day,
+              watch: tg('watchName', { name: tg(`watch.${travel.data.state.clock.watchName}`) }),
+            })}
           </p>
           {travel.data.poorWeatherSaves ? (
             <p className="font-medium text-danger">
-              Poor weather: each mouse makes {travel.data.poorWeatherSaves} STR save
-              {travel.data.poorWeatherSaves > 1 ? 's' : ''} or gains Exhausted.
+              {t('poorWeather', { count: travel.data.poorWeatherSaves })}
             </p>
           ) : null}
           {!travel.data.weatherKnown ? (
             <p className="text-warn">
-              Today’s weather isn’t rolled, so poor weather is unknown.{' '}
+              {t('weatherUnknown')}{' '}
               <Link href={`/c/${campaignId}/table`} className="underline">
-                Roll it on the table screen
+                {t('rollWeather')}
               </Link>
               .
             </p>
@@ -130,7 +143,7 @@ export function TravelCard({ campaignId, map, hex }: { campaignId: string; map: 
           {travel.data.prompts.length ? (
             <ul className="list-inside list-disc">
               {travel.data.prompts.map((p, i) => (
-                <li key={i}>{describePrompt(p)}</li>
+                <li key={i}>{describePrompt(t, p)}</li>
               ))}
             </ul>
           ) : null}
@@ -138,12 +151,14 @@ export function TravelCard({ campaignId, map, hex }: { campaignId: string; map: 
       ) : null}
       {forage.data ? (
         <p role="status" className="text-sm">
-          Foraged for a Watch: found <strong>{forage.data.rations}</strong> use
-          {forage.data.rations === 1 ? '' : 's'} of rations. Add them on a mouse’s sheet.
-          {forage.data.prompts.length ? ` ${forage.data.prompts.map(describePrompt).join('; ')}.` : ''}
+          {t('foragedFound')} <strong>{forage.data.rations}</strong>{' '}
+          {t('foragedRations', { count: forage.data.rations })}
+          {forage.data.prompts.length
+            ? ` ${forage.data.prompts.map((p) => describePrompt(t, p)).join('; ')}.`
+            : ''}
         </p>
       ) : null}
-      <ErrorText>{error ? travelError(error) : null}</ErrorText>
+      <ErrorText>{error ? travelError(t, error) : null}</ErrorText>
     </Card>
   );
 }

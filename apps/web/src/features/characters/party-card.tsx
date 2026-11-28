@@ -6,6 +6,10 @@ import type { CharacterSummaryDto } from '@mausritter/contracts';
 import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Card, ErrorText } from '@/shared/ui';
+import { useT } from '@/i18n/client';
+import { common } from '@/i18n/messages/common';
+import { game } from '@/i18n/messages/game';
+import { sheet } from '@/i18n/messages/sheet';
 
 const statusTone = { active: 'ok', incapacitated: 'warn', dead: 'neutral' } as const;
 
@@ -20,22 +24,25 @@ function ordered(list: CharacterSummaryDto[]): Array<{ c: CharacterSummaryDto; n
 }
 
 export function PartyCard({ campaignId }: { campaignId: string }) {
+  const t = useT(sheet);
+  const tc = useT(common);
+  const tg = useT(game);
   const party = useQuery(orpc.character.list.queryOptions({ input: { campaignId } }));
   return (
     <Card>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-display text-xl">Mice</h2>
+        <h2 className="font-display text-xl">{t('mice')}</h2>
         <Link
           href={`/c/${campaignId}/new-mouse`}
           className="rounded-[var(--radius-card)] bg-accent px-3 py-1.5 text-sm text-on-accent hover:bg-accent-hover"
         >
-          Make a mouse
+          {t('makeMouse')}
         </Link>
       </div>
-      {party.isPending ? <p className="text-sm text-ink-muted">Loading…</p> : null}
+      {party.isPending ? <p className="text-sm text-ink-muted">{tc('loading')}</p> : null}
       <ErrorText>{party.isError ? errorMessage(party.error) : null}</ErrorText>
       {party.data && party.data.every((c) => c.kind === 'npc') ? (
-        <p className="text-sm text-ink-muted">No mice yet. Roll one up — it takes about a minute.</p>
+        <p className="text-sm text-ink-muted">{t('noMice')}</p>
       ) : null}
       <ul className="divide-y divide-rule">
         {ordered((party.data ?? []).filter((c) => c.kind !== 'npc')).map(({ c: m, nested }) => (
@@ -53,16 +60,20 @@ export function PartyCard({ campaignId }: { campaignId: string }) {
                 <span className="font-medium">{m.name}</span>
                 <span className="text-sm text-ink-muted">
                   {' '}
-                  · L{m.level} · {m.hireling ? `${m.hireling.typeName} (hireling)` : (m.ownerName ?? 'GM')}
-                  {m.isYours && !m.hireling ? ' (you)' : ''}
+                  · {tg('levelShort', { level: m.level })} ·{' '}
+                  {m.hireling ? t('hirelingTag', { type: m.hireling.typeName }) : (m.ownerName ?? tc('gm'))}
+                  {m.isYours && !m.hireling ? ` ${tc('you')}` : ''}
                 </span>
               </span>
               <span className="flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="tabular-nums text-ink-muted">
-                  HP {m.hp.current}/{m.hp.max} · STR {m.attributes.str.current}/{m.attributes.str.max}
+                  {tg('hp')} {m.hp.current}/{m.hp.max} · {tg('str')} {m.attributes.str.current}/
+                  {m.attributes.str.max}
                 </span>
-                {m.status !== 'active' ? <Badge tone={statusTone[m.status]}>{m.status}</Badge> : null}
-                {m.encumbered ? <Badge tone="warn">encumbered</Badge> : null}
+                {m.status !== 'active' ? (
+                  <Badge tone={statusTone[m.status]}>{tg(`status.${m.status}`)}</Badge>
+                ) : null}
+                {m.encumbered ? <Badge tone="warn">{tg('encumbered')}</Badge> : null}
                 {m.conditions.map((c, i) => (
                   <Badge key={`${c}-${i}`} tone="warn">
                     {c}

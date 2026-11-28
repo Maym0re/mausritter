@@ -1,8 +1,17 @@
 import type { srd } from '@mausritter/rules';
 import { Badge } from '@/shared/ui';
+import { getT } from '@/i18n/server';
+import { rules } from '@/i18n/messages/rules';
 
-/** One SRD creature: stat block, abilities, wants and its d6 list. */
-export function CreatureCard({ creature, children }: { creature: srd.Creature; children?: React.ReactNode }) {
+/** One SRD creature: stat block, abilities, wants and its d6 list. Labels are translated; SRD text is not. */
+export async function CreatureCard({
+  creature,
+  children,
+}: {
+  creature: srd.Creature;
+  children?: React.ReactNode;
+}) {
+  const t = await getT(rules);
   return (
     <article
       id={creature.key}
@@ -11,22 +20,22 @@ export function CreatureCard({ creature, children }: { creature: srd.Creature; c
     >
       <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="font-display text-2xl">{creature.name}</h2>
-        {creature.warband ? <Badge tone="warn">warband scale</Badge> : null}
+        {creature.warband ? <Badge tone="warn">{t('warbandScale')}</Badge> : null}
       </div>
       <p className="mt-1 font-semibold tabular-nums">
-        {creature.hp} HP · STR {creature.str} · DEX {creature.dex} · WIL {creature.wil}
-        {creature.armour ? ` · Armour ${creature.armour}` : ''}
+        {t('stats', { hp: creature.hp, str: creature.str, dex: creature.dex, wil: creature.wil })}
+        {creature.armour ? ` · ${t('armour', { armour: creature.armour })}` : ''}
       </p>
       <dl className="mt-1 space-y-0.5 text-sm">
         {creature.attacks ? (
           <div>
-            <dt className="inline font-semibold">Attacks: </dt>
+            <dt className="inline font-semibold">{t('attacks')} </dt>
             <dd className="inline">{creature.attacks}</dd>
           </div>
         ) : null}
         {creature.critical ? (
           <div>
-            <dt className="inline font-semibold">Critical damage: </dt>
+            <dt className="inline font-semibold">{t('criticalDamage')} </dt>
             <dd className="inline">{creature.critical}</dd>
           </div>
         ) : null}
@@ -38,7 +47,7 @@ export function CreatureCard({ creature, children }: { creature: srd.Creature; c
       </dl>
       {creature.wants ? (
         <p className="mt-2 text-sm">
-          <strong>Wants</strong> {creature.wants}
+          <strong>{t('wants')}</strong> {creature.wants}
         </p>
       ) : null}
       <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">

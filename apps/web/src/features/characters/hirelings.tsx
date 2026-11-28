@@ -7,6 +7,9 @@ import { HIRELING_LAYOUT, MOUSE_LAYOUT, RECRUIT_COST, srd, type SlotLayout } fro
 import type { CharacterSheetDto } from '@mausritter/contracts';
 import { orpc } from '@/lib/orpc';
 import { Badge, Button, Card } from '@/shared/ui';
+import { useT } from '@/i18n/client';
+import { characters } from '@/i18n/messages/characters';
+import { game } from '@/i18n/messages/game';
 
 /** HIRE-3: hirelings have 6 slots (two paw, two body, two pack). */
 export function layoutForKind(kind: CharacterSheetDto['kind']): SlotLayout {
@@ -23,6 +26,8 @@ type Handlers = {
 
 /** On a mouse's sheet: hirelings from the background, recruited hirelings, and recruiting (HIRE-1). */
 export function EmployerHirelingsCard({ sheet, campaignId, onSheet, onError, onMessage }: Handlers) {
+  const t = useT(characters);
+  const tg = useT(game);
   const queryClient = useQueryClient();
   const party = useQuery(orpc.character.list.queryOptions({ input: { campaignId } }));
   const hired = (party.data ?? []).filter((c) => c.employerId === sheet.id);
@@ -31,14 +36,24 @@ export function EmployerHirelingsCard({ sheet, campaignId, onSheet, onError, onM
       onSuccess: ({ employer, outcome }) => {
         onSheet(employer);
         void queryClient.invalidateQueries({ queryKey: orpc.character.list.key() });
+        const result = outcome.success ? t('passed') : t('failed');
         const how =
           outcome.method === 'pay'
-            ? `Paid ${outcome.paid}p to ask around.`
-            : `WIL save${outcome.saveRoll !== null ? ` (rolled ${outcome.saveRoll})` : ''}: ${outcome.success ? 'passed' : 'failed'}.`;
+            ? t('recruitPaid', { paid: outcome.paid })
+            : outcome.saveRoll !== null
+              ? t('recruitSaveRolled', { roll: outcome.saveRoll, result })
+              : t('recruitSave', { result });
         onMessage(
           outcome.success
-            ? `${how} ${outcome.available} looking for work; hired ${outcome.hired.length}${outcome.hired.length ? `: ${outcome.hired.map((h) => h.name).join(', ')}` : ''}.`
-            : `${how} No ${outcome.typeName.toLowerCase()} is looking for work today.`,
+            ? outcome.hired.length
+              ? t('recruitHiredNames', {
+                  how,
+                  available: String(outcome.available),
+                  count: outcome.hired.length,
+                  names: outcome.hired.map((h) => h.name).join(', '),
+                })
+              : t('recruitHired', { how, available: String(outcome.available), count: outcome.hired.length })
+            : t('recruitNone', { how, type: outcome.typeName.toLowerCase() }),
         );
       },
       onError,
@@ -48,7 +63,7 @@ export function EmployerHirelingsCard({ sheet, campaignId, onSheet, onError, onM
   if (!sheet.canEdit && hired.length === 0 && sheet.hirelings.length === 0) return null;
   return (
     <Card>
-      <h2 className="font-display text-xl">Hirelings</h2>
+      <h2 className="font-display text-xl">{tg('hirelings')}</h2>
       {hired.length ? (
         <ul className="mt-2 divide-y divide-rule">
           {hired.map((h) => (
@@ -61,13 +76,13 @@ export function EmployerHirelingsCard({ sheet, campaignId, onSheet, onError, onM
                   <span className="font-medium">{h.name}</span>
                   <span className="text-sm text-ink-muted">
                     {' '}
-                    · {h.hireling?.typeName} · {h.hireling?.wage}p/day
+                    · {h.hireling?.typeName} · {t('perDay', { wage: h.hireling?.wage ?? '' })}
                   </span>
                 </span>
                 <span className="flex items-center gap-1.5 text-xs tabular-nums text-ink-muted">
-                  HP {h.hp.current}/{h.hp.max} · STR {h.attributes.str.current} · WIL{' '}
+                  {tg('hp')} {h.hp.current}/{h.hp.max} · {tg('str')} {h.attributes.str.current} · {tg('wil')}{' '}
                   {h.attributes.wil.current}
-                  {h.status !== 'active' ? <Badge tone="warn">{h.status}</Badge> : null}
+                  {h.status !== 'active' ? <Badge tone="warn">{tg(`status.${h.status}`)}</Badge> : null}
                 </span>
               </Link>
             </li>
@@ -76,7 +91,9 @@ export function EmployerHirelingsCard({ sheet, campaignId, onSheet, onError, onM
       ) : null}
       {sheet.hirelings.length ? (
         <div className="mt-2 text-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">From the background</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            {t('fromBackground')}
+          </p>
           <ul className="list-inside list-disc">
             {sheet.hirelings.map((h) => (
               <li key={h}>{h}</li>
@@ -109,6 +126,8 @@ function RecruitForm({
   busy: boolean;
   onRecruit: (input: RecruitInput) => void;
 }) {
+  const t = useT(characters);
+  const tg = useT(game);
   const [type, setType] = useState(srd.HIRELING_TYPES[0]!.key);
   const [want, setWant] = useState(1);
   const [how, setHow] = useState<'pay' | 'roll' | 'passed' | 'failed'>(pips >= RECRUIT_COST ? 'pay' : 'roll');
@@ -116,7 +135,7 @@ function RecruitForm({
   return (
     <form
       className="mt-4 space-y-3 border-t border-rule pt-3 text-sm"
-      aria-label="Recruit hirelings"
+      aria-label={t('recruitForm')}
       onSubmit={(e) => {
         e.preventDefault();
         onRecruit({
@@ -127,27 +146,24 @@ function RecruitForm({
         });
       }}
     >
-      <p className="text-ink-muted">
-        Spend a day in a settlement asking around. Smaller settlements may not have skilled mice; your GM
-        decides what is on offer.
-      </p>
+      <p className="text-ink-muted">{t('recruitIntro')}</p>
       <div className="flex flex-wrap gap-3">
         <label className="text-xs text-ink-muted">
-          Hireling
+          {tg('hireling')}
           <select
             value={type}
             onChange={(e) => setType(e.target.value)}
             className="mt-1 block rounded-[var(--radius-card)] border border-rule bg-paper-raised px-2 py-1.5 text-sm text-ink"
           >
-            {srd.HIRELING_TYPES.map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.name} · {t.number} · {t.wage}p/day
+            {srd.HIRELING_TYPES.map((h) => (
+              <option key={h.key} value={h.key}>
+                {h.name} · {h.number} · {t('perDay', { wage: h.wage })}
               </option>
             ))}
           </select>
         </label>
         <label className="text-xs text-ink-muted">
-          Hire up to
+          {t('hireUpTo')}
           <select
             value={want}
             onChange={(e) => setWant(Number(e.target.value))}
@@ -162,7 +178,9 @@ function RecruitForm({
         </label>
       </div>
       <fieldset className="space-y-1">
-        <legend className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Find them by</legend>
+        <legend className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          {t('findThemBy')}
+        </legend>
         <label className="flex items-center gap-2">
           <input
             type="radio"
@@ -171,12 +189,14 @@ function RecruitForm({
             disabled={pips < RECRUIT_COST}
             onChange={() => setHow('pay')}
           />{' '}
-          Paying {RECRUIT_COST}p
-          {pips < RECRUIT_COST ? <span className="text-xs text-ink-muted">(you have {pips}p)</span> : null}
+          {t('payingCost', { cost: RECRUIT_COST })}
+          {pips < RECRUIT_COST ? (
+            <span className="text-xs text-ink-muted">{t('youHave', { pips })}</span>
+          ) : null}
         </label>
         <label className="flex items-center gap-2">
-          <input type="radio" name="recruit-how" checked={how === 'roll'} onChange={() => setHow('roll')} /> A
-          WIL save (d20 ≤ {wil}), rolled for me
+          <input type="radio" name="recruit-how" checked={how === 'roll'} onChange={() => setHow('roll')} />{' '}
+          {t('saveForMe', { wil })}
         </label>
         <label className="flex items-center gap-2">
           <input
@@ -185,7 +205,7 @@ function RecruitForm({
             checked={how === 'passed'}
             onChange={() => setHow('passed')}
           />{' '}
-          A WIL save I rolled: passed
+          {t('saveIRolledPassed')}
         </label>
         <label className="flex items-center gap-2">
           <input
@@ -194,11 +214,11 @@ function RecruitForm({
             checked={how === 'failed'}
             onChange={() => setHow('failed')}
           />{' '}
-          A WIL save I rolled: failed
+          {t('saveIRolledFailed')}
         </label>
       </fieldset>
       <Button type="submit" variant="secondary" busy={busy}>
-        Recruit {chosen.name.toLowerCase()}
+        {t('recruitType', { type: chosen.name.toLowerCase() })}
       </Button>
     </form>
   );
@@ -206,6 +226,8 @@ function RecruitForm({
 
 /** On a hireling's sheet: employer, wages (HIRE-4), share of treasure (HIRE-6) and morale (HIRE-5). */
 export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }: Handlers) {
+  const t = useT(characters);
+  const tg = useT(game);
   const queryClient = useQueryClient();
   const ref = { campaignId, characterId: sheet.id };
   const [days, setDays] = useState('1');
@@ -226,18 +248,18 @@ export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }:
 
   return (
     <Card>
-      <h2 className="font-display text-xl">Hireling</h2>
+      <h2 className="font-display text-xl">{tg('hireling')}</h2>
       <p className="mt-1 text-sm">
-        {info?.typeName ?? 'Hireling'} · {info?.wage ?? 0}p per day ·{' '}
+        {info?.typeName ?? tg('hireling')} · {t('perDayLong', { wage: info?.wage ?? 0 })} ·{' '}
         {sheet.employer ? (
           <>
-            hired by{' '}
+            {t('hiredBy')}{' '}
             <Link href={`/c/${campaignId}/m/${sheet.employer.id}`} className="text-accent underline">
               {sheet.employer.name}
             </Link>
           </>
         ) : (
-          'no employer'
+          t('noEmployer')
         )}
       </p>
 
@@ -250,14 +272,14 @@ export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }:
               const n = Number(days);
               wages.mutate(
                 { ...ref, days: n },
-                { onSuccess: (r) => after(`Paid ${r.paid}p in wages for ${n} day${n > 1 ? 's' : ''}.`)(r) },
+                { onSuccess: (r) => after(t('wagesPaid', { paid: r.paid, count: n }))(r) },
               );
             }}
           >
             <label className="text-xs text-ink-muted">
-              Pay wages for
+              {t('payWagesFor')}
               <input
-                aria-label="Days of wages"
+                aria-label={t('daysOfWages')}
                 type="number"
                 min={1}
                 max={365}
@@ -267,10 +289,10 @@ export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }:
               />
             </label>
             <span className="pb-2 text-xs text-ink-muted">
-              days = {(Number(days) || 0) * (info?.wage ?? 0)}p
+              {t('daysTotal', { total: (Number(days) || 0) * (info?.wage ?? 0) })}
             </span>
             <Button type="submit" variant="secondary" busy={wages.isPending} disabled={!(Number(days) >= 1)}>
-              Pay wages
+              {t('payWages')}
             </Button>
           </form>
           <form
@@ -283,7 +305,9 @@ export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }:
                   onSuccess: (r) => {
                     setShare('');
                     after(
-                      `Gave a ${r.paid}p share${r.xp ? `: +${r.xp} XP` : ' (not above the daily wage, so no XP)'}.`,
+                      r.xp
+                        ? t('shareGivenXp', { paid: r.paid, xp: r.xp })
+                        : t('shareGivenNoXp', { paid: r.paid }),
                     )(r);
                   },
                 },
@@ -291,9 +315,9 @@ export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }:
             }}
           >
             <label className="text-xs text-ink-muted">
-              Share of treasure (pips)
+              {t('shareOfTreasure')}
               <input
-                aria-label="Share in pips"
+                aria-label={t('shareInPips')}
                 type="number"
                 min={1}
                 value={share}
@@ -302,25 +326,20 @@ export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }:
               />
             </label>
             <Button type="submit" variant="secondary" busy={give.isPending} disabled={!(Number(share) >= 1)}>
-              Give share
+              {t('giveShare')}
             </Button>
           </form>
-          <p className="text-xs text-ink-muted">
-            Paid by {sheet.employer.name}. 1 XP per pip above the daily wage; hirelings level up like mice.
-          </p>
+          <p className="text-xs text-ink-muted">{t('paidBy', { name: sheet.employer.name })}</p>
         </div>
       ) : null}
 
       <div className="mt-4 border-t border-rule pt-3 text-sm">
-        <p className="text-ink-muted">
-          Morale: when stressed, unpaid or unfed, or asked to do something more dangerous than agreed, a
-          hireling makes a WIL save or flees.
-        </p>
+        <p className="text-ink-muted">{t('moraleRule')}</p>
         {sheet.canEdit ? (
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-1.5 text-xs">
               <input type="checkbox" checked={advantage} onChange={(e) => setAdvantage(e.target.checked)} />{' '}
-              Well paid or loyal (Advantage)
+              {t('wellPaid')}
             </label>
             <Button
               variant="secondary"
@@ -335,7 +354,7 @@ export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }:
                 })
               }
             >
-              Morale check
+              {t('moraleCheck')}
             </Button>
           </div>
         ) : null}
@@ -344,8 +363,11 @@ export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }:
             role="status"
             className={`mt-2 font-medium ${morale.data.success ? 'text-moss' : 'text-danger'}`}
           >
-            Rolled {morale.data.used} vs WIL {morale.data.target}:{' '}
-            {morale.data.success ? 'stays' : 'flees or surrenders'}
+            {t('moraleResult', {
+              used: morale.data.used,
+              target: morale.data.target,
+              result: morale.data.success ? t('stays') : t('fleesOrSurrenders'),
+            })}
           </p>
         ) : null}
       </div>

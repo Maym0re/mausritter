@@ -8,6 +8,7 @@ import type { CustomTableDto } from '@mausritter/contracts';
 import {
   CUSTOM_TABLE_DICE,
   CUSTOM_TABLE_KINDS,
+  ENCOUNTER_HINTS,
   placeholderFor,
   resizeEntries,
   type CustomTableDie,
@@ -17,20 +18,33 @@ import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Button, Card, ErrorText, Field, Input, PageTitle } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
+import { useT } from '@/i18n/client';
+import type { Translator } from '@/i18n/core';
+import { common } from '@/i18n/messages/common';
+import { tools } from '@/i18n/messages/tools';
 
-export const KIND_LABEL: Record<CustomTableKind, string> = {
-  encounter: 'Encounters',
-  rumour: 'Rumours',
-  other: 'Other',
-};
+type T = Translator<typeof tools>;
 
-function tableError(error: unknown) {
+const HINT_KEY = {
+  common: 'hint.common',
+  uncommon: 'hint.uncommon',
+  'dangerous or weird': 'hint.dangerous',
+} as const satisfies Record<(typeof ENCOUNTER_HINTS)[number], string>;
+
+/** The rules package decides when a face gets a hint (TABLE-2); the wording comes from the bundle. */
+function entryPlaceholder(t: T, kind: CustomTableKind, die: CustomTableDie, face: number) {
+  if (!placeholderFor(kind, die, face)) return '';
+  if (kind === 'rumour') return t('rumourPlaceholder');
+  const hint = ENCOUNTER_HINTS[face - 1];
+  return hint ? t('encounterPlaceholder', { hint: t(HINT_KEY[hint]) }) : '';
+}
+
+function tableError(t: T, error: unknown) {
   if (error instanceof ORPCError && error.code === 'TABLE_RULE') {
     const rule = (error.data as { rule?: string } | undefined)?.rule;
-    if (rule === 'TOO_MANY_TABLES') return 'A campaign can have up to 50 tables.';
+    if (rule === 'TOO_MANY_TABLES') return t('tooManyTables');
   }
-  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT')
-    return 'Changed elsewhere first. The latest version is loaded; try again.';
+  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT') return t('changedElsewhere');
   return errorMessage(error);
 }
 
@@ -40,14 +54,16 @@ export function TablesPage({ campaignId }: { campaignId: string }) {
   const isGm = campaign.data?.role === 'gm';
   const tables = useQuery({ ...orpc.tables.list.queryOptions({ input: { campaignId } }), enabled: isGm });
   useCampaignEvents(campaignId);
+  const t = useT(tools);
+  const tc = useT(common);
 
-  if (campaign.isPending) return <p className="text-ink-muted">Loading…</p>;
+  if (campaign.isPending) return <p className="text-ink-muted">{tc('loading')}</p>;
   if (!isGm) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">Roll tables are the GM’s</p>
+        <p className="font-display text-xl">{t('tablesGmOnly')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
-          Back to the campaign
+          {tc('backToCampaign')}
         </Link>
       </Card>
     );
@@ -58,21 +74,19 @@ export function TablesPage({ campaignId }: { campaignId: string }) {
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data!.name}
         </Link>{' '}
-        · Roll tables
+        · {t('rollTables')}
       </PageTitle>
       <NewTable campaignId={campaignId} />
       {tables.data?.length ? (
-        <ul className="space-y-3" aria-label="Tables">
-          {tables.data.map((t) => (
-            <li key={`${t.id}:${t.version}`}>
-              <TableEditor campaignId={campaignId} table={t} />
+        <ul className="space-y-3" aria-label={t('tablesList')}>
+          {tables.data.map((table) => (
+            <li key={`${table.id}:${table.version}`}>
+              <TableEditor campaignId={campaignId} table={table} />
             </li>
           ))}
         </ul>
       ) : tables.isSuccess ? (
-        <p className="text-sm text-ink-muted">
-          No tables yet. The SRD suggests a d6 encounter table for each major area of your map.
-        </p>
+        <p className="text-sm text-ink-muted">{t('noTables')}</p>
       ) : null}
     </div>
   );
@@ -83,6 +97,7 @@ function NewTable({ campaignId }: { campaignId: string }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<CustomTableKind>('encounter');
   const [die, setDie] = useState<CustomTableDie>('d6');
+  const t = useT(tools);
   const create = useMutation(
     orpc.tables.create.mutationOptions({
       onSuccess: () => {
@@ -95,26 +110,26 @@ function NewTable({ campaignId }: { campaignId: string }) {
     <Card>
       <form
         className="flex flex-wrap items-end gap-3"
-        aria-label="New table"
+        aria-label={t('newTable')}
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate({ campaignId, name: name.trim(), kind, die });
         }}
       >
         <div className="min-w-48 flex-1">
-          <Field label="New table" htmlFor="table-name">
+          <Field label={t('newTable')} htmlFor="table-name">
             <Input
               id="table-name"
               value={name}
               maxLength={80}
               required
-              placeholder="e.g. Encounters in the Old Wood"
+              placeholder={t('tableNamePlaceholder')}
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
         </div>
         <label className="text-xs text-ink-muted">
-          Kind
+          {t('kind')}
           <select
             value={kind}
             onChange={(e) => setKind(e.target.value as CustomTableKind)}
@@ -122,13 +137,13 @@ function NewTable({ campaignId }: { campaignId: string }) {
           >
             {CUSTOM_TABLE_KINDS.map((k) => (
               <option key={k} value={k}>
-                {KIND_LABEL[k]}
+                {t(`kind.${k}`)}
               </option>
             ))}
           </select>
         </label>
         <label className="text-xs text-ink-muted">
-          Die
+          {t('die')}
           <select
             value={die}
             onChange={(e) => setDie(e.target.value as CustomTableDie)}
@@ -142,10 +157,10 @@ function NewTable({ campaignId }: { campaignId: string }) {
           </select>
         </label>
         <Button type="submit" busy={create.isPending} disabled={!name.trim()}>
-          Create table
+          {t('createTable')}
         </Button>
       </form>
-      <ErrorText>{create.error ? tableError(create.error) : null}</ErrorText>
+      <ErrorText>{create.error ? tableError(t, create.error) : null}</ErrorText>
     </Card>
   );
 }
@@ -159,6 +174,8 @@ function TableEditor({ campaignId, table }: { campaignId: string; table: CustomT
   const save = useMutation(orpc.tables.update.mutationOptions({ onSuccess: refresh, onError: refresh }));
   const del = useMutation(orpc.tables.delete.mutationOptions({ onSuccess: refresh }));
   const roll = useMutation(orpc.tables.roll.mutationOptions());
+  const t = useT(tools);
+  const tc = useT(common);
   const dirty =
     name !== table.name ||
     die !== table.die ||
@@ -170,7 +187,7 @@ function TableEditor({ campaignId, table }: { campaignId: string; table: CustomT
       <article aria-label={table.name} className="space-y-3">
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-48 flex-1">
-            <Field label={KIND_LABEL[table.kind]} htmlFor={`name-${table.id}`}>
+            <Field label={t(`kind.${table.kind}`)} htmlFor={`name-${table.id}`}>
               <Input
                 id={`name-${table.id}`}
                 value={name}
@@ -180,7 +197,7 @@ function TableEditor({ campaignId, table }: { campaignId: string; table: CustomT
             </Field>
           </div>
           <label className="text-xs text-ink-muted">
-            Die
+            {t('die')}
             <select
               value={die}
               onChange={(e) => {
@@ -203,10 +220,10 @@ function TableEditor({ campaignId, table }: { campaignId: string; table: CustomT
             <li key={i} className="flex items-center gap-2 text-sm">
               <span className="w-6 text-right font-semibold tabular-nums">{i + 1}</span>
               <Input
-                aria-label={`${table.name} entry ${i + 1}`}
+                aria-label={t('entryLabel', { name: table.name, n: i + 1 })}
                 value={entry}
                 maxLength={200}
-                placeholder={placeholderFor(table.kind, die, i + 1)}
+                placeholder={entryPlaceholder(t, table.kind, die, i + 1)}
                 onChange={(e) => setEntries(entries.map((v, j) => (j === i ? e.target.value : v)))}
               />
             </li>
@@ -228,7 +245,7 @@ function TableEditor({ campaignId, table }: { campaignId: string; table: CustomT
               })
             }
           >
-            Save
+            {tc('save')}
           </Button>
           <Button
             variant="secondary"
@@ -236,7 +253,7 @@ function TableEditor({ campaignId, table }: { campaignId: string; table: CustomT
             disabled={dirty}
             onClick={() => roll.mutate({ campaignId, tableId: table.id, hidden: false })}
           >
-            Roll
+            {t('roll')}
           </Button>
           <Button
             variant="ghost"
@@ -244,12 +261,14 @@ function TableEditor({ campaignId, table }: { campaignId: string; table: CustomT
             disabled={dirty}
             onClick={() => roll.mutate({ campaignId, tableId: table.id, hidden: true })}
           >
-            Roll hidden
+            {t('rollHidden')}
           </Button>
           {roll.data ? (
             <span role="status" className="text-sm">
               <strong>{roll.data.roll}</strong>: {roll.data.entry}
-              {roll.data.log.hidden ? <span className="text-xs text-ink-muted"> (hidden)</span> : null}
+              {roll.data.log.hidden ? (
+                <span className="text-xs text-ink-muted"> {t('hiddenMark')}</span>
+              ) : null}
             </span>
           ) : null}
           <Button
@@ -257,20 +276,21 @@ function TableEditor({ campaignId, table }: { campaignId: string; table: CustomT
             className="ml-auto"
             busy={del.isPending}
             onClick={() =>
-              confirm(`Delete “${table.name}”?`) && del.mutate({ campaignId, tableId: table.id })
+              confirm(t('deleteTableConfirm', { name: table.name })) &&
+              del.mutate({ campaignId, tableId: table.id })
             }
           >
-            Delete
+            {tc('delete')}
           </Button>
         </div>
-        {dirty ? <p className="text-xs text-ink-muted">Save your changes before rolling.</p> : null}
+        {dirty ? <p className="text-xs text-ink-muted">{t('saveBeforeRolling')}</p> : null}
         <ErrorText>
           {save.error
-            ? tableError(save.error)
+            ? tableError(t, save.error)
             : roll.error
-              ? tableError(roll.error)
+              ? tableError(t, roll.error)
               : del.error
-                ? tableError(del.error)
+                ? tableError(t, del.error)
                 : null}
         </ErrorText>
       </article>
@@ -282,43 +302,44 @@ function TableEditor({ campaignId, table }: { campaignId: string; table: CustomT
 export function TablesQuickCard({ campaignId }: { campaignId: string }) {
   const tables = useQuery(orpc.tables.list.queryOptions({ input: { campaignId } }));
   const roll = useMutation(orpc.tables.roll.mutationOptions());
+  const t = useT(tools);
   const last =
     roll.data && roll.variables
-      ? { ...roll.data, name: tables.data?.find((t) => t.id === roll.variables!.tableId)?.name }
+      ? { ...roll.data, name: tables.data?.find((table) => table.id === roll.variables!.tableId)?.name }
       : null;
   return (
     <Card>
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="font-display text-xl">Your tables</h2>
+        <h2 className="font-display text-xl">{t('yourTables')}</h2>
         <Link href={`/c/${campaignId}/tables`} className="text-xs text-accent underline">
-          Manage tables
+          {t('manageTables')}
         </Link>
       </div>
       {tables.data?.length ? (
         <ul className="divide-y divide-rule text-sm">
-          {tables.data.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+          {tables.data.map((table) => (
+            <li key={table.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
               <span>
-                {t.name} <span className="text-xs text-ink-muted">({t.die})</span>
+                {table.name} <span className="text-xs text-ink-muted">({table.die})</span>
               </span>
               <span className="flex gap-1">
                 <Button
                   variant="secondary"
                   className="px-2 py-1 text-xs"
-                  aria-label={`Roll ${t.name}`}
+                  aria-label={t('rollTable', { name: table.name })}
                   disabled={roll.isPending}
-                  onClick={() => roll.mutate({ campaignId, tableId: t.id, hidden: false })}
+                  onClick={() => roll.mutate({ campaignId, tableId: table.id, hidden: false })}
                 >
-                  Roll
+                  {t('roll')}
                 </Button>
                 <Button
                   variant="ghost"
                   className="px-2 py-1 text-xs"
-                  aria-label={`Roll ${t.name} hidden`}
+                  aria-label={t('rollTableHidden', { name: table.name })}
                   disabled={roll.isPending}
-                  onClick={() => roll.mutate({ campaignId, tableId: t.id, hidden: true })}
+                  onClick={() => roll.mutate({ campaignId, tableId: table.id, hidden: true })}
                 >
-                  Hidden
+                  {t('hidden')}
                 </Button>
               </span>
             </li>
@@ -326,9 +347,9 @@ export function TablesQuickCard({ campaignId }: { campaignId: string }) {
         </ul>
       ) : (
         <p className="text-sm text-ink-muted">
-          No tables yet.{' '}
+          {t('noTablesShort')}{' '}
           <Link href={`/c/${campaignId}/tables`} className="text-accent underline">
-            Make an encounter or rumour table
+            {t('makeTable')}
           </Link>
           .
         </p>
@@ -336,7 +357,7 @@ export function TablesQuickCard({ campaignId }: { campaignId: string }) {
       {last ? (
         <p role="status" className="mt-2 text-sm">
           {last.name}: <strong>{last.roll}</strong> — {last.entry}
-          {last.log.hidden ? <span className="text-xs text-ink-muted"> (hidden)</span> : null}
+          {last.log.hidden ? <span className="text-xs text-ink-muted"> {t('hiddenMark')}</span> : null}
         </p>
       ) : null}
     </Card>

@@ -11,41 +11,27 @@ import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Input, PageTitle, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
+import { useT } from '@/i18n/client';
+import type { Translator } from '@/i18n/core';
+import { common } from '@/i18n/messages/common';
+import { sites as sitesMessages } from '@/i18n/messages/sites';
 
-const THEME: Array<[ThemePart, string]> = [
-  ['construction', 'Construction'],
-  ['ruination', 'Ruination'],
-  ['inhabitants', 'Inhabitants…'],
-  ['goal', '…searching for / protecting'],
-  ['secret', 'Secret'],
-];
-const ROOM_LABEL: Record<SiteRoom['type'], string> = {
-  empty: 'Empty',
-  obstacle: 'Obstacle',
-  trap: 'Trap',
-  puzzle: 'Puzzle',
-  lair: 'Lair',
-};
-const QUESTIONS = [
-  'In a former mouse settlement, castle or dungeon',
-  'In a highly magical area',
-  'Defended by a great beast or devious trap',
-  'The mice overcame great adversity to find it',
-];
-const ENCOUNTER_HINT = ['common', 'common', 'common', 'uncommon', 'uncommon', 'strange or dangerous'];
+const THEME: ThemePart[] = ['construction', 'ruination', 'inhabitants', 'goal', 'secret'];
+const QUESTIONS = ['settlement', 'magical', 'defended', 'adversity'] as const;
+const ENCOUNTER_HINT = ['common', 'common', 'common', 'uncommon', 'uncommon', 'strange'] as const;
 
-function siteError(error: unknown) {
+function siteError(t: Translator<typeof sitesMessages>, error: unknown) {
   if (error instanceof ORPCError && error.code === 'SITE_RULE') {
     const rule = (error.data as { rule?: string } | undefined)?.rule;
-    if (rule === 'TOO_MANY_ROOMS') return 'A site can have up to 30 rooms.';
-    if (rule === 'LAST_ROOM') return 'A site needs at least one room.';
+    if (rule === 'TOO_MANY_ROOMS') return t('error.tooManyRooms');
+    if (rule === 'LAST_ROOM') return t('error.lastRoom');
   }
-  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT')
-    return 'Changed elsewhere first. The latest version is loaded; try again.';
+  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT') return t('error.versionConflict');
   return errorMessage(error);
 }
 
 export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: string }) {
+  const t = useT(sitesMessages);
   const router = useRouter();
   const queryClient = useQueryClient();
   const ref = { campaignId, siteId };
@@ -63,14 +49,14 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
   );
   const error = reroll.error ?? update.error ?? addRoom.error ?? removeRoom.error ?? del.error;
 
-  if (site.isPending) return <p className="text-ink-muted">Loading site…</p>;
+  if (site.isPending) return <p className="text-ink-muted">{t('loadingSite')}</p>;
   if (site.isError) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">Could not open this site</p>
+        <p className="font-display text-xl">{t('couldNotOpen')}</p>
         <p className="mt-1 text-sm text-ink-muted">{errorMessage(site.error)}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}/sites`}>
-          All sites
+          {t('allSites')}
         </Link>
       </Card>
     );
@@ -82,7 +68,7 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
     <div className="space-y-5">
       <div>
         <Link href={`/c/${campaignId}/sites`} className="text-sm text-ink-muted hover:text-ink">
-          ← Adventure sites
+          {t('backToSites')}
         </Link>
         <PageTitle
           aside={
@@ -95,43 +81,42 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
                   ⬡ {s.hex.label}
                 </Link>
               ) : (
-                'Not on the map'
+                t('notOnMap')
               )}{' '}
-              · seed {s.seed}
+              {t('seed', { seed: s.seed })}
             </span>
           }
         >
           {s.name}
         </PageTitle>
       </div>
-      <ErrorText>{error ? siteError(error) : null}</ErrorText>
+      <ErrorText>{error ? siteError(t, error) : null}</ErrorText>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
-          <h2 className="font-display text-xl">Theme</h2>
+          <h2 className="font-display text-xl">{t('theme')}</h2>
           <dl className="mt-2 divide-y divide-rule">
-            {THEME.map(([part, label]) => (
+            {THEME.map((part) => (
               <div key={part} className="flex items-start justify-between gap-3 py-2">
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</dt>
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    {t(`theme.${part}`)}
+                  </dt>
                   <dd>{doc.theme[part]}</dd>
                 </div>
                 <Button
                   variant="ghost"
                   className="px-2 py-1 text-xs"
-                  aria-label={`Reroll ${label.replace(/…/g, '').trim().toLowerCase()}`}
+                  aria-label={t(`rerollTheme.${part}`)}
                   disabled={reroll.isPending}
                   onClick={() => reroll.mutate({ ...ref, target: { kind: 'theme', part } })}
                 >
-                  reroll
+                  {t('reroll')}
                 </Button>
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-xs text-ink-muted">
-            Pick at least two factions: the inhabitants, and someone protecting the site from them or
-            competing for the same goal.
-          </p>
+          <p className="mt-2 text-xs text-ink-muted">{t('factionsHint')}</p>
         </Card>
         <EncounterTable
           key={`enc:${s.version}`}
@@ -142,11 +127,11 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
         />
       </div>
 
-      <section aria-label="Rooms" className="space-y-3">
+      <section aria-label={t('rooms')} className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-2xl">Rooms</h2>
+          <h2 className="font-display text-2xl">{t('rooms')}</h2>
           <Button variant="secondary" busy={addRoom.isPending} onClick={() => addRoom.mutate(ref)}>
-            Add a room
+            {t('addRoom')}
           </Button>
         </div>
         {doc.rooms.map((room, index) => (
@@ -169,9 +154,9 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
         <Button
           variant="danger"
           busy={del.isPending}
-          onClick={() => confirm(`Delete “${s.name}”?`) && del.mutate(ref)}
+          onClick={() => confirm(t('deleteConfirm', { name: s.name })) && del.mutate(ref)}
         >
-          Delete site
+          {t('deleteSite')}
         </Button>
       </div>
     </div>
@@ -189,15 +174,16 @@ function EncounterTable({
   busy: boolean;
   onSave: (e: string[]) => void;
 }) {
+  const t = useT(sitesMessages);
   const [rows, setRows] = useState(site.document.encounters);
   const roll = useMutation(orpc.sites.rollEncounter.mutationOptions());
   const dirty = rows.some((r, i) => r !== site.document.encounters[i]);
   return (
     <Card>
-      <h2 className="font-display text-xl">Encounters (d6)</h2>
+      <h2 className="font-display text-xl">{t('encounters')}</h2>
       <form
         className="mt-2 space-y-1.5"
-        aria-label="Encounter table"
+        aria-label={t('encounterTable')}
         onSubmit={(e) => {
           e.preventDefault();
           onSave(rows);
@@ -207,17 +193,17 @@ function EncounterTable({
           <label key={i} className="flex items-center gap-2 text-sm">
             <span className="w-5 text-right font-semibold tabular-nums">{i + 1}</span>
             <Input
-              aria-label={`Encounter ${i + 1}`}
+              aria-label={t('encounter', { n: i + 1 })}
               value={row}
               maxLength={200}
-              placeholder={`${ENCOUNTER_HINT[i]} — what is it doing?`}
+              placeholder={t('encounterPlaceholder', { hint: t(`rarity.${ENCOUNTER_HINT[i]!}`) })}
               onChange={(e) => setRows(rows.map((r, j) => (j === i ? e.target.value : r)))}
             />
           </label>
         ))}
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button type="submit" variant="secondary" busy={busy} disabled={!dirty}>
-            Save table
+            {t('saveTable')}
           </Button>
           <Button
             type="button"
@@ -225,7 +211,7 @@ function EncounterTable({
             busy={roll.isPending}
             onClick={() => roll.mutate({ campaignId, siteId: site.id })}
           >
-            Roll d6 (hidden)
+            {t('rollHidden')}
           </Button>
           {roll.data ? (
             <span role="status" className="text-sm">
@@ -239,6 +225,7 @@ function EncounterTable({
 }
 
 function Treasure({ item }: { item: TreasureFind }) {
+  const t = useT(sitesMessages);
   return (
     <li>
       <span className="font-medium">{item.text}</span>
@@ -246,7 +233,10 @@ function Treasure({ item }: { item: TreasureFind }) {
         <span className="block text-xs text-ink-muted">
           {item.sword.power}
           {item.sword.curse
-            ? ` · Curse: ${item.sword.curse.curse} (lifted by: ${item.sword.curse.liftedBy.toLowerCase()})`
+            ? t('curse', {
+                curse: item.sword.curse.curse,
+                liftedBy: item.sword.curse.liftedBy.toLowerCase(),
+              })
             : ''}
         </span>
       ) : null}
@@ -271,56 +261,57 @@ function RoomCard({
   onSave: (patch: Partial<Pick<SiteRoom, 'type' | 'creature' | 'treasure' | 'notes'>>) => void;
   onRemove: () => void;
 }) {
+  const t = useT(sitesMessages);
+  const tc = useT(common);
   const [notes, setNotes] = useState(room.notes);
   const [questions, setQuestions] = useState<boolean[]>([false, false, false, false]);
   return (
     <Card>
-      <article aria-label={`Room ${index + 1}`} className="space-y-2">
+      <article aria-label={t('room', { n: index + 1 })} className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-display text-xl">Room {index + 1}</h3>
+          <h3 className="font-display text-xl">{t('room', { n: index + 1 })}</h3>
           <select
-            aria-label={`Room ${index + 1} type`}
+            aria-label={t('roomType', { n: index + 1 })}
             value={room.type}
             onChange={(e) => onSave({ type: e.target.value as SiteRoom['type'] })}
             className="rounded-[var(--radius-card)] border border-rule bg-paper-raised px-2 py-1 text-sm"
           >
-            {ROOM_TYPES_LIST.map((t) => (
-              <option key={t} value={t}>
-                {ROOM_LABEL[t]}
+            {ROOM_TYPES_LIST.map((type) => (
+              <option key={type} value={type}>
+                {t(`room.${type}`)}
               </option>
             ))}
           </select>
-          {room.creature ? <Badge tone="warn">creature</Badge> : null}
-          {room.treasure ? <Badge tone="ok">treasure</Badge> : null}
+          {room.creature ? <Badge tone="warn">{t('creatureBadge')}</Badge> : null}
+          {room.treasure ? <Badge tone="ok">{t('treasureBadge')}</Badge> : null}
           <span className="ml-auto flex gap-1">
             <Button variant="ghost" className="px-2 py-1 text-xs" disabled={busy} onClick={onReroll}>
-              Reroll room
+              {t('rerollRoom')}
             </Button>
             <Button
               variant="ghost"
               className="px-2 py-1 text-xs"
               disabled={busy}
-              onClick={() => confirm(`Remove room ${index + 1}?`) && onRemove()}
+              onClick={() => confirm(t('removeRoomConfirm', { n: index + 1 })) && onRemove()}
             >
-              Remove
+              {tc('remove')}
             </Button>
           </span>
         </div>
         <p className="text-sm">
           <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            {room.type === 'lair' ? 'Lair' : ROOM_LABEL[room.type]}:{' '}
+            {t(`room.${room.type}`)}:{' '}
           </span>
           {room.detail}
         </p>
         {room.creature ? (
           <p className="text-xs text-ink-muted">
-            A creature is here: pick one from the site’s factions
-            {room.type === 'lair' ? '' : ', with a reason for being in this room'}.
+            {room.type === 'lair' ? t('creatureHereLair') : t('creatureHere')}
           </p>
         ) : null}
         {room.hoard.length ? (
           <div className="text-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Treasure</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t('treasure')}</p>
             <ul className="list-inside list-disc">
               {room.hoard.map((item, i) => (
                 <Treasure key={i} item={item} />
@@ -330,10 +321,10 @@ function RoomCard({
         ) : null}
         <details className="text-sm">
           <summary className="cursor-pointer text-accent">
-            {room.hoard.length ? 'Reroll the hoard' : 'Place a treasure hoard'}
+            {room.hoard.length ? t('rerollHoard') : t('placeHoard')}
           </summary>
           <fieldset className="mt-2 space-y-1">
-            <legend className="text-xs text-ink-muted">One extra d20 for each that is true:</legend>
+            <legend className="text-xs text-ink-muted">{t('hoardQuestions')}</legend>
             {QUESTIONS.map((q, i) => (
               <label key={q} className="flex items-center gap-2">
                 <input
@@ -341,7 +332,7 @@ function RoomCard({
                   checked={questions[i]}
                   onChange={(e) => setQuestions(questions.map((v, j) => (j === i ? e.target.checked : v)))}
                 />
-                {q}
+                {t(`question.${q}`)}
               </label>
             ))}
             <Button
@@ -350,16 +341,16 @@ function RoomCard({
               disabled={busy}
               onClick={() => onHoard(questions.filter(Boolean).length)}
             >
-              Roll hoard ({2 + questions.filter(Boolean).length} × d20)
+              {t('rollHoard', { count: 2 + questions.filter(Boolean).length })}
             </Button>
           </fieldset>
         </details>
         <div className="space-y-1">
           <Textarea
-            aria-label={`Room ${index + 1} notes`}
+            aria-label={t('roomNotes', { n: index + 1 })}
             value={notes}
             maxLength={2000}
-            placeholder="Your notes for this room"
+            placeholder={t('roomNotesPlaceholder')}
             onChange={(e) => setNotes(e.target.value)}
           />
           {notes !== room.notes ? (
@@ -369,7 +360,7 @@ function RoomCard({
               disabled={busy}
               onClick={() => onSave({ notes })}
             >
-              Save notes
+              {t('saveNotes')}
             </Button>
           ) : null}
         </div>

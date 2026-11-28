@@ -14,20 +14,27 @@ import { TablesQuickCard } from '@/features/tables/tables-page';
 import { CreaturesCard } from '@/features/characters/creatures';
 import { SessionControl } from '@/features/sessions/sessions-page';
 import { LiveStatus } from '@/features/campaigns/presence';
+import { useT } from '@/i18n/client';
+import { common } from '@/i18n/messages/common';
+import { game } from '@/i18n/messages/game';
+import { play } from '@/i18n/messages/play';
 
 /** The GM's session screen (docs/rebuild/09 §5.2): clock + reminders, weather, quick rolls, party, log. */
 export function TablePage({ campaignId }: { campaignId: string }) {
   const campaign = useQuery(orpc.campaign.get.queryOptions({ input: { campaignId } }));
   const { live } = useCampaignEvents(campaignId);
   const [prompts, setPrompts] = useState<ClockPromptDto[]>([]);
+  const t = useT(play);
+  const tc = useT(common);
+  const tg = useT(game);
 
-  if (campaign.isPending) return <p className="text-ink-muted">Loading table…</p>;
+  if (campaign.isPending) return <p className="text-ink-muted">{t('loadingTable')}</p>;
   if (campaign.isError || campaign.data.role !== 'gm') {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">The table is the GM’s screen</p>
+        <p className="font-display text-xl">{t('gmOnlyScreen')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
-          Back to the campaign
+          {tc('backToCampaign')}
         </Link>
       </Card>
     );
@@ -39,30 +46,30 @@ export function TablePage({ campaignId }: { campaignId: string }) {
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}
-        · Table{' '}
+        · {t('table')}{' '}
         <Link
           href={`/c/${campaignId}/map`}
           className="align-middle text-sm font-normal text-accent underline"
         >
-          Map
+          {t('navMap')}
         </Link>{' '}
         <Link
           href={`/c/${campaignId}/notes`}
           className="align-middle text-sm font-normal text-accent underline"
         >
-          Notes
+          {t('navNotes')}
         </Link>{' '}
         <Link
           href={`/c/${campaignId}/sites`}
           className="align-middle text-sm font-normal text-accent underline"
         >
-          Sites
+          {t('navSites')}
         </Link>{' '}
         <Link
           href={`/c/${campaignId}/tables`}
           className="align-middle text-sm font-normal text-accent underline"
         >
-          Tables
+          {t('navTables')}
         </Link>{' '}
         {campaign.data.role === 'gm' ? (
           <>
@@ -70,7 +77,7 @@ export function TablePage({ campaignId }: { campaignId: string }) {
               href={`/c/${campaignId}/factions`}
               className="align-middle text-sm font-normal text-accent underline"
             >
-              Factions
+              {t('navFactions')}
             </Link>{' '}
           </>
         ) : null}
@@ -78,19 +85,19 @@ export function TablePage({ campaignId }: { campaignId: string }) {
           href={`/c/${campaignId}/generators`}
           className="align-middle text-sm font-normal text-accent underline"
         >
-          Generators
+          {t('navGenerators')}
         </Link>{' '}
         <Link
           href={`/c/${campaignId}/sessions`}
           className="align-middle text-sm font-normal text-accent underline"
         >
-          Sessions
+          {t('navSessions')}
         </Link>
       </PageTitle>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card>
-            <h2 className="mb-2 font-display text-xl">Session</h2>
+            <h2 className="mb-2 font-display text-xl">{tg('session')}</h2>
             <SessionControl campaignId={campaignId} compact />
           </Card>
           <ClockCard campaignId={campaignId} onPrompts={setPrompts} />
@@ -120,11 +127,11 @@ function useSetPlayState(campaignId: string) {
 }
 
 const STEPS = [
-  { label: '+1 Turn', turns: 1 },
-  { label: '+3 Turns', turns: 3 },
-  { label: '+1 hour', turns: 6 },
-  { label: '+1 Watch', turns: TURNS_PER_WATCH },
-];
+  { label: 'step1Turn', turns: 1 },
+  { label: 'step3Turns', turns: 3 },
+  { label: 'step1Hour', turns: 6 },
+  { label: 'step1Watch', turns: TURNS_PER_WATCH },
+] as const;
 
 function ClockCard({
   campaignId,
@@ -144,25 +151,26 @@ function ClockCard({
     }),
   );
   const setMode = useMutation(orpc.play.setMode.mutationOptions({ onSuccess: setState }));
-  if (!state.data) return <Card>Loading clock…</Card>;
+  const t = useT(play);
+  const tg = useT(game);
+  if (!state.data) return <Card>{t('loadingClock')}</Card>;
   const c = state.data.clock;
   const turnsLeft = 36 - c.turnInWatch + 1;
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl">Clock</h2>
+          <h2 className="font-display text-xl">{t('clock')}</h2>
           <p className="mt-1 text-2xl">
-            Day {c.day} · <span className="font-display">{c.watchName} Watch</span>
+            {tg('day', { day: c.day })} ·{' '}
+            <span className="font-display">{tg('watchName', { name: tg(`watch.${c.watchName}`) })}</span>
           </p>
-          <p className="text-sm text-ink-muted">
-            Turn {c.turnInWatch} of 36 · {turnsLeft} until the next Watch
-          </p>
+          <p className="text-sm text-ink-muted">{t('turnOf', { turn: c.turnInWatch, left: turnsLeft })}</p>
         </div>
         <div
           className="flex rounded-full border border-rule p-0.5 text-xs"
           role="radiogroup"
-          aria-label="Exploration mode"
+          aria-label={t('explorationMode')}
         >
           {(['site', 'wilderness'] as const).map((m) => (
             <button
@@ -172,7 +180,7 @@ function ClockCard({
               onClick={() => c.mode !== m && setMode.mutate({ campaignId, mode: m })}
               className={`rounded-full px-3 py-1 ${c.mode === m ? 'bg-accent text-on-accent' : 'text-ink-muted hover:text-ink'}`}
             >
-              {m === 'site' ? 'Adventure site' : 'Wilderness'}
+              {tg(`mode.${m}`)}
             </button>
           ))}
         </div>
@@ -185,15 +193,11 @@ function ClockCard({
             busy={advance.isPending && advance.variables?.turns === s.turns}
             onClick={() => advance.mutate({ campaignId, turns: s.turns })}
           >
-            {s.label}
+            {t(s.label)}
           </Button>
         ))}
       </div>
-      <p className="mt-2 text-xs text-ink-muted">
-        {c.mode === 'site'
-          ? 'One major action per Turn. Encounter checks every 3 Turns; light sources mark usage every 6.'
-          : 'One hex per Watch (two through difficult terrain). Encounter checks at the start of the Morning and Evening Watches.'}
-      </p>
+      <p className="mt-2 text-xs text-ink-muted">{c.mode === 'site' ? t('siteHint') : t('wildernessHint')}</p>
       <ErrorText>{advance.isError ? errorMessage(advance.error) : null}</ErrorText>
     </Card>
   );
@@ -210,12 +214,14 @@ function PromptsCard({
 }) {
   const encounter = useMutation(orpc.play.rollEncounter.mutationOptions());
   const weather = useMutation(orpc.play.rollWeather.mutationOptions());
+  const t = useT(play);
+  const tg = useT(game);
   return (
     <Card className="border-warn">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl">Reminders</h2>
+        <h2 className="font-display text-xl">{t('reminders')}</h2>
         <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onDismiss}>
-          Dismiss
+          {t('dismiss')}
         </Button>
       </div>
       <ul className="mt-2 space-y-3 text-sm">
@@ -224,11 +230,13 @@ function PromptsCard({
             {p.type === 'encounter-check' ? (
               <>
                 <p>
-                  <strong>Encounter check</strong>
+                  <strong>{tg('encounterCheck')}</strong>
                   {p.count > 1 ? ` ×${p.count}` : ''} —{' '}
                   {p.reason === 'site'
-                    ? 'every 3 Turns in an adventure site'
-                    : `start of the ${p.reason === 'morning' ? 'Morning' : 'Evening'} Watch`}
+                    ? t('reasonSite')
+                    : p.reason === 'morning'
+                      ? t('reasonMorning')
+                      : t('reasonEvening')}
                   .
                 </p>
                 <Button
@@ -236,11 +244,14 @@ function PromptsCard({
                   busy={encounter.isPending}
                   onClick={() => encounter.mutate({ campaignId, hidden: true })}
                 >
-                  Roll encounter check (hidden)
+                  {t('rollEncounterHidden')}
                 </Button>
                 {encounter.data ? (
                   <p className="text-ink-muted">
-                    Rolled {encounter.data.result}: {encounter.data.detail}
+                    {t('rolledResult', {
+                      result: encounter.data.result ?? '',
+                      detail: encounter.data.detail ?? '',
+                    })}
                   </p>
                 ) : null}
               </>
@@ -249,15 +260,14 @@ function PromptsCard({
             {p.type === 'new-day' ? (
               <>
                 <p>
-                  <strong>Day {p.day} begins.</strong> Roll today’s weather. Any mouse that didn’t rest for a
-                  Watch yesterday gains Exhausted.
+                  <strong>{t('newDayTitle', { day: p.day })}</strong> {t('newDayText')}
                 </p>
                 <Button
                   variant="secondary"
                   busy={weather.isPending}
                   onClick={() => weather.mutate({ campaignId })}
                 >
-                  Roll weather
+                  {t('rollWeather')}
                 </Button>
               </>
             ) : null}
@@ -287,6 +297,7 @@ function LightUsage({ campaignId, count }: { campaignId: string; count: number }
     }),
   );
   const [done, setDone] = useState<string[]>([]);
+  const t = useT(play);
   const lights = sheets.flatMap((q) =>
     q.data
       ? q.data.state.inventory.entries
@@ -303,9 +314,9 @@ function LightUsage({ campaignId, count }: { campaignId: string; count: number }
   return (
     <>
       <p>
-        <strong>Light sources burn</strong> — mark {count} usage on each light in use.
+        <strong>{t('lightTitle')}</strong> {t('lightText', { count })}
       </p>
-      {lights.length === 0 ? <p className="text-ink-muted">No mouse is holding a light source.</p> : null}
+      {lights.length === 0 ? <p className="text-ink-muted">{t('noLight')}</p> : null}
       <div className="flex flex-wrap gap-2">
         {lights.map(({ sheet, entry }) => {
           const key = `${sheet.id}:${entry.id}`;
@@ -336,21 +347,24 @@ function WeatherCard({ campaignId }: { campaignId: string }) {
     orpc.play.rollWeather.mutationOptions({ onSuccess: ({ state: s }) => setState(s) }),
   );
   const season = useMutation(orpc.play.setSeason.mutationOptions({ onSuccess: setState }));
+  const t = useT(play);
+  const tc = useT(common);
+  const tg = useT(game);
   if (!state.data) return null;
   const w = state.data.weather;
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-xl">Weather</h2>
+        <h2 className="font-display text-xl">{tg('weather')}</h2>
         <select
-          aria-label="Season"
+          aria-label={tg('season')}
           value={state.data.season}
           onChange={(e) => season.mutate({ campaignId, season: e.target.value as (typeof SEASONS)[number] })}
           className="rounded-[var(--radius-card)] border border-rule bg-paper-raised px-2 py-1 text-sm capitalize"
         >
           {SEASONS.map((s) => (
             <option key={s} value={s}>
-              {s[0]!.toUpperCase() + s.slice(1)}
+              {tc(s)}
             </option>
           ))}
         </select>
@@ -358,21 +372,19 @@ function WeatherCard({ campaignId }: { campaignId: string }) {
       {w ? (
         <p className="mt-2">
           <span className="font-display text-2xl">{w.text}</span>{' '}
-          {w.poor ? <Badge tone="warn">poor for travel</Badge> : null}
+          {w.poor ? <Badge tone="warn">{t('poorForTravel')}</Badge> : null}
         </p>
       ) : (
-        <p className="mt-2 text-ink-muted">Not rolled for day {state.data.clock.day} yet.</p>
+        <p className="mt-2 text-ink-muted">{t('weatherNotRolled', { day: state.data.clock.day })}</p>
       )}
-      {w?.poor ? (
-        <p className="text-sm text-ink-muted">Each Watch of travel: STR save or gain Exhausted.</p>
-      ) : null}
+      {w?.poor ? <p className="text-sm text-ink-muted">{t('poorTravelHint')}</p> : null}
       <Button
         className="mt-3"
         variant="secondary"
         busy={roll.isPending}
         onClick={() => roll.mutate({ campaignId })}
       >
-        {w ? 'Reroll weather' : 'Roll weather'}
+        {w ? t('rerollWeather') : t('rollWeather')}
       </Button>
     </Card>
   );
@@ -384,23 +396,25 @@ function QuickRolls({ campaignId }: { campaignId: string }) {
   const luck = useMutation(orpc.play.rollLuck.mutationOptions());
   const [chance, setChance] = useState(2);
   const [question, setQuestion] = useState('');
+  const t = useT(play);
+  const tg = useT(game);
   return (
     <Card>
-      <h2 className="font-display text-xl">Quick rolls</h2>
+      <h2 className="font-display text-xl">{t('quickRolls')}</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           variant="secondary"
           busy={reaction.isPending}
           onClick={() => reaction.mutate({ campaignId, hidden: false })}
         >
-          Reaction (2d6)
+          {t('reaction2d6')}
         </Button>
         <Button
           variant="secondary"
           busy={encounter.isPending}
           onClick={() => encounter.mutate({ campaignId, hidden: true })}
         >
-          Encounter check
+          {tg('encounterCheck')}
         </Button>
       </div>
       <form
@@ -410,45 +424,46 @@ function QuickRolls({ campaignId }: { campaignId: string }) {
           luck.mutate({ campaignId, chance, label: question.trim() || undefined, hidden: false });
         }}
       >
-        <span>Luck</span>
+        <span>{tg('luck')}</span>
         <select
-          aria-label="Chance in six"
+          aria-label={t('chanceInSix')}
           value={chance}
           onChange={(e) => setChance(Number(e.target.value))}
           className="rounded border border-rule bg-paper px-1 py-1"
         >
           {[1, 2, 3, 4, 5].map((n) => (
             <option key={n} value={n}>
-              {n}-in-6
+              {t('inSix', { n })}
             </option>
           ))}
         </select>
         <Input
-          aria-label="Question"
-          placeholder="Is the ferry running?"
+          aria-label={t('question')}
+          placeholder={t('questionPlaceholder')}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           className="w-48 flex-1"
           maxLength={60}
         />
         <Button type="submit" variant="secondary" busy={luck.isPending}>
-          Roll
+          {t('roll')}
         </Button>
       </form>
-      <p className="mt-2 text-xs text-ink-muted">
-        Results appear in the log. Encounter checks are hidden from players.
-      </p>
+      <p className="mt-2 text-xs text-ink-muted">{t('quickRollsHint')}</p>
     </Card>
   );
 }
 
 function PartyDashboard({ campaignId }: { campaignId: string }) {
   const party = useQuery(orpc.character.list.queryOptions({ input: { campaignId } }));
+  const t = useT(play);
+  const tc = useT(common);
+  const tg = useT(game);
   return (
     <Card>
-      <h2 className="mb-3 font-display text-xl">Party</h2>
+      <h2 className="mb-3 font-display text-xl">{tg('party')}</h2>
       {party.data?.every((m) => m.kind === 'npc') ? (
-        <p className="text-sm text-ink-muted">No mice yet.</p>
+        <p className="text-sm text-ink-muted">{t('noMice')}</p>
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {party.data
@@ -459,18 +474,18 @@ function PartyDashboard({ campaignId }: { campaignId: string }) {
                 <Link href={`/c/${campaignId}/m/${m.id}`} className="font-display text-lg hover:text-accent">
                   {m.name}
                 </Link>
-                <span className="text-xs text-ink-muted">L{m.level}</span>
+                <span className="text-xs text-ink-muted">{tg('levelShort', { level: m.level })}</span>
               </div>
               <p className="text-xs text-ink-muted">
-                {m.hireling ? `${m.hireling.typeName} (hireling)` : (m.ownerName ?? 'GM')}
+                {m.hireling ? t('hirelingOf', { type: m.hireling.typeName }) : (m.ownerName ?? tc('gm'))}
               </p>
               <p className="mt-1 text-sm tabular-nums">
-                HP {m.hp.current}/{m.hp.max} · STR {m.attributes.str.current} · DEX {m.attributes.dex.current}{' '}
-                · WIL {m.attributes.wil.current}
+                {tg('hp')} {m.hp.current}/{m.hp.max} · {tg('str')} {m.attributes.str.current} · {tg('dex')}{' '}
+                {m.attributes.dex.current} · {tg('wil')} {m.attributes.wil.current}
               </p>
               <div className="mt-1 flex flex-wrap gap-1">
-                {m.status !== 'active' ? <Badge tone="warn">{m.status}</Badge> : null}
-                {m.encumbered ? <Badge tone="warn">encumbered</Badge> : null}
+                {m.status !== 'active' ? <Badge tone="warn">{tg(`status.${m.status}`)}</Badge> : null}
+                {m.encumbered ? <Badge tone="warn">{tg('encumbered')}</Badge> : null}
                 {m.conditions.map((c, i) => (
                   <Badge key={`${c}-${i}`} tone="warn">
                     {c}
@@ -488,6 +503,7 @@ function PartyDashboard({ campaignId }: { campaignId: string }) {
 function QuickDamage({ campaignId, characterId }: { campaignId: string; characterId: string }) {
   const queryClient = useQueryClient();
   const [amount, setAmount] = useState('');
+  const t = useT(play);
   const damage = useMutation(
     orpc.character.applyDamage.mutationOptions({
       onSuccess: ({ sheet }) => {
@@ -508,7 +524,7 @@ function QuickDamage({ campaignId, characterId }: { campaignId: string; characte
       }}
     >
       <Input
-        aria-label="Damage"
+        aria-label={t('damage')}
         type="number"
         inputMode="numeric"
         min={1}
@@ -524,14 +540,14 @@ function QuickDamage({ campaignId, characterId }: { campaignId: string; characte
         busy={damage.isPending}
         disabled={!amount}
       >
-        Damage
+        {t('damage')}
       </Button>
       {damage.data?.outcome.needsStrSave ? (
         <Link href={`/c/${campaignId}/m/${characterId}`} className="text-xs text-danger underline">
-          STR save needed
+          {t('strSaveNeeded')}
         </Link>
       ) : null}
-      {damage.data?.outcome.died ? <span className="text-xs text-danger">died</span> : null}
+      {damage.data?.outcome.died ? <span className="text-xs text-danger">{t('died')}</span> : null}
     </form>
   );
 }

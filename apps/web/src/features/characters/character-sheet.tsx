@@ -22,40 +22,47 @@ import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, Field, Input, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
-import { CONDITION_LABEL, InventoryGrid } from './inventory-grid';
+import { InventoryGrid } from './inventory-grid';
 import { SavePrompt } from './save-prompt';
 import { SpellsCard } from './spells-card';
 import { EmployerHirelingsCard, HirelingCard, layoutForKind } from './hirelings';
 import { CreaturePanel } from './creatures';
 import { LiveStatus } from '@/features/campaigns/presence';
+import { useT } from '@/i18n/client';
+import type { Translator } from '@/i18n/core';
+import { common as commonMessages } from '@/i18n/messages/common';
+import { game } from '@/i18n/messages/game';
+import { sheet as sheetMessages } from '@/i18n/messages/sheet';
 
-const ATTR: Record<Attribute, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
+const RULES = [
+  'SLOT_OCCUPIED',
+  'INVALID_PAIR',
+  'GRIT_ONLY_FOR_CONDITIONS',
+  'GRIT_SLOT_UNAVAILABLE',
+  'ATTRIBUTE_REQUIRED',
+  'MOUSE_DEAD',
+  'NOT_IN_PAW',
+  'SPELL_DEPLETED',
+  'POWER_OUT_OF_RANGE',
+  'BAD_DICE',
+  'UNKNOWN_SPELL',
+  'NOT_A_SPELL',
+] as const;
 
-function ruleMessage(error: unknown): string {
+function ruleMessage(error: unknown, t: Translator<typeof sheetMessages>): string {
   if (error instanceof ORPCError && error.code === 'RULE_VIOLATION') {
     const rule = (error.data as { rule?: string } | undefined)?.rule;
-    const messages: Record<string, string> = {
-      SLOT_OCCUPIED: 'That slot is taken.',
-      INVALID_PAIR: 'A two-slot item needs two adjacent slots (or off paw + body for light armour).',
-      GRIT_ONLY_FOR_CONDITIONS: 'Only conditions go in grit.',
-      GRIT_SLOT_UNAVAILABLE: 'Not enough grit at this level.',
-      ATTRIBUTE_REQUIRED: 'HP is already full: choose an attribute to restore.',
-      MOUSE_DEAD: 'This mouse is dead.',
-      NOT_IN_PAW: 'Hold the spell in a paw to cast it.',
-      SPELL_DEPLETED: 'That spell is depleted. Recharge it first.',
-      POWER_OUT_OF_RANGE: 'Power can be at most the charges left on the spell.',
-      BAD_DICE: 'Enter one d6 result (1–6) for each point of power.',
-      UNKNOWN_SPELL: 'That spell is not on the SRD list.',
-      NOT_A_SPELL: 'That item is not a spell.',
-    };
-    return (rule && messages[rule]) ?? 'That breaks a rule.';
+    const known = RULES.find((r) => r === rule);
+    return known ? t(`rule.${known}`) : t('ruleBroken');
   }
-  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT')
-    return 'Someone else changed this mouse first. The latest version is loaded.';
+  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT') return t('mouseConflict');
   return errorMessage(error);
 }
 
 export function CharacterSheet({ campaignId, characterId }: { campaignId: string; characterId: string }) {
+  const t = useT(sheetMessages);
+  const tc = useT(commonMessages);
+  const tg = useT(game);
   const router = useRouter();
   const queryClient = useQueryClient();
   const ref = { campaignId, characterId };
@@ -74,7 +81,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
     void queryClient.invalidateQueries({ queryKey: orpc.character.list.key() });
   };
   const onError = (error: unknown) => {
-    setMessage(ruleMessage(error));
+    setMessage(ruleMessage(error, t));
     void queryClient.invalidateQueries({ queryKey: key });
   };
   const common = { onSuccess: apply, onError };
@@ -111,8 +118,12 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
         setSavePrompt(outcome.needsStrSave);
         setMessage(
           outcome.died
-            ? `${sheet.name} has died.`
-            : `Took ${outcome.hpLost + outcome.strLost} damage${outcome.prevented ? ` (${outcome.prevented} stopped by armour)` : ''}${outcome.strLost ? `, ${outcome.strLost} to STR` : ''}.`,
+            ? t('died', { name: sheet.name })
+            : t('tookDamage', {
+                total: outcome.hpLost + outcome.strLost,
+                armour: outcome.prevented ? t('armourStopped', { count: outcome.prevented }) : '',
+                str: outcome.strLost ? t('strLost', { count: outcome.strLost }) : '',
+              }),
         );
       },
       onError,
@@ -125,7 +136,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
     orpc.character.rest.mutationOptions({
       onSuccess: ({ sheet, roll, restored }) => {
         apply(sheet);
-        setMessage(`Rested${roll !== null ? ` (rolled ${roll})` : ''}: restored ${restored}.`);
+        setMessage(t('rested', { roll: roll !== null ? t('restRolled', { roll }) : '', restored }));
       },
       onError,
     }),
@@ -140,13 +151,13 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
     }),
   );
 
-  if (query.isPending) return <p className="text-ink-muted">Loading mouse…</p>;
+  if (query.isPending) return <p className="text-ink-muted">{t('loadingMouse')}</p>;
   if (query.isError) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">Mouse not found</p>
+        <p className="font-display text-xl">{t('mouseNotFound')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
-          Back to the campaign
+          {tc('backToCampaign')}
         </Link>
       </Card>
     );
@@ -160,29 +171,37 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link href={`/c/${campaignId}`} className="text-sm text-ink-muted hover:text-ink">
-            ← Campaign
+            {t('backCampaign')}
           </Link>
           <h1 className="font-display text-4xl leading-tight">{sheet.name}</h1>
           {sheet.kind === 'npc' ? (
-            <p className="text-sm text-ink-muted">Creature · {sheet.creature?.kind}</p>
+            <p className="text-sm text-ink-muted">
+              {t('creatureLine', { kind: sheet.creature?.kind ?? '' })}
+            </p>
           ) : sheet.kind === 'hireling' ? (
             <p className="text-sm text-ink-muted">
-              Level {s.level} {sheet.hireling?.typeName.toLowerCase() ?? 'hireling'}
-              {sheet.employer ? ` · hired by ${sheet.employer.name}` : ''}
+              {t('hirelingLine', {
+                level: s.level,
+                type: sheet.hireling?.typeName.toLowerCase() ?? t('hirelingLower'),
+              })}
+              {sheet.employer ? t('hiredBy', { name: sheet.employer.name }) : ''}
             </p>
           ) : (
             <p className="text-sm text-ink-muted">
-              Level {s.level} {sheet.background ?? 'mouse'} · {sheet.birthsign ?? '—'}
+              {t('mouseLine', { level: s.level, background: sheet.background ?? t('mouseLower') })} ·{' '}
+              {sheet.birthsign ?? '—'}
               {sheet.disposition ? ` (${sheet.disposition})` : ''} · {sheet.coat ?? ''}
               {sheet.physicalDetail ? ` · ${sheet.physicalDetail}` : ''}
             </p>
           )}
-          <p className="text-xs text-ink-muted">Played by {sheet.owner.displayName ?? 'the GM'}</p>
+          <p className="text-xs text-ink-muted">
+            {t('playedBy', { name: sheet.owner.displayName ?? t('theGm') })}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {s.status !== 'active' ? <Badge tone="warn">{s.status}</Badge> : null}
-          {sheet.derived.encumbered ? <Badge tone="warn">encumbered</Badge> : null}
-          {sheet.derived.levelUpAvailable ? <Badge tone="ok">level up available</Badge> : null}
+          {s.status !== 'active' ? <Badge tone="warn">{tg(`status.${s.status}`)}</Badge> : null}
+          {sheet.derived.encumbered ? <Badge tone="warn">{tg('encumbered')}</Badge> : null}
+          {sheet.derived.levelUpAvailable ? <Badge tone="ok">{t('levelUpAvailable')}</Badge> : null}
           <LiveStatus campaignId={campaignId} where="sheet" live={live} />
         </div>
       </div>
@@ -196,7 +215,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
           <button
             className="text-ink-muted hover:text-ink"
             onClick={() => setMessage(null)}
-            aria-label="Dismiss"
+            aria-label={t('dismiss')}
           >
             ✕
           </button>
@@ -205,9 +224,11 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
 
       {sheet.derived.encumbered ? (
         <p className="rounded-[var(--radius-card)] border border-warn px-3 py-2 text-sm text-warn">
-          Encumbered: can’t run, and makes all saves with Disadvantage ({sheet.derived.requiredSlots}/
-          {sheet.derived.capacity} slots
-          {sheet.derived.pipSlots ? `, ${sheet.derived.pipSlots} for pips` : ''}).
+          {t('encumberedNote', {
+            required: sheet.derived.requiredSlots,
+            capacity: sheet.derived.capacity,
+            pips: sheet.derived.pipSlots ? t('pipSlots', { count: sheet.derived.pipSlots }) : '',
+          })}
         </p>
       ) : null}
 
@@ -216,7 +237,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
           <Scores sheet={sheet} onSaved={apply} onError={onError} />
           {canEdit ? (
             <Card>
-              <h2 className="font-display text-xl">Harm and healing</h2>
+              <h2 className="font-display text-xl">{t('harmAndHealing')}</h2>
               <DamageForm
                 armour={sheet.derived.armour}
                 busy={damage.isPending}
@@ -234,8 +255,8 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
                   onResolve={(passed) => strSave.mutate({ ...ref, passed })}
                 >
                   {sheet.creature?.critical
-                    ? `STR damage taken. On a failure, critical damage: ${sheet.creature.critical}.`
-                    : 'STR damage taken. On a failure: Injured and incapacitated.'}
+                    ? t('strSaveCritical', { critical: sheet.creature.critical })
+                    : t('strSaveInjured')}
                 </SavePrompt>
               ) : null}
               <RestControls
@@ -277,9 +298,13 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
         <div className="space-y-5">
           <Card>
             <div className="mb-3 flex items-baseline justify-between gap-2">
-              <h2 className="font-display text-xl">Inventory</h2>
+              <h2 className="font-display text-xl">{tg('inventory')}</h2>
               <span className="text-xs text-ink-muted">
-                {sheet.derived.requiredSlots}/{sheet.derived.capacity} slots · armour {sheet.derived.armour}
+                {t('slotsAndArmour', {
+                  required: sheet.derived.requiredSlots,
+                  capacity: sheet.derived.capacity,
+                  armour: sheet.derived.armour,
+                })}
               </span>
             </div>
             <InventoryGrid
@@ -302,9 +327,9 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
               <Button
                 variant="danger"
                 busy={del.isPending}
-                onClick={() => confirm(`Delete ${sheet.name}? This cannot be undone.`) && del.mutate(ref)}
+                onClick={() => confirm(t('deleteConfirm', { name: sheet.name })) && del.mutate(ref)}
               >
-                Delete mouse
+                {t('deleteMouse')}
               </Button>
             </div>
           ) : null}
@@ -323,6 +348,9 @@ function Scores({
   onSaved: (s: CharacterSheetDto) => void;
   onError: (e: unknown) => void;
 }) {
+  const t = useT(sheetMessages);
+  const tc = useT(commonMessages);
+  const tg = useT(game);
   const [editing, setEditing] = useState(false);
   const s = sheet.state;
   const saveRoll = useMutation(orpc.play.rollSave.mutationOptions());
@@ -372,27 +400,33 @@ function Scores({
     return (
       <Card>
         <form onSubmit={submit} className="space-y-3 text-sm">
-          <h2 className="font-display text-xl">Edit scores</h2>
+          <h2 className="font-display text-xl">{t('editScores')}</h2>
           {[...ATTRIBUTES, 'hp' as const].map((k) => {
             const score = k === 'hp' ? s.hp : s.attributes[k];
             return (
               <div key={k} className="flex items-center gap-2">
-                <span className="w-10 font-semibold">{k === 'hp' ? 'HP' : ATTR[k]}</span>
+                <span className="w-10 font-semibold">{tg(k)}</span>
                 {num(`${k}-current`, score.current)} / {num(`${k}-max`, score.max)}
               </div>
             );
           })}
           <div className="flex flex-wrap gap-4">
-            <label className="flex items-center gap-2">Pips {num('pips', s.pips, 1_000_000)}</label>
-            <label className="flex items-center gap-2">XP {num('xp', s.xp, 10_000_000)}</label>
-            <label className="flex items-center gap-2">Level {num('level', s.level, 20)}</label>
+            <label className="flex items-center gap-2">
+              {t('pipsLabel')} {num('pips', s.pips, 1_000_000)}
+            </label>
+            <label className="flex items-center gap-2">
+              {tg('xp')} {num('xp', s.xp, 10_000_000)}
+            </label>
+            <label className="flex items-center gap-2">
+              {tg('level')} {num('level', s.level, 20)}
+            </label>
           </div>
           <div className="flex gap-2">
             <Button type="submit" busy={save.isPending}>
-              Save
+              {tc('save')}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
-              Cancel
+              {tc('cancel')}
             </Button>
           </div>
         </form>
@@ -403,17 +437,17 @@ function Scores({
   return (
     <Card>
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl">Scores</h2>
+        <h2 className="font-display text-xl">{t('scores')}</h2>
         {sheet.canEdit ? (
           <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing(true)}>
-            Edit
+            {t('edit')}
           </Button>
         ) : null}
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2">
         {ATTRIBUTES.map((a) => (
           <div key={a} className="space-y-1">
-            <ScoreBox label={ATTR[a]} current={s.attributes[a].current} max={s.attributes[a].max} />
+            <ScoreBox label={tg(a)} current={s.attributes[a].current} max={s.attributes[a].max} />
             {sheet.canEdit ? (
               <Button
                 variant="ghost"
@@ -428,7 +462,7 @@ function Scores({
                   })
                 }
               >
-                Save{sheet.derived.encumbered ? ' (dis.)' : ''}
+                {sheet.derived.encumbered ? t('saveRollDisadvantage') : t('saveRoll')}
               </Button>
             ) : null}
           </div>
@@ -440,17 +474,15 @@ function Scores({
         </p>
       ) : null}
       <div className="mt-2 grid grid-cols-3 gap-2">
-        <ScoreBox label="HP" current={s.hp.current} max={s.hp.max} />
-        <ScoreBox label="Pips" current={s.pips} />
+        <ScoreBox label={tg('hp')} current={s.hp.current} max={s.hp.max} />
+        <ScoreBox label={t('pipsLabel')} current={s.pips} />
         <ScoreBox
-          label="XP"
+          label={tg('xp')}
           current={s.xp}
-          hint={sheet.derived.nextLevelXp ? `next ${sheet.derived.nextLevelXp}` : undefined}
+          hint={sheet.derived.nextLevelXp ? t('nextLevelXp', { xp: sheet.derived.nextLevelXp }) : undefined}
         />
       </div>
-      <p className="mt-2 text-xs text-ink-muted">
-        Saves: d20 equal to or under the attribute. Rolled by the server and shown in the campaign log.
-      </p>
+      <p className="mt-2 text-xs text-ink-muted">{t('savesHint')}</p>
     </Card>
   );
 }
@@ -488,6 +520,7 @@ function DamageForm({
   busy: boolean;
   onApply: (amount: number, useArmour: boolean) => void;
 }) {
+  const t = useT(sheetMessages);
   const [amount, setAmount] = useState('');
   const [useArmour, setUseArmour] = useState(true);
   return (
@@ -502,7 +535,7 @@ function DamageForm({
         }
       }}
     >
-      <Field label="Damage" htmlFor="damage">
+      <Field label={t('damage')} htmlFor="damage">
         <Input
           id="damage"
           type="number"
@@ -515,11 +548,11 @@ function DamageForm({
         />
       </Field>
       <label className="mb-2 flex items-center gap-1 text-sm">
-        <input type="checkbox" checked={useArmour} onChange={(e) => setUseArmour(e.target.checked)} /> armour
-        ({armour})
+        <input type="checkbox" checked={useArmour} onChange={(e) => setUseArmour(e.target.checked)} />{' '}
+        {t('armourToggle', { armour })}
       </label>
       <Button type="submit" busy={busy} disabled={!amount}>
-        Take damage
+        {t('takeDamage')}
       </Button>
     </form>
   );
@@ -534,33 +567,30 @@ function RestControls({
   hpFull: boolean;
   onRest: (kind: 'short' | 'long' | 'full', attribute?: Attribute) => void;
 }) {
+  const t = useT(sheetMessages);
+  const tg = useT(game);
   const [attribute, setAttribute] = useState<Attribute>('str');
   return (
     <div className="mt-4 space-y-2 text-sm">
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" busy={busy} onClick={() => onRest('short')} title="1 Turn: d6+1 HP">
-          Short rest
+        <Button variant="secondary" busy={busy} onClick={() => onRest('short')} title={t('shortRestHint')}>
+          {t('shortRest')}
         </Button>
         <Button
           variant="secondary"
           busy={busy}
           onClick={() => onRest('long', hpFull ? attribute : undefined)}
-          title="1 Watch: all HP, or d6 to an attribute if HP is full"
+          title={t('longRestHint')}
         >
-          Long rest
+          {t('longRest')}
         </Button>
-        <Button
-          variant="secondary"
-          busy={busy}
-          onClick={() => onRest('full')}
-          title="A week in safety: restore attributes"
-        >
-          Full rest
+        <Button variant="secondary" busy={busy} onClick={() => onRest('full')} title={t('fullRestHint')}>
+          {t('fullRest')}
         </Button>
       </div>
       {hpFull ? (
         <label className="flex items-center gap-2 text-ink-muted">
-          HP is full — a long rest restores d6 to
+          {t('hpFullRestore')}
           <select
             value={attribute}
             onChange={(e) => setAttribute(e.target.value as Attribute)}
@@ -568,7 +598,7 @@ function RestControls({
           >
             {ATTRIBUTES.map((a) => (
               <option key={a} value={a}>
-                {ATTR[a]}
+                {tg(a)}
               </option>
             ))}
           </select>
@@ -600,6 +630,8 @@ const ADDABLE: ItemTemplateKey[] = [
 type NewEntry = z.input<typeof AddEntryInput>['entry'];
 
 function AddEntry({ busy, onAdd }: { busy: boolean; onAdd: (entry: NewEntry, slots: AnySlotId[]) => void }) {
+  const t = useT(sheetMessages);
+  const tg = useT(game);
   const [kind, setKind] = useState<'item' | 'condition'>('item');
   const [template, setTemplate] = useState<ItemTemplateKey>('gear.generic');
   const [name, setName] = useState('');
@@ -626,19 +658,19 @@ function AddEntry({ busy, onAdd }: { busy: boolean; onAdd: (entry: NewEntry, slo
   return (
     <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-2 border-t border-rule pt-3 text-sm">
       <label className="text-xs text-ink-muted">
-        Add
+        {t('add')}
         <select
           value={kind}
           onChange={(e) => setKind(e.target.value as 'item' | 'condition')}
           className="mt-1 block rounded border border-rule bg-paper px-2 py-1 text-sm text-ink"
         >
-          <option value="item">Item</option>
-          <option value="condition">Condition</option>
+          <option value="item">{t('item')}</option>
+          <option value="condition">{tg('condition')}</option>
         </select>
       </label>
       {kind === 'item' ? (
         <label className="text-xs text-ink-muted">
-          Type
+          {t('type')}
           <select
             value={template}
             onChange={(e) => setTemplate(e.target.value as ItemTemplateKey)}
@@ -653,7 +685,7 @@ function AddEntry({ busy, onAdd }: { busy: boolean; onAdd: (entry: NewEntry, slo
         </label>
       ) : (
         <label className="text-xs text-ink-muted">
-          Condition
+          {tg('condition')}
           <select
             value={condition}
             onChange={(e) => setCondition(e.target.value as (typeof CONDITION_KEYS)[number])}
@@ -661,7 +693,7 @@ function AddEntry({ busy, onAdd }: { busy: boolean; onAdd: (entry: NewEntry, slo
           >
             {CONDITION_KEYS.map((c) => (
               <option key={c} value={c}>
-                {CONDITION_LABEL[c] ?? c}
+                {tg(`condition.${c}`)}
               </option>
             ))}
           </select>
@@ -669,22 +701,20 @@ function AddEntry({ busy, onAdd }: { busy: boolean; onAdd: (entry: NewEntry, slo
       )}
       {kind === 'item' || condition === 'custom' ? (
         <label className="text-xs text-ink-muted">
-          Name
+          {t('name')}
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={kind === 'item' ? 60 : 40}
-            placeholder={kind === 'item' ? ITEM_TEMPLATES[template].name : 'Phobia (spiders)'}
+            placeholder={kind === 'item' ? ITEM_TEMPLATES[template].name : t('customConditionPlaceholder')}
             className="mt-1 w-44"
           />
         </label>
       ) : null}
       <Button type="submit" variant="secondary" busy={busy}>
-        Add
+        {t('add')}
       </Button>
-      <p className="w-full text-xs text-ink-muted">
-        New things go to the first free slot (pack first). If nothing is free they are carried without a slot.
-      </p>
+      <p className="w-full text-xs text-ink-muted">{t('addHint')}</p>
     </form>
   );
 }
@@ -698,6 +728,7 @@ function Notes({
   onSaved: (s: CharacterSheetDto) => void;
   onError: (e: unknown) => void;
 }) {
+  const t = useT(sheetMessages);
   const save = useMutation(orpc.character.updateDetails.mutationOptions({ onSuccess: onSaved, onError }));
   const isGm = sheet.gmNotes !== null;
   if (!sheet.canEdit && !sheet.notes) return null;
@@ -718,7 +749,7 @@ function Notes({
           });
         }}
       >
-        <Field label="Notes" htmlFor="notes">
+        <Field label={t('notes')} htmlFor="notes">
           <Textarea
             id="notes"
             name="notes"
@@ -728,13 +759,13 @@ function Notes({
           />
         </Field>
         {isGm ? (
-          <Field label="GM notes (only GMs see these)" htmlFor="gmNotes">
+          <Field label={t('gmNotes')} htmlFor="gmNotes">
             <Textarea id="gmNotes" name="gmNotes" defaultValue={sheet.gmNotes ?? ''} maxLength={5000} />
           </Field>
         ) : null}
         {sheet.canEdit ? (
           <Button type="submit" variant="secondary" busy={save.isPending}>
-            Save notes
+            {t('saveNotes')}
           </Button>
         ) : null}
       </form>

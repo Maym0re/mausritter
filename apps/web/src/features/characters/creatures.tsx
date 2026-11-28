@@ -8,11 +8,15 @@ import type { CharacterSheetDto, CharacterSummaryDto } from '@mausritter/contrac
 import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText } from '@/shared/ui';
+import { useT } from '@/i18n/client';
+import { characters } from '@/i18n/messages/characters';
+import { game } from '@/i18n/messages/game';
 
 type Creature = NonNullable<CharacterSheetDto['creature']>;
 
 /** Morale (GEN-3 / SRD "Morale"): a WIL save for this creature, rolled hidden for the GM. */
 function MoraleButton({ campaignId, characterId }: { campaignId: string; characterId: string }) {
+  const t = useT(characters);
   const morale = useMutation(orpc.play.rollSave.mutationOptions());
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
@@ -24,14 +28,18 @@ function MoraleButton({ campaignId, characterId }: { campaignId: string; charact
           morale.mutate({ campaignId, characterId, attribute: 'wil', mode: 'normal', label: 'morale' })
         }
       >
-        Morale
+        {t('morale')}
       </Button>
       {morale.data ? (
         <span
           role="status"
           className={`text-xs font-medium ${morale.data.success ? 'text-moss' : 'text-danger'}`}
         >
-          {morale.data.used} vs {morale.data.target}: {morale.data.success ? 'holds' : 'flees or surrenders'}
+          {t('moraleShort', {
+            used: morale.data.used,
+            target: morale.data.target,
+            result: morale.data.success ? t('holds') : t('fleesOrSurrenders'),
+          })}
         </span>
       ) : null}
     </span>
@@ -40,15 +48,16 @@ function MoraleButton({ campaignId, characterId }: { campaignId: string; charact
 
 /** The creature's stat-block extras, for its sheet (BEAST-1…3). */
 export function CreaturePanel({ sheet, campaignId }: { sheet: CharacterSheetDto; campaignId: string }) {
+  const t = useT(characters);
   const c = sheet.creature as Creature;
   return (
     <Card>
       <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="font-display text-xl">{c.kind}</h2>
-        {c.warband ? <Badge tone="warn">warband scale</Badge> : null}
+        {c.warband ? <Badge tone="warn">{t('warbandScale')}</Badge> : null}
         {c.key ? (
           <Link href={`/rules/creatures#${c.key}`} className="text-xs text-accent underline">
-            bestiary
+            {t('bestiaryLower')}
           </Link>
         ) : null}
       </div>
@@ -56,29 +65,28 @@ export function CreaturePanel({ sheet, campaignId }: { sheet: CharacterSheetDto;
       <div className="mt-2">
         <MoraleButton campaignId={campaignId} characterId={sheet.id} />
       </div>
-      <p className="mt-2 text-xs text-ink-muted">
-        Only GMs see this sheet. Its rolls and changes are logged for GMs only.
-      </p>
+      <p className="mt-2 text-xs text-ink-muted">{t('gmOnlySheet')}</p>
     </Card>
   );
 }
 
 function CreatureFacts({ creature: c }: { creature: Creature }) {
+  const t = useT(characters);
   return (
     <dl className="mt-1 space-y-0.5 text-sm">
       <div>
-        <dt className="inline font-semibold">Armour: </dt>
+        <dt className="inline font-semibold">{t('armourLabel')} </dt>
         <dd className="inline">{c.armour}</dd>
       </div>
       {c.attacks ? (
         <div>
-          <dt className="inline font-semibold">Attacks: </dt>
+          <dt className="inline font-semibold">{t('attacksLabel')} </dt>
           <dd className="inline">{c.attacks}</dd>
         </div>
       ) : null}
       {c.critical ? (
         <div>
-          <dt className="inline font-semibold">Critical damage: </dt>
+          <dt className="inline font-semibold">{t('criticalLabel')} </dt>
           <dd className="inline">{c.critical}</dd>
         </div>
       ) : null}
@@ -87,7 +95,7 @@ function CreatureFacts({ creature: c }: { creature: Creature }) {
       ))}
       {c.wants ? (
         <div>
-          <dt className="inline font-semibold">Wants </dt>
+          <dt className="inline font-semibold">{t('wantsLabel')} </dt>
           <dd className="inline">{c.wants}</dd>
         </div>
       ) : null}
@@ -112,6 +120,8 @@ export function CreaturesCard({
   campaignId: string;
   QuickDamage: (props: { campaignId: string; characterId: string }) => React.ReactNode;
 }) {
+  const t = useT(characters);
+  const tg = useT(game);
   const queryClient = useQueryClient();
   const party = useQuery(orpc.character.list.queryOptions({ input: { campaignId } }));
   const creatures = (party.data ?? []).filter(
@@ -127,9 +137,9 @@ export function CreaturesCard({
   return (
     <Card>
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="font-display text-xl">Creatures</h2>
+        <h2 className="font-display text-xl">{tg('creatures')}</h2>
         <Link href="/rules/creatures" className="text-xs text-accent underline">
-          Bestiary
+          {t('bestiary')}
         </Link>
       </div>
       {creatures.length ? (
@@ -144,14 +154,15 @@ export function CreaturesCard({
                 <Link href={`/c/${campaignId}/m/${m.id}`} className="font-display text-lg hover:text-accent">
                   {m.name}
                 </Link>
-                {m.status !== 'active' ? <Badge tone="warn">{m.status}</Badge> : null}
+                {m.status !== 'active' ? <Badge tone="warn">{tg(`status.${m.status}`)}</Badge> : null}
               </div>
               <p className="text-sm tabular-nums">
-                HP {m.hp.current}/{m.hp.max} · STR {m.attributes.str.current} · DEX {m.attributes.dex.current}{' '}
-                · WIL {m.attributes.wil.current} · Armour {m.creature.armour}
+                {tg('hp')} {m.hp.current}/{m.hp.max} · {tg('str')} {m.attributes.str.current} · {tg('dex')}{' '}
+                {m.attributes.dex.current} · {tg('wil')} {m.attributes.wil.current} · {t('armour')}{' '}
+                {m.creature.armour}
               </p>
               {m.creature.attacks ? (
-                <p className="text-xs text-ink-muted">Attacks: {m.creature.attacks}</p>
+                <p className="text-xs text-ink-muted">{t('attacksLine', { attacks: m.creature.attacks })}</p>
               ) : null}
               <div className="flex flex-wrap items-center gap-2">
                 <QuickDamage campaignId={campaignId} characterId={m.id} />
@@ -161,18 +172,18 @@ export function CreaturesCard({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-ink-muted">No creatures in play.</p>
+        <p className="text-sm text-ink-muted">{t('noCreatures')}</p>
       )}
       <form
         className="mt-3 flex flex-wrap items-end gap-2 border-t border-rule pt-3 text-sm"
-        aria-label="Add a creature"
+        aria-label={t('addACreature')}
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate({ campaignId, creatureKey: key, rollVariant });
         }}
       >
         <label className="text-xs text-ink-muted">
-          Add a creature
+          {t('addACreature')}
           <select
             value={key}
             onChange={(e) => setKey(e.target.value)}
@@ -187,10 +198,10 @@ export function CreaturesCard({
         </label>
         <label className="flex items-center gap-1.5 pb-2 text-xs">
           <input type="checkbox" checked={rollVariant} onChange={(e) => setRollVariant(e.target.checked)} />{' '}
-          Roll its variant (d6)
+          {t('rollVariant')}
         </label>
         <Button type="submit" variant="secondary" busy={create.isPending}>
-          Add
+          {t('add')}
         </Button>
       </form>
       <CustomCreature campaignId={campaignId} />
@@ -200,6 +211,8 @@ export function CreaturesCard({
 }
 
 function CustomCreature({ campaignId }: { campaignId: string }) {
+  const t = useT(characters);
+  const tg = useT(game);
   const queryClient = useQueryClient();
   const [form, setForm] = useState({ kind: '', hp: 4, str: 10, dex: 10, wil: 10, armour: 0, attacks: '' });
   const create = useMutation(
@@ -225,10 +238,10 @@ function CustomCreature({ campaignId }: { campaignId: string }) {
   );
   return (
     <details className="mt-2 text-sm">
-      <summary className="cursor-pointer text-accent">Make up a creature</summary>
+      <summary className="cursor-pointer text-accent">{t('makeUpCreature')}</summary>
       <form
         className="mt-2 flex flex-wrap items-end gap-2"
-        aria-label="Custom creature"
+        aria-label={t('customCreature')}
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate({
@@ -239,7 +252,7 @@ function CustomCreature({ campaignId }: { campaignId: string }) {
         }}
       >
         <label className="text-xs text-ink-muted">
-          Kind
+          {t('kind')}
           <input
             value={form.kind}
             maxLength={60}
@@ -248,13 +261,13 @@ function CustomCreature({ campaignId }: { campaignId: string }) {
             className="mt-1 block w-36 rounded-[var(--radius-card)] border border-rule bg-paper-raised px-2 py-1 text-sm text-ink"
           />
         </label>
-        {num('hp', 'HP', 100)}
-        {num('str', 'STR', 30)}
-        {num('dex', 'DEX', 30)}
-        {num('wil', 'WIL', 30)}
-        {num('armour', 'Armour', 5)}
+        {num('hp', tg('hp'), 100)}
+        {num('str', tg('str'), 30)}
+        {num('dex', tg('dex'), 30)}
+        {num('wil', tg('wil'), 30)}
+        {num('armour', t('armour'), 5)}
         <label className="text-xs text-ink-muted">
-          Attacks
+          {t('attacks')}
           <input
             value={form.attacks}
             maxLength={200}
@@ -263,7 +276,7 @@ function CustomCreature({ campaignId }: { campaignId: string }) {
           />
         </label>
         <Button type="submit" variant="secondary" busy={create.isPending} disabled={!form.kind.trim()}>
-          Add
+          {t('add')}
         </Button>
       </form>
       <ErrorText>{create.error ? errorMessage(create.error) : null}</ErrorText>

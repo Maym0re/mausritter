@@ -7,6 +7,8 @@ import type { HexDto, MapObjectDto } from '@mausritter/contracts';
 import { axialToPixel, frontier, hexCorners, hexKey, pixelToAxial, type Axial } from '@mausritter/rules';
 import { TERRAIN_STYLE, hexLabel } from './terrain';
 import { MARKER_STYLE } from './markers';
+import { useT } from '@/i18n/client';
+import { map } from '@/i18n/messages/map';
 
 export type MapTool = 'select' | 'add' | 'reveal' | 'marker';
 
@@ -275,6 +277,7 @@ export function HexCanvas({
   /** Receives a function that renders the whole map to a PNG data URL (B-060). */
   onExportReady?: (exportPng: () => string | null) => void;
 }) {
+  const t = useT(map);
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -594,9 +597,9 @@ export function HexCanvas({
       </div>
       <div className="absolute bottom-3 right-3 flex flex-col gap-1">
         {[
-          { label: '+', title: 'Zoom in', act: () => zoomBy(1.25) },
-          { label: '−', title: 'Zoom out', act: () => zoomBy(1 / 1.25) },
-          { label: '⤢', title: 'Fit map', act: fit },
+          { label: '+', title: t('zoomIn'), act: () => zoomBy(1.25) },
+          { label: '−', title: t('zoomOut'), act: () => zoomBy(1 / 1.25) },
+          { label: '⤢', title: t('fitMap'), act: fit },
         ].map((b) => (
           <button
             key={b.title}

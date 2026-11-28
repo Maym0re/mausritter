@@ -21,30 +21,26 @@ import {
 import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Button, Card, ErrorText, Field, Input, PageTitle } from '@/shared/ui';
+import { useT } from '@/i18n/client';
+import { characters } from '@/i18n/messages/characters';
+import { common } from '@/i18n/messages/common';
+import { game } from '@/i18n/messages/game';
 
-const ATTR_LABEL: Record<Attribute, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
 const SWAPS: Array<readonly [Attribute, Attribute] | null> = [
   null,
   ['str', 'dex'],
   ['str', 'wil'],
   ['dex', 'wil'],
 ];
-const WEAPON_SUGGESTIONS: Record<StartingWeaponKey, string> = {
-  'weapon.light': 'Dagger',
-  'weapon.medium': 'Sword',
-  'weapon.heavy': 'Spear',
-  'weapon.light-ranged': 'Sling',
-  'weapon.heavy-ranged': 'Bow',
-  'weapon.improvised': 'Stout twig',
-};
 
 /** SRD "Make a mouse" as one screen: everything rolled up front, every step re-rollable or adjustable. */
 export function CreateMouse({ campaignId }: { campaignId: string }) {
+  const t = useT(characters);
   const rng = useMemo(() => cryptoRng(), []);
   // Roll only in the browser: rolling during server rendering would not match the client (hydration).
   const [draft, setDraft] = useState<MouseDraft | null>(null);
   useEffect(() => setDraft(rollMouseDraft(rng)), [rng]);
-  if (!draft) return <p className="text-ink-muted">Rolling dice…</p>;
+  if (!draft) return <p className="text-ink-muted">{t('rollingDice')}</p>;
   return <CreateMouseForm campaignId={campaignId} draft={draft} setDraft={setDraft} rng={rng} />;
 }
 
@@ -59,12 +55,15 @@ function CreateMouseForm({
   setDraft: (d: MouseDraft) => void;
   rng: ReturnType<typeof cryptoRng>;
 }) {
+  const t = useT(characters);
+  const tc = useT(common);
+  const tg = useT(game);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [swap, setSwap] = useState(0);
   const [weapon, setWeapon] = useState<StartingWeaponKey>('weapon.light');
-  const [weaponName, setWeaponName] = useState(WEAPON_SUGGESTIONS['weapon.light']);
+  const [weaponName, setWeaponName] = useState(t('weapon.light'));
   const [bonusItem, setBonusItem] = useState<'A' | 'B'>('A');
 
   const values = {
@@ -112,29 +111,29 @@ function CreateMouseForm({
       <PageTitle
         aside={
           <Button variant="secondary" onClick={() => setDraft(rollMouseDraft(rng))}>
-            Reroll everything
+            {t('rerollEverything')}
           </Button>
         }
       >
-        Make a mouse
+        {t('makeMouse')}
       </PageTitle>
 
       <Card>
-        <h2 className="font-display text-xl">1 · Attributes</h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          3d6, keep the two highest, in order. You may swap any two.
-        </p>
+        <h2 className="font-display text-xl">{t('stepAttributes')}</h2>
+        <p className="mt-1 text-sm text-ink-muted">{t('attributesHint')}</p>
         <div className="mt-3 grid grid-cols-3 gap-3">
           {ATTRIBUTES.map((a) => (
             <div key={a} className="rounded-[var(--radius-card)] border border-rule p-3 text-center">
-              <div className="text-xs font-semibold tracking-wide text-ink-muted">{ATTR_LABEL[a]}</div>
+              <div className="text-xs font-semibold tracking-wide text-ink-muted">{tg(a)}</div>
               <div className="font-display text-3xl tabular-nums">{swapped(a)}</div>
-              <div className="text-xs text-ink-muted">dice {draft.attributes[a].dice.join(' · ')}</div>
+              <div className="text-xs text-ink-muted">
+                {t('diceList', { dice: draft.attributes[a].dice.join(' · ') })}
+              </div>
             </div>
           ))}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-ink-muted">Swap:</span>
+          <span className="text-ink-muted">{t('swap')}</span>
           {SWAPS.map((pair, i) => (
             <button
               key={i}
@@ -143,27 +142,30 @@ function CreateMouseForm({
               onClick={() => setSwap(i)}
               className={`rounded-full border px-3 py-1 ${swap === i ? 'border-accent text-accent' : 'border-rule text-ink-muted hover:text-ink'}`}
             >
-              {pair ? `${ATTR_LABEL[pair[0]]} ↔ ${ATTR_LABEL[pair[1]]}` : 'No swap'}
+              {pair ? `${tg(pair[0])} ↔ ${tg(pair[1])}` : t('noSwap')}
             </button>
           ))}
         </div>
       </Card>
 
       <Card>
-        <h2 className="font-display text-xl">2 · HP, pips and background</h2>
+        <h2 className="font-display text-xl">{t('stepBackground')}</h2>
         <p className="mt-2">
-          <strong>HP {draft.hp}</strong> · <strong>{draft.pips} pips</strong> →{' '}
+          <strong>
+            {tg('hp')} {draft.hp}
+          </strong>{' '}
+          · <strong>{t('pipsCount', { count: draft.pips })}</strong> →{' '}
           <span className="font-display text-xl">{draft.background.name}</span>
         </p>
         <p className="text-sm text-ink-muted">
-          Items: {draft.background.itemA}; {draft.background.itemB}
+          {t('items', { a: draft.background.itemA, b: draft.background.itemB })}
         </p>
         {draft.bonus ? (
           <div className="mt-3 rounded-[var(--radius-card)] border border-warn p-3 text-sm">
             <p>
-              Your highest attribute is {highestAttribute(values)} — a second background roll:{' '}
+              {t('bonusRoll', { value: highestAttribute(values) })}{' '}
               <strong>{draft.bonus.background.name}</strong>.{' '}
-              {bonusRule === 'both' ? 'You take both items.' : 'Choose one item:'}
+              {bonusRule === 'both' ? t('takeBoth') : t('chooseOne')}
             </p>
             {bonusRule === 'choose-one' ? (
               <div className="mt-2 flex flex-wrap gap-2">
@@ -189,29 +191,29 @@ function CreateMouseForm({
       </Card>
 
       <Card>
-        <h2 className="font-display text-xl">3 · Weapon</h2>
-        <p className="mt-1 text-sm text-ink-muted">You also start with torches and rations.</p>
+        <h2 className="font-display text-xl">{t('stepWeapon')}</h2>
+        <p className="mt-1 text-sm text-ink-muted">{t('weaponHint')}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Field label="Weapon class" htmlFor="weapon">
+          <Field label={t('weaponClass')} htmlFor="weapon">
             <select
               id="weapon"
               value={weapon}
               onChange={(e) => {
                 const key = e.target.value as StartingWeaponKey;
                 setWeapon(key);
-                setWeaponName(WEAPON_SUGGESTIONS[key]);
+                setWeaponName(t(key));
               }}
               className="w-full rounded-[var(--radius-card)] border border-rule bg-paper-raised px-3 py-2 text-sm"
             >
               {STARTING_WEAPON_KEYS.map((k) => (
                 <option key={k} value={k}>
                   {ITEM_TEMPLATES[k].name} ({ITEM_TEMPLATES[k].damage}
-                  {ITEM_TEMPLATES[k].size === 2 ? ', two slots' : ''})
+                  {ITEM_TEMPLATES[k].size === 2 ? `, ${t('twoSlots')}` : ''})
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Call it" htmlFor="weapon-name">
+          <Field label={t('callIt')} htmlFor="weapon-name">
             <Input
               id="weapon-name"
               value={weaponName}
@@ -223,20 +225,20 @@ function CreateMouseForm({
       </Card>
 
       <Card>
-        <h2 className="font-display text-xl">4 · Details</h2>
+        <h2 className="font-display text-xl">{t('stepDetails')}</h2>
         <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
-          <Detail label="Birthsign" onReroll={() => setDraft(rerollDetail(draft, rng, 'birthsign'))}>
+          <Detail label={tg('birthsign')} onReroll={() => setDraft(rerollDetail(draft, rng, 'birthsign'))}>
             {draft.birthsign.value.sign} — {draft.birthsign.value.disposition}
           </Detail>
-          <Detail label="Coat" onReroll={() => setDraft(rerollDetail(draft, rng, 'coat'))}>
+          <Detail label={tg('coat')} onReroll={() => setDraft(rerollDetail(draft, rng, 'coat'))}>
             {draft.coat.color.value}, {draft.coat.pattern.value.toLowerCase()}
           </Detail>
-          <Detail label="Detail" onReroll={() => setDraft(rerollDetail(draft, rng, 'physicalDetail'))}>
+          <Detail label={t('detail')} onReroll={() => setDraft(rerollDetail(draft, rng, 'physicalDetail'))}>
             {draft.physicalDetail.value}
           </Detail>
         </dl>
         <div className="mt-4 max-w-sm">
-          <Field label="Name" htmlFor="mouse-name" hint="Something fit for a brave mouse.">
+          <Field label={t('name')} htmlFor="mouse-name" hint={t('nameHint')}>
             <Input
               id="mouse-name"
               value={name}
@@ -250,10 +252,10 @@ function CreateMouseForm({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={submit} busy={create.isPending} disabled={!name.trim()}>
-          Create mouse
+          {t('createMouse')}
         </Button>
         <Link href={`/c/${campaignId}`} className="text-sm text-ink-muted hover:text-ink">
-          Cancel
+          {tc('cancel')}
         </Link>
         <ErrorText>{create.isError ? errorMessage(create.error) : null}</ErrorText>
       </div>
@@ -270,6 +272,7 @@ function Detail({
   children: React.ReactNode;
   onReroll: () => void;
 }) {
+  const t = useT(characters);
   return (
     <div className="rounded-[var(--radius-card)] border border-rule p-3">
       <dt className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted">
@@ -278,9 +281,9 @@ function Detail({
           type="button"
           onClick={onReroll}
           className="-my-1.5 -mr-2 min-h-7 px-2 normal-case text-accent hover:underline"
-          aria-label={`Reroll ${label}`}
+          aria-label={t('rerollLabel', { label })}
         >
-          reroll
+          {t('reroll')}
         </button>
       </dt>
       <dd className="mt-1">{children}</dd>

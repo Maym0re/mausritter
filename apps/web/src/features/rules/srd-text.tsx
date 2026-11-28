@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import type { srd } from '@mausritter/rules';
+import { getT } from '@/i18n/server';
+import { rules } from '@/i18n/messages/rules';
 
 /** Renders the SRD's inline **bold** and *italic* markers; everything else is plain text. */
 export function Inline({ text }: { text: string }) {
@@ -98,11 +100,7 @@ export function Blocks({
   );
 }
 
-export function SrdAttribution() {
-  return (
-    <p className="mt-10 border-t border-rule pt-4 text-xs text-ink-muted">
-      Rules text from the Mausritter System Reference Document 2.3 by Losing Games and Isaac Williams,
-      licensed under CC BY 4.0. Transcribed without changes except that links were reduced to their text.
-    </p>
-  );
+export async function SrdAttribution() {
+  const t = await getT(rules);
+  return <p className="mt-10 border-t border-rule pt-4 text-xs text-ink-muted">{t('attribution')}</p>;
 }

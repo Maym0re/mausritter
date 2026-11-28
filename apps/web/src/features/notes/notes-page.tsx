@@ -11,26 +11,23 @@ import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
 import { LiveStatus } from '@/features/campaigns/presence';
+import { useLocale, useT } from '@/i18n/client';
+import type { Translator } from '@/i18n/core';
+import { common } from '@/i18n/messages/common';
+import { notes as notesMessages } from '@/i18n/messages/notes';
 
 type Link = { type: 'hex'; q: number; r: number } | { type: 'settlement'; settlementId: string } | null;
 type Draft = { title: string; body: string; visibility: NoteVisibility; memberIds: string[]; link: Link };
+type T = Translator<typeof notesMessages>;
 
-const VISIBILITY: Record<NoteVisibility, { label: string; help: string }> = {
-  party: { label: 'Party', help: 'Everyone at the table' },
-  members: { label: 'Chosen members', help: 'You, the members you pick, and the GMs' },
-  gm: { label: 'GM only', help: 'You and the GMs' },
-  private: { label: 'Private', help: 'Only you (not even the GM)' },
-};
-
-function noteMessage(error: unknown): string {
+function noteMessage(t: T, error: unknown): string {
   if (error instanceof ORPCError && error.code === 'NOTE_RULE') {
     const rule = (error.data as { rule?: string } | undefined)?.rule;
-    if (rule === 'MEMBERS_REQUIRED') return 'Pick at least one member to share it with.';
-    if (rule === 'NOT_A_MEMBER') return 'Someone you picked is no longer in the campaign.';
-    if (rule === 'LINK_NOT_FOUND') return 'That place is not on the map (or not revealed to you).';
+    if (rule === 'MEMBERS_REQUIRED') return t('error.membersRequired');
+    if (rule === 'NOT_A_MEMBER') return t('error.notAMember');
+    if (rule === 'LINK_NOT_FOUND') return t('error.linkNotFound');
   }
-  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT')
-    return 'Someone else changed this note first. Their version is loaded; make your change again.';
+  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT') return t('error.versionConflict');
   return errorMessage(error);
 }
 
@@ -47,6 +44,7 @@ function parseLink(key: string): Link {
 
 /** Notes and handouts (docs/rules/notes.md): readers by visibility, links to revealed places. */
 export function NotesPage({ campaignId }: { campaignId: string }) {
+  const t = useT(notesMessages);
   const params = useSearchParams();
   const campaign = useQuery(orpc.campaign.get.queryOptions({ input: { campaignId } }));
   const notes = useQuery(orpc.notes.list.queryOptions({ input: { campaignId } }));
@@ -56,11 +54,11 @@ export function NotesPage({ campaignId }: { campaignId: string }) {
   const [creating, setCreating] = useState(params.get('new') === '1');
   const [editing, setEditing] = useState<string | null>(null);
 
-  if (campaign.isPending || notes.isPending) return <p className="text-ink-muted">Loading notes…</p>;
+  if (campaign.isPending || notes.isPending) return <p className="text-ink-muted">{t('loadingNotes')}</p>;
   if (campaign.isError || notes.isError) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">Could not load the notes</p>
+        <p className="font-display text-xl">{t('couldNotLoad')}</p>
         <p className="mt-1 text-sm text-ink-muted">{errorMessage(campaign.error ?? notes.error)}</p>
       </Card>
     );
@@ -76,22 +74,16 @@ export function NotesPage({ campaignId }: { campaignId: string }) {
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}
-        · Notes
+        · {t('title')}
       </PageTitle>
 
       <div className="flex flex-wrap items-center gap-2">
         <div
           role="radiogroup"
-          aria-label="Show"
+          aria-label={t('show')}
           className="flex rounded-[var(--radius-card)] border border-rule"
         >
-          {(
-            [
-              ['all', 'All'],
-              ['mine', 'Mine'],
-              ['others', 'From others'],
-            ] as const
-          ).map(([key, label]) => (
+          {(['all', 'mine', 'others'] as const).map((key) => (
             <button
               key={key}
               type="button"
@@ -100,13 +92,13 @@ export function NotesPage({ campaignId }: { campaignId: string }) {
               onClick={() => setFilter(key)}
               className={`px-3 py-1.5 text-sm ${filter === key ? 'bg-paper-sunken font-semibold text-ink' : 'text-ink-muted'}`}
             >
-              {label}
+              {t(`filter.${key}`)}
             </button>
           ))}
         </div>
         {!creating ? (
           <Button className="ml-auto" onClick={() => setCreating(true)}>
-            New note
+            {t('newNote')}
           </Button>
         ) : null}
       </div>
@@ -129,15 +121,11 @@ export function NotesPage({ campaignId }: { campaignId: string }) {
       {shown.length === 0 ? (
         <Card>
           <p className="text-sm text-ink-muted">
-            {notes.data.length === 0
-              ? isGm
-                ? 'No notes yet. Write handouts here as GM-only drafts, then share them when the mice find them.'
-                : 'No notes yet. Keep track of rumours, debts and plans here; share them with the party or keep them private.'
-              : 'Nothing matches this filter.'}
+            {notes.data.length === 0 ? (isGm ? t('emptyGm') : t('emptyPlayer')) : t('noMatch')}
           </p>
         </Card>
       ) : (
-        <ul className="space-y-3" aria-label="Notes">
+        <ul className="space-y-3" aria-label={t('title')}>
           {shown.map((n) =>
             editing === n.id ? (
               <li key={n.id}>
@@ -172,12 +160,16 @@ export function NotesPage({ campaignId }: { campaignId: string }) {
   );
 }
 
-function visibilityBadge(n: NoteDto) {
-  if (n.visibility === 'members') return `Shared with ${n.members.map((m) => m.displayName).join(', ')}`;
-  return VISIBILITY[n.visibility].label;
+function visibilityBadge(t: T, n: NoteDto) {
+  if (n.visibility === 'members')
+    return t('sharedWith', { names: n.members.map((m) => m.displayName).join(', ') });
+  return t(`visibility.${n.visibility}`);
 }
 
 function NoteCard({ campaignId, note, onEdit }: { campaignId: string; note: NoteDto; onEdit: () => void }) {
+  const t = useT(notesMessages);
+  const tc = useT(common);
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const refresh = () => void queryClient.invalidateQueries({ queryKey: orpc.notes.list.key() });
   const del = useMutation(orpc.notes.delete.mutationOptions({ onSuccess: refresh }));
@@ -189,8 +181,8 @@ function NoteCard({ campaignId, note, onEdit }: { campaignId: string; note: Note
           <div>
             <h2 className="font-display text-xl leading-tight">{note.title}</h2>
             <p className="text-xs text-ink-muted">
-              {note.isYours ? 'You' : (note.author.displayName ?? 'A former member')} ·{' '}
-              {new Date(note.updatedAt).toLocaleString(undefined, {
+              {note.isYours ? t('you') : (note.author.displayName ?? t('formerMember'))} ·{' '}
+              {new Date(note.updatedAt).toLocaleString(locale, {
                 dateStyle: 'medium',
                 timeStyle: 'short',
               })}
@@ -198,7 +190,7 @@ function NoteCard({ campaignId, note, onEdit }: { campaignId: string; note: Note
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={note.visibility === 'party' ? 'ok' : note.visibility === 'gm' ? 'gm' : 'neutral'}>
-              {visibilityBadge(note)}
+              {visibilityBadge(t, note)}
             </Badge>
             {note.link ? (
               <Link
@@ -219,7 +211,7 @@ function NoteCard({ campaignId, note, onEdit }: { campaignId: string; note: Note
           <div className="mt-3 flex flex-wrap gap-2">
             {note.canEdit ? (
               <Button variant="secondary" className="px-3 py-1 text-xs" onClick={onEdit}>
-                Edit
+                {t('edit')}
               </Button>
             ) : null}
             {note.canEdit && note.visibility !== 'party' && note.visibility !== 'private' ? (
@@ -236,7 +228,7 @@ function NoteCard({ campaignId, note, onEdit }: { campaignId: string; note: Note
                   })
                 }
               >
-                Share with the party
+                {t('shareWithParty')}
               </Button>
             ) : null}
             {note.canDelete ? (
@@ -245,16 +237,17 @@ function NoteCard({ campaignId, note, onEdit }: { campaignId: string; note: Note
                 className="px-3 py-1 text-xs"
                 busy={del.isPending}
                 onClick={() =>
-                  confirm(`Delete “${note.title}”?`) && del.mutate({ campaignId, noteId: note.id })
+                  confirm(t('deleteConfirm', { title: note.title })) &&
+                  del.mutate({ campaignId, noteId: note.id })
                 }
               >
-                Delete
+                {tc('delete')}
               </Button>
             ) : null}
           </div>
         ) : null}
         <ErrorText>
-          {del.error ? noteMessage(del.error) : share.error ? noteMessage(share.error) : null}
+          {del.error ? noteMessage(t, del.error) : share.error ? noteMessage(t, share.error) : null}
         </ErrorText>
       </article>
     </Card>
@@ -274,6 +267,8 @@ function NoteEditor({
   initial: Draft;
   onDone: () => void;
 }) {
+  const t = useT(notesMessages);
+  const tc = useT(common);
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(initial);
   const members = useQuery(orpc.campaign.members.queryOptions({ input: { campaignId } }));
@@ -296,12 +291,12 @@ function NoteEditor({
       const s = h.settlementId ? map.data?.settlements.find((x) => x.id === h.settlementId) : undefined;
       return {
         key: `hex:${h.q},${h.r}`,
-        label: `Hex ${h.q},${h.r}${h.name ? ` · ${h.name}` : s ? ` · ${s.name}` : ''}`,
+        label: `${t('hexPlace', { q: h.q, r: h.r })}${h.name ? ` · ${h.name}` : s ? ` · ${s.name}` : ''}`,
       };
     }),
     ...(map.data?.settlements ?? []).map((s) => ({
       key: `settlement:${s.id}`,
-      label: `Settlement · ${s.name}`,
+      label: t('settlementPlace', { name: s.name }),
     })),
   ];
 
@@ -309,7 +304,7 @@ function NoteEditor({
     <Card>
       <form
         className="space-y-3"
-        aria-label={note ? `Edit ${note.title}` : 'New note'}
+        aria-label={note ? t('editNote', { title: note.title }) : t('newNote')}
         onSubmit={(e) => {
           e.preventDefault();
           const memberIds = draft.visibility === 'members' ? draft.memberIds : [];
@@ -329,7 +324,7 @@ function NoteEditor({
           }
         }}
       >
-        <Field label="Title" htmlFor="note-title">
+        <Field label={t('noteTitle')} htmlFor="note-title">
           <Input
             id="note-title"
             value={draft.title}
@@ -338,7 +333,7 @@ function NoteEditor({
             onChange={(e) => setDraft({ ...draft, title: e.target.value })}
           />
         </Field>
-        <Field label="Text" htmlFor="note-body">
+        <Field label={t('noteText')} htmlFor="note-body">
           <Textarea
             id="note-body"
             className="min-h-32"
@@ -349,7 +344,7 @@ function NoteEditor({
         </Field>
         <fieldset className="space-y-1 text-sm">
           <legend className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            Who can read it
+            {t('whoCanRead')}
           </legend>
           {(['party', 'members', 'gm', 'private'] as const).map((v) => (
             <label key={v} className="flex items-baseline gap-2">
@@ -360,7 +355,8 @@ function NoteEditor({
                 onChange={() => setDraft({ ...draft, visibility: v })}
               />
               <span>
-                {VISIBILITY[v].label} <span className="text-xs text-ink-muted">— {VISIBILITY[v].help}</span>
+                {t(`visibility.${v}`)}{' '}
+                <span className="text-xs text-ink-muted">— {t(`visibilityHelp.${v}`)}</span>
               </span>
             </label>
           ))}
@@ -381,26 +377,22 @@ function NoteEditor({
                     }
                   />
                   {m.displayName}
-                  {m.role === 'gm' ? <span className="text-xs text-ink-muted">(GM)</span> : null}
+                  {m.role === 'gm' ? <span className="text-xs text-ink-muted">({tc('gm')})</span> : null}
                 </label>
               ))}
             </div>
           ) : null}
-          {isGm && draft.visibility === 'gm' ? (
-            <p className="text-xs text-ink-muted">
-              Tip: write handouts as GM-only drafts and share them when the mice find them.
-            </p>
-          ) : null}
+          {isGm && draft.visibility === 'gm' ? <p className="text-xs text-ink-muted">{t('tip')}</p> : null}
         </fieldset>
         {places.length ? (
           <label className="block text-xs text-ink-muted">
-            Linked place
+            {t('linkedPlace')}
             <select
               value={linkKey(draft.link)}
               onChange={(e) => setDraft({ ...draft, link: parseLink(e.target.value) })}
               className="mt-1 block w-full max-w-sm rounded-[var(--radius-card)] border border-rule bg-paper-raised px-2 py-1.5 text-sm text-ink"
             >
-              <option value="">None</option>
+              <option value="">{t('none')}</option>
               {places.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.label}
@@ -409,13 +401,13 @@ function NoteEditor({
             </select>
           </label>
         ) : null}
-        <ErrorText>{error ? noteMessage(error) : null}</ErrorText>
+        <ErrorText>{error ? noteMessage(t, error) : null}</ErrorText>
         <div className="flex gap-2">
           <Button type="submit" busy={create.isPending || update.isPending} disabled={!draft.title.trim()}>
-            {note ? 'Save note' : 'Add note'}
+            {note ? t('saveNote') : t('addNote')}
           </Button>
           <Button type="button" variant="ghost" onClick={onDone}>
-            Cancel
+            {tc('cancel')}
           </Button>
         </div>
       </form>

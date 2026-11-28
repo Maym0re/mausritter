@@ -7,81 +7,63 @@ import type { GeneratedDto, GeneratorInput } from '@mausritter/contracts';
 import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Button, Card, ErrorText, PageTitle } from '@/shared/ui';
+import { useT } from '@/i18n/client';
+import { common } from '@/i18n/messages/common';
+import { tools } from '@/i18n/messages/tools';
 
 /** Quick generators (docs/rules/generators.md): GM-only, server-rolled, hidden in the log unless shared. */
 export function GeneratorsPage({ campaignId }: { campaignId: string }) {
   const campaign = useQuery(orpc.campaign.get.queryOptions({ input: { campaignId } }));
   const [share, setShare] = useState(false);
+  const t = useT(tools);
+  const tc = useT(common);
 
-  if (campaign.isPending) return <p className="text-ink-muted">Loading…</p>;
+  if (campaign.isPending) return <p className="text-ink-muted">{tc('loading')}</p>;
   if (campaign.data?.role !== 'gm') {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">Generators are the GM’s tools</p>
+        <p className="font-display text-xl">{t('generatorsGmOnly')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
-          Back to the campaign
+          {tc('backToCampaign')}
         </Link>
       </Card>
     );
   }
-  const common = { campaignId, share };
+  const base = { campaignId, share };
   return (
     <div className="space-y-5">
       <PageTitle
         aside={
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-            Share results with the table
+            {t('shareResults')}
           </label>
         }
       >
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}
-        · Generators
+        · {t('generators')}
       </PageTitle>
-      <p className="-mt-4 text-sm text-ink-muted">
-        Every result goes to the campaign log: hidden from players unless you share it. Save the ones you keep
-        as GM notes.
-      </p>
+      <p className="-mt-4 text-sm text-ink-muted">{t('generatorsIntro')}</p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <GeneratorCard {...base} title={t('npcTitle')} help={t('npcHelp')} spec={{ kind: 'npc' }} />
+        <SeedCard {...base} />
         <GeneratorCard
-          {...common}
-          title="Non-player mouse"
-          help="Social position and pay, birthsign, appearance, quirk, wants, relationship."
-          spec={{ kind: 'npc' }}
-        />
-        <SeedCard {...common} />
-        <GeneratorCard
-          {...common}
-          title="Reaction (2d6)"
-          help="How a creature greets the mice when it isn’t obvious."
+          {...base}
+          title={t('reactionTitle')}
+          help={t('reactionHelp')}
           spec={{ kind: 'reaction' }}
         />
-        <MoraleCard {...common} />
-        <TreasureCard {...common} />
+        <MoraleCard {...base} />
+        <TreasureCard {...base} />
+        <GeneratorCard {...base} title={t('swordTitle')} help={t('swordHelp')} spec={{ kind: 'sword' }} />
+        <GeneratorCard {...base} title={t('spellTitle')} help={t('spellHelp')} spec={{ kind: 'spell' }} />
+        <GeneratorCard {...base} title={t('tavernTitle')} help={t('tavernHelp')} spec={{ kind: 'tavern' }} />
         <GeneratorCard
-          {...common}
-          title="Magic sword"
-          help="d10 sword; 1-in-6 it is cursed."
-          spec={{ kind: 'sword' }}
-        />
-        <GeneratorCard
-          {...common}
-          title="Spell (2d8)"
-          help="A spell tablet found as loot."
-          spec={{ kind: 'spell' }}
-        />
-        <GeneratorCard
-          {...common}
-          title="Tavern"
-          help="Name and house specialty."
-          spec={{ kind: 'tavern' }}
-        />
-        <GeneratorCard
-          {...common}
-          title="Mouse settlement"
-          help="Size, governance, inhabitants, features, industry, event, tavern."
+          {...base}
+          title={t('settlementTitle')}
+          help={t('settlementHelp')}
           spec={{ kind: 'settlement' }}
         />
       </div>
@@ -107,6 +89,7 @@ function GeneratorCard({
   const roll = useMutation(orpc.generators.roll.mutationOptions());
   const save = useMutation(orpc.notes.create.mutationOptions());
   const result: GeneratedDto | undefined = roll.data;
+  const t = useT(tools);
   return (
     <Card>
       <section aria-label={title} className="space-y-2">
@@ -121,7 +104,7 @@ function GeneratorCard({
             roll.mutate({ campaignId, generator: spec, share });
           }}
         >
-          {result ? 'Roll again' : 'Roll'}
+          {result ? t('rollAgain') : t('roll')}
         </Button>
         {result ? (
           <div role="status" className="rounded-[var(--radius-card)] border border-rule p-3 text-sm">
@@ -151,12 +134,12 @@ function GeneratorCard({
                   })
                 }
               >
-                {save.isSuccess ? 'Saved to notes' : 'Save as GM note'}
+                {save.isSuccess ? t('savedToNotes') : t('saveAsGmNote')}
               </Button>
               {result.log.hidden ? (
-                <span className="text-xs text-ink-muted">hidden in the log</span>
+                <span className="text-xs text-ink-muted">{t('hiddenInLog')}</span>
               ) : (
-                <span className="text-xs text-ink-muted">shared in the log</span>
+                <span className="text-xs text-ink-muted">{t('sharedInLog')}</span>
               )}
             </div>
           </div>
@@ -171,15 +154,11 @@ function GeneratorCard({
 
 function SeedCard(props: { campaignId: string; share: boolean }) {
   const [mode, setMode] = useState<'across' | 'mixed'>('across');
+  const t = useT(tools);
   return (
-    <GeneratorCard
-      {...props}
-      title="Adventure seed (d66)"
-      help="A creature, its problem and a complication."
-      spec={{ kind: 'seed', mode }}
-    >
+    <GeneratorCard {...props} title={t('seedTitle')} help={t('seedHelp')} spec={{ kind: 'seed', mode }}>
       <fieldset className="flex gap-3 text-sm">
-        <legend className="sr-only">How to roll</legend>
+        <legend className="sr-only">{t('howToRoll')}</legend>
         <label className="flex items-center gap-1.5">
           <input
             type="radio"
@@ -187,11 +166,11 @@ function SeedCard(props: { campaignId: string; share: boolean }) {
             checked={mode === 'across'}
             onChange={() => setMode('across')}
           />{' '}
-          Read across one row
+          {t('readAcross')}
         </label>
         <label className="flex items-center gap-1.5">
           <input type="radio" name="seed-mode" checked={mode === 'mixed'} onChange={() => setMode('mixed')} />{' '}
-          Roll each column
+          {t('rollEachColumn')}
         </label>
       </fieldset>
     </GeneratorCard>
@@ -201,16 +180,17 @@ function SeedCard(props: { campaignId: string; share: boolean }) {
 function MoraleCard(props: { campaignId: string; share: boolean }) {
   const [wil, setWil] = useState(7);
   const [advantage, setAdvantage] = useState(false);
+  const t = useT(tools);
   return (
     <GeneratorCard
       {...props}
-      title="Morale (WIL save)"
-      help="When outmatched, first taking critical damage, or seeing an ally flee or fall. Failure: it flees or surrenders."
+      title={t('moraleTitle')}
+      help={t('moraleHelp')}
       spec={{ kind: 'morale', wil, advantage }}
     >
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1.5">
-          Creature’s WIL
+          {t('creatureWil')}
           <input
             type="number"
             min={0}
@@ -222,7 +202,7 @@ function MoraleCard(props: { campaignId: string; share: boolean }) {
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={advantage} onChange={(e) => setAdvantage(e.target.checked)} />{' '}
-          Advantage
+          {t('advantage')}
         </label>
       </div>
     </GeneratorCard>
@@ -231,15 +211,16 @@ function MoraleCard(props: { campaignId: string; share: boolean }) {
 
 function TreasureCard(props: { campaignId: string; share: boolean }) {
   const [bonuses, setBonuses] = useState(0);
+  const t = useT(tools);
   return (
     <GeneratorCard
       {...props}
-      title="Treasure hoard"
-      help="d20 twice, plus one for each true question."
+      title={t('treasureTitle')}
+      help={t('treasureHelp')}
       spec={{ kind: 'treasure', bonuses }}
     >
       <label className="flex items-center gap-2 text-sm">
-        True questions (0–4)
+        {t('trueQuestions')}
         <select
           value={bonuses}
           onChange={(e) => setBonuses(Number(e.target.value))}

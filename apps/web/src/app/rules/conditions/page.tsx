@@ -2,27 +2,31 @@ import Link from 'next/link';
 import { srd } from '@mausritter/rules';
 import { Card, PageTitle } from '@/shared/ui';
 import { Blocks, Inline, SrdAttribution } from '@/features/rules/srd-text';
+import { getT } from '@/i18n/server';
+import { rules } from '@/i18n/messages/rules';
 
-export const metadata = { title: 'Conditions' };
+export async function generateMetadata() {
+  const t = await getT(rules);
+  return { title: t('conditions') };
+}
 
 const groupOf = new Map(srd.REFERENCE_SECTIONS.map((s) => [s.id, s.group]));
 
-export default function ConditionsPage() {
+export default async function ConditionsPage() {
+  const t = await getT(rules);
   const general = srd.REFERENCE_SECTIONS.find((s) => s.id === 'conditions');
   return (
     <div className="max-w-3xl">
       <p className="mb-2 text-sm">
         <Link href="/rules" className="text-ink-muted hover:text-accent">
-          ← Rules reference
+          {t('backToRules')}
         </Link>
       </p>
-      <PageTitle>Conditions</PageTitle>
+      <PageTitle>{t('conditions')}</PageTitle>
       {general ? <Blocks blocks={general.blocks} /> : null}
       <Card className="mt-6 text-sm">
         <p>
-          <strong>What each Condition does, and what clears it, is printed on the condition cards.</strong>{' '}
-          That text is not part of the free SRD, so it is not shown here; use your cards. Below is everything
-          the SRD itself says about how each Condition is gained or removed.
+          <strong>{t('conditionCardsLead')}</strong> {t('conditionCardsText')}
         </p>
       </Card>
       <div className="mt-8 space-y-8">
@@ -41,7 +45,7 @@ export default function ConditionsPage() {
                     href={`/rules/${groupOf.get(src.section) ?? ''}#${src.section}`}
                     className="text-xs text-accent hover:underline"
                   >
-                    SRD · {src.title}
+                    {t('srdRef', { ref: src.title })}
                   </Link>
                 </li>
               ))}

@@ -13,7 +13,6 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import {
-  CATEGORY_LABELS,
   GRIT_SLOT_IDS,
   MOUSE_LAYOUT,
   type SlotLayout,
@@ -27,34 +26,23 @@ import {
   type SlotId,
 } from '@mausritter/rules';
 import { Badge, Button } from '@/shared/ui';
+import { useT } from '@/i18n/client';
+import type { Translator } from '@/i18n/core';
+import { common } from '@/i18n/messages/common';
+import { game } from '@/i18n/messages/game';
+import { sheet } from '@/i18n/messages/sheet';
 
-const SLOT_LABEL: Record<AnySlotId, string> = {
-  mainPaw: 'Main paw',
-  offPaw: 'Off paw',
-  body1: 'Body',
-  body2: 'Body',
-  pack1: 'Pack',
-  pack2: 'Pack',
-  pack3: 'Pack',
-  pack4: 'Pack',
-  pack5: 'Pack',
-  pack6: 'Pack',
-  grit1: 'Grit',
-  grit2: 'Grit',
-  grit3: 'Grit',
-};
+type GameT = Translator<typeof game>;
 
-export const CONDITION_LABEL: Record<string, string> = {
-  exhausted: 'Exhausted',
-  frightened: 'Frightened',
-  hungry: 'Hungry',
-  injured: 'Injured',
-  drained: 'Drained',
-  custom: 'Condition',
-};
+/** Slot group name shown on the slot (pack and grit slots are not numbered). */
+function slotLabel(id: AnySlotId, tg: GameT): string {
+  if (id.startsWith('pack')) return tg('pack');
+  if (id.startsWith('grit')) return tg('grit');
+  return tg(`slot.${id as 'mainPaw' | 'offPaw' | 'body1' | 'body2'}`);
+}
 
-export const entryLabel = (e: InventoryEntry) =>
-  e.kind === 'item' ? e.name : (e.label ?? CONDITION_LABEL[e.conditionKey] ?? e.conditionKey);
+export const entryLabel = (e: InventoryEntry, tg: GameT) =>
+  e.kind === 'item' ? e.name : (e.label ?? tg(`condition.${e.conditionKey}`));
 
 const CARRIED = 'carried';
 
@@ -101,6 +89,8 @@ export function InventoryGrid({
   onRemove,
   onRejected,
 }: Props) {
+  const t = useT(sheet);
+  const tg = useT(game);
   const ctx = useMemo<InventoryContext>(() => ({ layout, level }), [layout, level]);
   const packSlots = layout.slots.filter((s) => s.startsWith('pack'));
   const [selected, setSelected] = useState<string | null>(null);
@@ -126,7 +116,7 @@ export function InventoryGrid({
       return;
     }
     const target = placementForDrop(inventory, entry, over.id as AnySlotId, ctx);
-    if (!target) return onRejected(`${entryLabel(entry)} doesn’t fit there.`);
+    if (!target) return onRejected(t('doesNotFit', { entry: entryLabel(entry, tg) }));
     if (target.join() !== entry.slots.join()) onMove(entry.id, target);
   }
 
@@ -134,19 +124,19 @@ export function InventoryGrid({
   return (
     <DndContext sensors={sensors} onDragEnd={onDragEnd}>
       <div className="space-y-3">
-        <Row label="Paws">
+        <Row label={tg('paws')}>
           <div className="grid grid-cols-2 gap-2">
             <Slot id="mainPaw" {...slotProps} />
             <Slot id="offPaw" {...slotProps} />
           </div>
         </Row>
-        <Row label="Body">
+        <Row label={tg('body')}>
           <div className="grid grid-cols-2 gap-2">
             <Slot id="body1" {...slotProps} />
             <Slot id="body2" {...slotProps} />
           </div>
         </Row>
-        <Row label="Pack">
+        <Row label={tg('pack')}>
           <div className={`grid gap-2 ${packSlots.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {packSlots.map((s) => (
               <Slot key={s} id={s} {...slotProps} />
@@ -154,7 +144,7 @@ export function InventoryGrid({
           </div>
         </Row>
         {grit.length > 0 ? (
-          <Row label="Grit">
+          <Row label={tg('grit')}>
             <div className="grid grid-cols-3 gap-2">
               {GRIT_SLOT_IDS.slice(0, grit.length).map((s) => (
                 <Slot key={s} id={s} {...slotProps} />
@@ -177,7 +167,7 @@ export function InventoryGrid({
           }}
           onUsage={(d) => onUsage(selectedEntry.id, d)}
           onRemove={() => {
-            if (confirm(`Remove ${entryLabel(selectedEntry)}?`)) {
+            if (confirm(t('removeConfirm', { entry: entryLabel(selectedEntry, tg) }))) {
               onRemove(selectedEntry.id);
               setSelected(null);
             }
@@ -207,13 +197,19 @@ type SlotProps = {
 };
 
 function Slot({ id, occupant, canEdit, selected, onSelect, onUsage }: SlotProps) {
+  const t = useT(sheet);
+  const tg = useT(game);
   const { setNodeRef, isOver } = useDroppable({ id, disabled: !canEdit });
   const entry = occupant(id);
   const isContinuation = entry && entry.slots[0] !== id;
   return (
     <div
       ref={setNodeRef}
-      aria-label={`${SLOT_LABEL[id]} slot${entry ? `: ${entryLabel(entry)}` : ', empty'}`}
+      aria-label={
+        entry
+          ? t('slotFilled', { slot: slotLabel(id, tg), entry: entryLabel(entry, tg) })
+          : t('slotEmpty', { slot: slotLabel(id, tg) })
+      }
       className={`min-h-[var(--slot-size,5.5rem)] rounded-[var(--radius-card)] border border-dashed p-1 transition-colors ${
         isOver ? 'border-accent bg-paper-sunken' : 'border-rule'
       }`}
@@ -225,7 +221,7 @@ function Slot({ id, occupant, canEdit, selected, onSelect, onUsage }: SlotProps)
             onClick={() => onSelect(entry.id)}
             className="flex h-full w-full items-center justify-center rounded text-xs text-ink-muted"
           >
-            ↳ {entryLabel(entry)}
+            ↳ {entryLabel(entry, tg)}
           </button>
         ) : (
           <EntryCard
@@ -238,7 +234,7 @@ function Slot({ id, occupant, canEdit, selected, onSelect, onUsage }: SlotProps)
         )
       ) : (
         <span className="flex h-full items-center justify-center text-[10px] uppercase tracking-wide text-ink-muted/60">
-          {SLOT_LABEL[id]}
+          {slotLabel(id, tg)}
         </span>
       )}
     </div>
@@ -249,6 +245,7 @@ function CarriedArea({
   entries,
   ...rest
 }: Omit<SlotProps, 'id' | 'occupant'> & { entries: InventoryEntry[] }) {
+  const t = useT(sheet);
   const { setNodeRef, isOver } = useDroppable({ id: CARRIED, disabled: !rest.canEdit });
   return (
     <div
@@ -256,12 +253,10 @@ function CarriedArea({
       className={`rounded-[var(--radius-card)] border border-dashed p-2 ${isOver ? 'border-accent bg-paper-sunken' : 'border-rule'}`}
     >
       <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-        Carried without a slot
+        {t('carriedWithoutSlot')}
       </div>
       {entries.length === 0 ? (
-        <p className="text-xs text-ink-muted">
-          Drop here to carry something beyond your slots (you’ll be encumbered).
-        </p>
+        <p className="text-xs text-ink-muted">{t('carriedEmpty')}</p>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {entries.map((e) => (
@@ -293,6 +288,8 @@ function EntryCard({
   onSelect: (id: string | null) => void;
   onUsage: (entryId: string, delta: number) => void;
 }) {
+  const t = useT(sheet);
+  const tg = useT(game);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: entry.id,
     disabled: !canEdit,
@@ -311,12 +308,13 @@ function EntryCard({
       } ${selected ? 'ring-2 ring-accent' : ''} ${isDragging ? 'z-10 opacity-80 shadow-lg' : ''}`}
     >
       <div className={`font-medium leading-tight ${isCondition ? 'text-danger' : ''}`}>
-        {entryLabel(entry)}
+        {entryLabel(entry, tg)}
       </div>
       {entry.kind === 'item' ? (
         <>
           <div className="mt-0.5 text-[10px] text-ink-muted">
-            {entry.damage ?? (entry.armour ? `armour ${entry.armour}` : CATEGORY_LABELS[entry.category])}
+            {entry.damage ??
+              (entry.armour ? t('armourValue', { armour: entry.armour }) : t(`category.${entry.category}`))}
           </div>
           <UsageDots
             used={entry.usage}
@@ -326,7 +324,7 @@ function EntryCard({
           />
         </>
       ) : (
-        <div className="mt-0.5 text-[10px] text-ink-muted">condition</div>
+        <div className="mt-0.5 text-[10px] text-ink-muted">{t('conditionLower')}</div>
       )}
     </div>
   );
@@ -343,8 +341,9 @@ function UsageDots({
   canEdit: boolean;
   onSet: (n: number) => void;
 }) {
+  const t = useT(sheet);
   return (
-    <div className="mt-0.5 flex" aria-label={`Usage ${used} of ${max}`}>
+    <div className="mt-0.5 flex" aria-label={t('usageOf', { used, max })}>
       {Array.from({ length: max }, (_, i) => (
         <button
           key={i}
@@ -355,7 +354,7 @@ function UsageDots({
             e.stopPropagation();
             onSet(used >= i + 1 ? i : i + 1);
           }}
-          aria-label={`Set usage to ${used >= i + 1 ? i : i + 1}`}
+          aria-label={t('setUsage', { count: used >= i + 1 ? i : i + 1 })}
           // 20×24 px hit area around a 12 px dot, so it can be tapped on a phone.
           className="flex h-6 w-5 items-center justify-center disabled:cursor-default"
         >
@@ -369,18 +368,17 @@ function UsageDots({
   );
 }
 
-function placementLabel(slots: AnySlotId[]): string {
-  if (slots.length === 0) return 'Carry without a slot';
-  const names: Record<string, string> = {
-    mainPaw: 'main paw',
-    offPaw: 'off paw',
-    body1: 'body 1',
-    body2: 'body 2',
-    grit1: 'grit 1',
-    grit2: 'grit 2',
-    grit3: 'grit 3',
-  };
-  return slots.map((s) => names[s] ?? s.replace('pack', 'pack ')).join(' + ');
+const PLACE_NAMES = ['mainPaw', 'offPaw', 'body1', 'body2', 'grit1', 'grit2', 'grit3'] as const;
+
+function placementLabel(slots: AnySlotId[], t: Translator<typeof sheet>): string {
+  if (slots.length === 0) return t('carryWithoutSlot');
+  return slots
+    .map((s) => {
+      const named = PLACE_NAMES.find((n) => n === s);
+      if (named) return t(`place.${named}`);
+      return s.startsWith('pack') ? t('placePack', { n: s.slice('pack'.length) }) : s;
+    })
+    .join(' + ');
 }
 
 function EntryActions({
@@ -400,6 +398,9 @@ function EntryActions({
   onUsage: (delta: number) => void;
   onRemove: () => void;
 }) {
+  const t = useT(sheet);
+  const tc = useT(common);
+  const tg = useT(game);
   const current = entry.slots.join();
   const elsewhere = placements.filter((p) => p.join() !== current);
   const options = entry.slots.length > 0 ? [[] as AnySlotId[], ...elsewhere] : elsewhere;
@@ -407,32 +408,33 @@ function EntryActions({
     <div
       className="mt-3 rounded-[var(--radius-card)] border border-accent bg-paper-raised p-3 text-sm"
       role="dialog"
-      aria-label={entryLabel(entry)}
+      aria-label={entryLabel(entry, tg)}
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="font-display text-lg">{entryLabel(entry)}</div>
+          <div className="font-display text-lg">{entryLabel(entry, tg)}</div>
           {entry.kind === 'item' ? (
             <div className="text-xs text-ink-muted">
-              {CATEGORY_LABELS[entry.category]} · {entry.size === 2 ? 'two slots' : 'one slot'}
+              {t(`category.${entry.category}`)} · {entry.size === 2 ? t('twoSlots') : t('oneSlot')}
               {entry.damage ? ` · ${entry.damage}` : ''}
-              {entry.armour ? ` · armour ${entry.armour}` : ''} · usage {entry.usage}/{entry.maxUsage}
+              {entry.armour ? t('armourPart', { armour: entry.armour }) : ''}
+              {t('usagePart', { used: entry.usage, max: entry.maxUsage })}
             </div>
           ) : (
-            <Badge tone="warn">condition</Badge>
+            <Badge tone="warn">{t('conditionLower')}</Badge>
           )}
           {entry.kind === 'item' && entry.notes ? (
             <p className="mt-1 text-xs text-ink-muted">{entry.notes}</p>
           ) : null}
         </div>
         <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onClose}>
-          Close
+          {t('close')}
         </Button>
       </div>
       {canEdit ? (
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="text-xs text-ink-muted">
-            Move to
+            {t('moveTo')}
             <select
               className="mt-1 block rounded-[var(--radius-card)] border border-rule bg-paper px-2 py-1 text-sm text-ink"
               value=""
@@ -442,11 +444,11 @@ function EntryActions({
               }}
             >
               <option value="" disabled>
-                Choose…
+                {t('choose')}
               </option>
               {options.map((p, i) => (
                 <option key={p.join() || 'carry'} value={i}>
-                  {placementLabel(p)}
+                  {placementLabel(p, t)}
                 </option>
               ))}
             </select>
@@ -459,7 +461,7 @@ function EntryActions({
                 onClick={() => onUsage(1)}
                 disabled={entry.usage >= entry.maxUsage}
               >
-                Mark usage
+                {t('markUsage')}
               </Button>
               <Button
                 variant="secondary"
@@ -467,12 +469,12 @@ function EntryActions({
                 onClick={() => onUsage(-1)}
                 disabled={entry.usage === 0}
               >
-                Clear a dot
+                {t('clearDot')}
               </Button>
             </>
           ) : null}
           <Button variant="danger" className="px-2 py-1 text-xs" onClick={onRemove}>
-            {entry.kind === 'condition' ? 'Clear condition' : 'Remove'}
+            {entry.kind === 'condition' ? t('clearCondition') : tc('remove')}
           </Button>
         </div>
       ) : null}

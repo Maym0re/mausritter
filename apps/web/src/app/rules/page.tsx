@@ -4,10 +4,18 @@ import { PageTitle } from '@/shared/ui';
 import { RulesSearch, type SearchEntry } from '@/features/rules/rules-search';
 import { SrdAttribution } from '@/features/rules/srd-text';
 import { sectionText } from '@/features/rules/plain';
+import { translator } from '@/i18n/core';
+import { getLocale, getT } from '@/i18n/server';
+import { rules } from '@/i18n/messages/rules';
 
-export const metadata = { title: 'Rules reference' };
+export async function generateMetadata() {
+  const t = await getT(rules);
+  return { title: t('title') };
+}
 
-export default function RulesIndex() {
+export default async function RulesIndex() {
+  const locale = await getLocale();
+  const t = translator(rules, locale);
   const groupTitle = new Map(srd.REFERENCE_GROUPS.map((g) => [g.id, g.title]));
   const entries: SearchEntry[] = srd.REFERENCE_SECTIONS.map((s) => ({
     id: s.id,
@@ -20,7 +28,7 @@ export default function RulesIndex() {
     entries.push({
       id: c.key,
       group: 'creatures',
-      groupTitle: 'Creatures',
+      groupTitle: t('creatures'),
       title: c.name,
       text: [
         c.attacks,
@@ -34,30 +42,26 @@ export default function RulesIndex() {
   }
   return (
     <div className="space-y-6">
-      <PageTitle>Rules reference</PageTitle>
-      <p className="-mt-4 max-w-2xl text-ink-muted">
-        The Mausritter SRD, arranged for quick lookups at the table: how to play, inventory, magic, gear and
-        the GM’s procedures.
-      </p>
+      <PageTitle>{t('title')}</PageTitle>
+      <p className="-mt-4 max-w-2xl text-ink-muted">{t('intro')}</p>
+      {locale !== 'en' ? (
+        <p className="-mt-3 max-w-2xl text-sm text-ink-muted">{t('untranslatedNote')}</p>
+      ) : null}
       <RulesSearch entries={entries} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Link
           href="/rules/creatures"
           className="rounded-[var(--radius-card)] border border-rule bg-paper-raised p-4 shadow-[var(--shadow-card)] hover:border-accent"
         >
-          <h2 className="font-display text-xl">Creatures</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            Stat blocks, wants and d6 variants for the SRD’s creatures.
-          </p>
+          <h2 className="font-display text-xl">{t('creatures')}</h2>
+          <p className="mt-1 text-sm text-ink-muted">{t('creaturesBlurb')}</p>
         </Link>
         <Link
           href="/rules/conditions"
           className="rounded-[var(--radius-card)] border border-rule bg-paper-raised p-4 shadow-[var(--shadow-card)] hover:border-accent"
         >
-          <h2 className="font-display text-xl">Conditions</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            How each Condition is gained or removed, as the SRD describes it.
-          </p>
+          <h2 className="font-display text-xl">{t('conditions')}</h2>
+          <p className="mt-1 text-sm text-ink-muted">{t('conditionsBlurb')}</p>
         </Link>
         {srd.REFERENCE_GROUPS.map((g) => (
           <div

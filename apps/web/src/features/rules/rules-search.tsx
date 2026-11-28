@@ -3,12 +3,15 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Input } from '@/shared/ui';
+import { useT } from '@/i18n/client';
+import { rules } from '@/i18n/messages/rules';
 
 export type SearchEntry = { id: string; group: string; groupTitle: string; title: string; text: string };
 
 /** Client-side filter over the transcribed SRD sections (titles first, then body text). */
 export function RulesSearch({ entries }: { entries: SearchEntry[] }) {
   const [query, setQuery] = useState('');
+  const t = useT(rules);
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
@@ -30,14 +33,14 @@ export function RulesSearch({ entries }: { entries: SearchEntry[] }) {
   return (
     <div className="space-y-3">
       <label htmlFor="rules-search" className="sr-only">
-        Search the rules
+        {t('searchLabel')}
       </label>
       <Input
         id="rules-search"
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search the rules — e.g. encumbered, torches, miscast"
+        placeholder={t('searchPlaceholder')}
         autoComplete="off"
       />
       {query.trim().length >= 2 ? (
@@ -54,7 +57,7 @@ export function RulesSearch({ entries }: { entries: SearchEntry[] }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-ink-muted">Nothing matches “{query.trim()}”.</p>
+          <p className="text-sm text-ink-muted">{t('nothingMatches', { query: query.trim() })}</p>
         )
       ) : null}
     </div>

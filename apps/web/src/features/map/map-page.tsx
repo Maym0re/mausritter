@@ -19,8 +19,14 @@ import { MARKER_STYLE } from './markers';
 import { TravelCard } from './travel-card';
 import { download, exportMapFile, fileSafe, importMapFile } from './map-file';
 import { LiveStatus } from '@/features/campaigns/presence';
+import { activeLocale, useT } from '@/i18n/client';
+import { translator, type Translator } from '@/i18n/core';
+import { common } from '@/i18n/messages/common';
+import { game } from '@/i18n/messages/game';
+import { map as mapMessages } from '@/i18n/messages/map';
 
 type MarkerIcon = (typeof MARKER_ICONS)[number];
+type T = Translator<typeof mapMessages>;
 
 // Konva needs the DOM; render it on the client only.
 const HexCanvas = dynamic(() => import('./hex-canvas').then((m) => m.HexCanvas), {
@@ -38,6 +44,9 @@ function useMapCommand<I>(campaignId: string, fn: (input: I) => Promise<MapDto>)
 }
 
 export function MapPage({ campaignId }: { campaignId: string }) {
+  const t = useT(mapMessages);
+  const tc = useT(common);
+  const tg = useT(game);
   const campaign = useQuery(orpc.campaign.get.queryOptions({ input: { campaignId } }));
   const map = useQuery(orpc.map.get.queryOptions({ input: { campaignId } }));
   const { live } = useCampaignEvents(campaignId);
@@ -78,14 +87,14 @@ export function MapPage({ campaignId }: { campaignId: string }) {
     [map.data?.settlements],
   );
 
-  if (map.isPending || campaign.isPending) return <p className="text-ink-muted">Unrolling the map…</p>;
+  if (map.isPending || campaign.isPending) return <p className="text-ink-muted">{t('loadingMap')}</p>;
   if (map.isError || campaign.isError) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">Could not load the map</p>
+        <p className="font-display text-xl">{t('couldNotLoad')}</p>
         <p className="mt-1 text-sm text-ink-muted">{errorMessage(map.error ?? campaign.error)}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
-          Back to the campaign
+          {tc('backToCampaign')}
         </Link>
       </Card>
     );
@@ -106,7 +115,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}
-        · Map
+        · {t('map')}
       </PageTitle>
 
       {!data.exists || data.hexes.length === 0 ? (
@@ -116,7 +125,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <div
               role="radiogroup"
-              aria-label="View"
+              aria-label={t('view')}
               className="flex rounded-[var(--radius-card)] border border-rule"
             >
               {(['map', 'list'] as const).map((v) => (
@@ -128,56 +137,56 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                   onClick={() => setView(v)}
                   className={`px-3 py-1.5 text-sm ${view === v ? 'bg-paper-sunken font-semibold text-ink' : 'text-ink-muted'}`}
                 >
-                  {v === 'map' ? 'Map' : 'Hex list'}
+                  {v === 'map' ? t('map') : t('hexList')}
                 </button>
               ))}
             </div>
             {isGm && view === 'map' ? (
               <div
                 role="radiogroup"
-                aria-label="Tool"
+                aria-label={t('tool')}
                 className="flex rounded-[var(--radius-card)] border border-rule"
               >
                 {(
                   [
-                    ['select', 'Select'],
-                    ['add', 'Add hex'],
-                    ['reveal', 'Reveal brush'],
-                    ['marker', 'Marker'],
+                    ['select', 'toolSelect'],
+                    ['add', 'toolAdd'],
+                    ['reveal', 'toolReveal'],
+                    ['marker', 'toolMarker'],
                   ] as const
-                ).map(([t, label]) => (
+                ).map(([id, label]) => (
                   <button
-                    key={t}
+                    key={id}
                     type="button"
                     role="radio"
-                    aria-checked={tool === t}
-                    onClick={() => setTool(t)}
-                    className={`px-3 py-1.5 text-sm ${tool === t ? 'bg-accent text-on-accent' : 'text-ink-muted hover:text-ink'}`}
+                    aria-checked={tool === id}
+                    onClick={() => setTool(id)}
+                    className={`px-3 py-1.5 text-sm ${tool === id ? 'bg-accent text-on-accent' : 'text-ink-muted hover:text-ink'}`}
                   >
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
             ) : null}
             <p className={`text-xs text-ink-muted ${view === 'list' ? 'hidden' : ''}`}>
               {tool === 'add' && isGm
-                ? 'Click a dashed hex to add it (content is rolled).'
+                ? t('hintAdd')
                 : tool === 'reveal' && isGm
-                  ? 'Click or drag across hexes to reveal or hide them for players.'
+                  ? t('hintReveal')
                   : tool === 'marker' && isGm
-                    ? 'Click the map to drop a marker (hidden from players until you show it).'
-                    : 'Drag to pan, scroll or use + and − to zoom, tap a hex for details.'}
+                    ? t('hintMarker')
+                    : t('hintSelect')}
             </p>
             {isGm && view === 'map' && tool === 'marker' ? (
-              <div role="radiogroup" aria-label="Marker icon" className="flex gap-1">
+              <div role="radiogroup" aria-label={t('markerIcon')} className="flex gap-1">
                 {MARKER_ICONS.map((icon) => (
                   <button
                     key={icon}
                     type="button"
                     role="radio"
                     aria-checked={markerIcon === icon}
-                    aria-label={MARKER_STYLE[icon].label}
-                    title={MARKER_STYLE[icon].label}
+                    aria-label={tg(`marker.${icon}`)}
+                    title={tg(`marker.${icon}`)}
                     onClick={() => setMarkerIcon(icon)}
                     className={`h-8 w-8 rounded-full text-sm text-white ${markerIcon === icon ? 'ring-2 ring-accent ring-offset-2 ring-offset-paper' : ''}`}
                     style={{ background: MARKER_STYLE[icon].colour }}
@@ -189,12 +198,12 @@ export function MapPage({ campaignId }: { campaignId: string }) {
             ) : null}
             {isGm && view === 'map' ? (
               <label className="cursor-pointer rounded-[var(--radius-card)] border border-rule px-3 py-1.5 text-sm text-ink-muted hover:text-ink">
-                {image.isPending ? 'Uploading…' : 'Add image'}
+                {image.isPending ? t('uploading') : t('addImage')}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   className="sr-only"
-                  aria-label="Add image to the map"
+                  aria-label={t('addImageAria')}
                   disabled={image.isPending}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -216,7 +225,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                   if (url) download(`${fileSafe(campaign.data.name)}-map.png`, url);
                 }}
               >
-                Export PNG
+                {t('exportPng')}
               </Button>
             ) : null}
             {isGm ? (
@@ -231,26 +240,21 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                     );
                   }}
                 >
-                  Export JSON
+                  {t('exportJson')}
                 </Button>
                 <label className="cursor-pointer rounded-[var(--radius-card)] border border-rule px-3 py-1.5 text-sm text-ink-muted hover:text-ink">
-                  {importing ? 'Importing…' : 'Import JSON'}
+                  {importing ? t('importing') : t('importJson')}
                   <input
                     type="file"
                     accept="application/json,.json"
                     className="sr-only"
-                    aria-label="Import a map file"
+                    aria-label={t('importAria')}
                     disabled={importing}
                     onChange={(e) => {
                       const picked = e.target.files?.[0];
                       e.target.value = '';
                       if (!picked) return;
-                      if (
-                        !confirm(
-                          'Replace the whole map (hexes, settlements, markers and images) with this file?',
-                        )
-                      )
-                        return;
+                      if (!confirm(t('replaceConfirm'))) return;
                       setFileError(null);
                       setImporting(true);
                       importMapFile(campaignId, picked, true)
@@ -266,12 +270,15 @@ export function MapPage({ campaignId }: { campaignId: string }) {
             ) : null}
             {isGm ? (
               <span className="ml-auto text-xs text-ink-muted">
-                {data.hexes.filter((h) => h.revealed).length}/{data.hexes.length} revealed
-                {data.seed ? ` · seed ${data.seed}` : ''}
+                {t('revealedCount', {
+                  revealed: data.hexes.filter((h) => h.revealed).length,
+                  total: data.hexes.length,
+                })}
+                {data.seed ? ` · ${t('seed', { seed: data.seed })}` : ''}
               </span>
             ) : null}
           </div>
-          <ErrorText>{commandError ? mapError(commandError) : null}</ErrorText>
+          <ErrorText>{commandError ? mapError(t, commandError) : null}</ErrorText>
           <ErrorText>{fileError}</ErrorText>
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -315,7 +322,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                 onSelect={setSelected}
               />
             )}
-            <aside aria-label="Hex details">
+            <aside aria-label={t('hexDetails')}>
               {selectedObject ? (
                 <ObjectInspector
                   key={`${selectedObject.id}:${selectedObject.version}`}
@@ -335,11 +342,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                 />
               ) : (
                 <Card>
-                  <p className="text-sm text-ink-muted">
-                    {isGm
-                      ? 'Select a hex to edit it, reroll its contents or write notes. Dimmed hexes are hidden from players.'
-                      : 'Select a hex to read what the party knows about it and add your own notes.'}
-                  </p>
+                  <p className="text-sm text-ink-muted">{isGm ? t('selectHintGm') : t('selectHintPlayer')}</p>
                   <Legend />
                 </Card>
               )}
@@ -358,16 +361,17 @@ export function MapPage({ campaignId }: { campaignId: string }) {
 }
 
 function Legend() {
+  const tg = useT(game);
   return (
     <ul className="mt-4 grid grid-cols-2 gap-2 text-xs">
-      {Object.values(TERRAIN_STYLE).map((t) => (
-        <li key={t.label} className="flex items-center gap-2">
+      {TERRAIN_LIST.map((id) => (
+        <li key={id} className="flex items-center gap-2">
           <span
             className="h-3 w-3 rounded-sm border border-rule"
-            style={{ background: t.colour }}
+            style={{ background: TERRAIN_STYLE[id].colour }}
             aria-hidden
           />
-          {t.label}
+          {tg(`terrain.${id}`)}
         </li>
       ))}
     </ul>
@@ -375,6 +379,7 @@ function Legend() {
 }
 
 function EmptyMap({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
+  const t = useT(mapMessages);
   const [seed, setSeed] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -387,20 +392,16 @@ function EmptyMap({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
   if (!isGm) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">The map is still blank</p>
-        <p className="mt-1 text-sm text-ink-muted">Hexes appear here as your GM reveals them.</p>
+        <p className="font-display text-xl">{t('blankTitle')}</p>
+        <p className="mt-1 text-sm text-ink-muted">{t('blankHint')}</p>
       </Card>
     );
   }
   return (
     <Card className="max-w-xl space-y-4">
       <div>
-        <h2 className="font-display text-2xl">Draw a hexcrawl</h2>
-        <p className="mt-1 text-sm text-ink-muted">
-          Roll a 5×5 map of one-mile hexes with the SRD tables: hex type, landmark and detail for each, with a
-          friendly settlement in the centre. Only the centre starts revealed. The same seed always draws the
-          same map.
-        </p>
+        <h2 className="font-display text-2xl">{t('drawTitle')}</h2>
+        <p className="mt-1 text-sm text-ink-muted">{t('drawIntro')}</p>
       </div>
       <form
         className="flex flex-wrap items-end gap-2"
@@ -410,18 +411,18 @@ function EmptyMap({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
         }}
       >
         <div className="min-w-40 flex-1">
-          <Field label="Seed (optional)" htmlFor="map-seed">
+          <Field label={t('seedLabel')} htmlFor="map-seed">
             <Input
               id="map-seed"
               value={seed}
               maxLength={40}
               onChange={(e) => setSeed(e.target.value)}
-              placeholder="random"
+              placeholder={t('seedPlaceholder')}
             />
           </Field>
         </div>
         <Button type="submit" busy={generate.isPending}>
-          Generate 5×5
+          {t('generate')}
         </Button>
         <Button
           type="button"
@@ -429,16 +430,16 @@ function EmptyMap({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
           busy={start.isPending}
           onClick={() => start.mutate(undefined)}
         >
-          Start from one blank hex
+          {t('startBlank')}
         </Button>
       </form>
       <label className="inline-block cursor-pointer text-sm text-accent underline">
-        Or import a map file
+        {t('importFile')}
         <input
           type="file"
           accept="application/json,.json"
           className="sr-only"
-          aria-label="Import a map file"
+          aria-label={t('importAria')}
           onChange={(e) => {
             const picked = e.target.files?.[0];
             e.target.value = '';
@@ -471,16 +472,18 @@ function HexList({
   selected: Axial | null;
   onSelect: (h: Axial) => void;
 }) {
+  const t = useT(mapMessages);
+  const tg = useT(game);
   const sorted = [...hexes].sort((a, b) => a.q - b.q || a.r - b.r);
   return (
     <Card className="self-start overflow-x-auto p-0">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-rule text-xs uppercase tracking-wide text-ink-muted">
           <tr>
-            <th className="px-3 py-2">Hex</th>
-            <th className="px-3 py-2">Terrain</th>
-            <th className="px-3 py-2">Landmark</th>
-            {isGm ? <th className="px-3 py-2">Players see</th> : null}
+            <th className="px-3 py-2">{t('colHex')}</th>
+            <th className="px-3 py-2">{t('terrain')}</th>
+            <th className="px-3 py-2">{tg('landmark')}</th>
+            {isGm ? <th className="px-3 py-2">{t('playersSee')}</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -498,14 +501,14 @@ function HexList({
                     className="text-left text-accent underline"
                     onClick={() => onSelect(h)}
                   >
-                    {label ?? `Hex ${h.q},${h.r}`}
+                    {label ?? t('hexAt', { q: h.q, r: h.r })}
                   </button>
                 </td>
-                <td className="px-3 py-2">{TERRAIN_STYLE[h.terrain].label}</td>
+                <td className="px-3 py-2">{tg(`terrain.${h.terrain}`)}</td>
                 <td className="px-3 py-2 text-ink-muted">{h.landmark ?? '—'}</td>
                 {isGm ? (
                   <td className="px-3 py-2">
-                    {h.revealed ? <Badge tone="ok">Revealed</Badge> : <Badge>Hidden</Badge>}
+                    {h.revealed ? <Badge tone="ok">{t('revealed')}</Badge> : <Badge>{t('hidden')}</Badge>}
                   </td>
                 ) : null}
               </tr>
@@ -539,6 +542,8 @@ function Inspector({
   isGm: boolean;
   onDeleted: () => void;
 }) {
+  const t = useT(mapMessages);
+  const tg = useT(game);
   const queryClient = useQueryClient();
   const ref = { campaignId, q: hex.q, r: hex.r };
   const initial: HexForm = {
@@ -572,7 +577,8 @@ function Inspector({
   const error = save.error ?? reroll.error ?? toggle.error ?? remove.error ?? playerNotes.error;
   const conflict =
     save.error instanceof Error && 'code' in save.error && save.error.code === 'VERSION_CONFLICT';
-  const title = hexLabel(hex, settlement?.name ?? null) ?? `${TERRAIN_STYLE[hex.terrain].label} hex`;
+  const terrainName = tg(`terrain.${hex.terrain}`);
+  const title = hexLabel(hex, settlement?.name ?? null) ?? t('terrainHex', { terrain: terrainName });
 
   return (
     <div className="space-y-4">
@@ -581,10 +587,16 @@ function Inspector({
           <div>
             <h2 className="font-display text-2xl leading-tight">{title}</h2>
             <p className="text-xs text-ink-muted">
-              {TERRAIN_STYLE[hex.terrain].label} · hex {hex.q},{hex.r}
+              {t('hexSubtitle', { terrain: terrainName, q: hex.q, r: hex.r })}
             </p>
           </div>
-          {isGm ? hex.revealed ? <Badge tone="ok">Revealed</Badge> : <Badge>Hidden</Badge> : null}
+          {isGm ? (
+            hex.revealed ? (
+              <Badge tone="ok">{t('revealed')}</Badge>
+            ) : (
+              <Badge>{t('hidden')}</Badge>
+            )
+          ) : null}
         </div>
 
         {isGm ? (
@@ -595,25 +607,25 @@ function Inspector({
               save.mutate(undefined);
             }}
           >
-            <Field label="Name" htmlFor="hex-name">
+            <Field label={t('name')} htmlFor="hex-name">
               <Input
                 id="hex-name"
                 value={form.name}
                 maxLength={60}
-                placeholder="(none)"
+                placeholder={t('none')}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </Field>
-            <Field label="Terrain" htmlFor="hex-terrain">
+            <Field label={t('terrain')} htmlFor="hex-terrain">
               <select
                 id="hex-terrain"
                 value={form.terrain}
                 onChange={(e) => setForm({ ...form, terrain: e.target.value as HexDto['terrain'] })}
                 className="w-full rounded-[var(--radius-card)] border border-rule bg-paper-raised px-3 py-2 text-sm text-ink"
               >
-                {TERRAIN_LIST.map((t) => (
-                  <option key={t} value={t}>
-                    {TERRAIN_STYLE[t].label}
+                {TERRAIN_LIST.map((id) => (
+                  <option key={id} value={id}>
+                    {tg(`terrain.${id}`)}
                   </option>
                 ))}
               </select>
@@ -624,9 +636,9 @@ function Inspector({
                 checked={form.difficult}
                 onChange={(e) => setForm({ ...form, difficult: e.target.checked })}
               />
-              Difficult terrain (two Watches to cross)
+              {t('difficult')}
             </label>
-            <Field label="Landmark" htmlFor="hex-landmark">
+            <Field label={tg('landmark')} htmlFor="hex-landmark">
               <Input
                 id="hex-landmark"
                 value={form.landmark}
@@ -634,7 +646,7 @@ function Inspector({
                 onChange={(e) => setForm({ ...form, landmark: e.target.value })}
               />
             </Field>
-            <Field label="Detail" htmlFor="hex-detail">
+            <Field label={t('detail')} htmlFor="hex-detail">
               <Textarea
                 id="hex-detail"
                 value={form.detail}
@@ -642,7 +654,7 @@ function Inspector({
                 onChange={(e) => setForm({ ...form, detail: e.target.value })}
               />
             </Field>
-            <Field label="GM notes (never shown to players)" htmlFor="hex-gm-notes">
+            <Field label={t('gmNotesPrivate')} htmlFor="hex-gm-notes">
               <Textarea
                 id="hex-gm-notes"
                 value={form.gmNotes}
@@ -652,11 +664,11 @@ function Inspector({
             </Field>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={!dirty} busy={save.isPending}>
-                Save hex
+                {t('saveHex')}
               </Button>
               {dirty ? (
                 <Button type="button" variant="ghost" onClick={() => setForm(initial)}>
-                  Discard
+                  {t('discard')}
                 </Button>
               ) : null}
             </div>
@@ -664,11 +676,13 @@ function Inspector({
         ) : (
           <dl className="space-y-2 text-sm">
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Landmark</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                {tg('landmark')}
+              </dt>
               <dd>{hex.landmark ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Detail</dt>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t('detail')}</dt>
               <dd>{hex.detail ?? '—'}</dd>
             </div>
           </dl>
@@ -676,7 +690,7 @@ function Inspector({
 
         {conflict ? (
           <p role="alert" className="text-sm text-warn">
-            Someone else changed this hex.{' '}
+            {t('hexConflict')}{' '}
             <button
               type="button"
               className="underline"
@@ -684,7 +698,7 @@ function Inspector({
                 void queryClient.invalidateQueries({ queryKey: orpc.map.get.key({ input: { campaignId } }) })
               }
             >
-              Load their version
+              {t('loadTheirVersion')}
             </button>
           </p>
         ) : (
@@ -693,16 +707,14 @@ function Inspector({
 
         {isGm ? (
           <div className="space-y-2 border-t border-rule pt-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-              Reroll (SRD tables)
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t('rerollTitle')}</p>
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  ['terrain', 'Terrain + landmark'],
-                  ['landmark', 'Landmark'],
-                  ['detail', 'Detail'],
-                  ['all', 'Everything'],
+                  ['terrain', t('rerollTerrain')],
+                  ['landmark', tg('landmark')],
+                  ['detail', t('detail')],
+                  ['all', t('rerollAll')],
                 ] as const
               ).map(([field, label]) => (
                 <Button
@@ -718,7 +730,7 @@ function Inspector({
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
               <Button variant="secondary" busy={toggle.isPending} onClick={() => toggle.mutate(undefined)}>
-                {hex.revealed ? 'Hide from players' : 'Reveal to players'}
+                {hex.revealed ? t('hideFromPlayers') : t('revealToPlayers')}
               </Button>
               <Button
                 variant="danger"
@@ -728,7 +740,7 @@ function Inspector({
                   remove.mutate(undefined, { onSuccess: onDeleted });
                 }}
               >
-                {confirmDelete ? 'Click again to delete' : 'Delete hex'}
+                {confirmDelete ? t('clickAgainToDelete') : t('deleteHex')}
               </Button>
             </div>
           </div>
@@ -752,13 +764,9 @@ function Inspector({
 
       <Card className="space-y-2">
         <Field
-          label="Party notes"
+          label={t('partyNotes')}
           htmlFor="hex-player-notes"
-          hint={
-            isGm
-              ? 'Shared with players once the hex is revealed.'
-              : 'Everyone at the table can read and edit these.'
-          }
+          hint={isGm ? t('partyNotesHintGm') : t('partyNotesHintPlayer')}
         >
           <Textarea
             id="hex-player-notes"
@@ -773,7 +781,7 @@ function Inspector({
           busy={playerNotes.isPending}
           onClick={() => playerNotes.mutate(undefined)}
         >
-          Save notes
+          {t('saveNotes')}
         </Button>
       </Card>
     </div>
@@ -791,6 +799,8 @@ function SettlementCard({
   settlement: SettlementDto | null;
   isGm: boolean;
 }) {
+  const t = useT(mapMessages);
+  const tc = useT(common);
   const ref = { campaignId, q: hex.q, r: hex.r };
   const generate = useMapCommand(campaignId, () => orpc.map.generateSettlement.call(ref));
   const remove = useMapCommand(campaignId, () => orpc.map.removeSettlement.call(ref));
@@ -812,9 +822,9 @@ function SettlementCard({
     if (!isGm) return null;
     return (
       <Card className="space-y-2">
-        <p className="text-sm text-ink-muted">No settlement on this hex.</p>
+        <p className="text-sm text-ink-muted">{t('noSettlement')}</p>
         <Button variant="secondary" busy={generate.isPending} onClick={() => generate.mutate(undefined)}>
-          Roll a mouse settlement
+          {t('rollSettlement')}
         </Button>
         <ErrorText>{error ? errorMessage(error) : null}</ErrorText>
       </Card>
@@ -834,20 +844,23 @@ function SettlementCard({
         </p>
       </div>
       <dl className="grid gap-2 text-sm">
-        <Row label="Inhabitants" value={settlement.inhabitants} />
+        <Row label={t('inhabitants')} value={settlement.inhabitants} />
         <Row
-          label={settlement.features.length > 1 ? 'Notable features' : 'Notable feature'}
+          label={settlement.features.length > 1 ? t('notableFeatures') : t('notableFeature')}
           value={settlement.features.join('; ')}
         />
         <Row
-          label={settlement.industries.length > 1 ? 'Industries' : 'Industry'}
+          label={settlement.industries.length > 1 ? t('industries') : t('industry')}
           value={settlement.industries.join('; ')}
         />
-        <Row label="Event" value={settlement.event} />
+        <Row label={t('event')} value={settlement.event} />
         {settlement.tavern ? (
           <Row
-            label="Tavern"
-            value={`${settlement.tavern.name}, known for ${settlement.tavern.specialty.toLowerCase()}`}
+            label={t('tavern')}
+            value={t('tavernValue', {
+              name: settlement.tavern.name,
+              specialty: settlement.tavern.specialty.toLowerCase(),
+            })}
           />
         ) : null}
       </dl>
@@ -859,7 +872,7 @@ function SettlementCard({
             update.mutate(undefined);
           }}
         >
-          <Field label="Settlement name" htmlFor="settlement-name">
+          <Field label={t('settlementName')} htmlFor="settlement-name">
             <Input
               id="settlement-name"
               value={name}
@@ -867,7 +880,7 @@ function SettlementCard({
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
-          <Field label="Notes (players see these when the hex is revealed)" htmlFor="settlement-notes">
+          <Field label={t('settlementNotes')} htmlFor="settlement-notes">
             <Textarea
               id="settlement-notes"
               value={notes}
@@ -875,7 +888,7 @@ function SettlementCard({
               onChange={(e) => setNotes(e.target.value)}
             />
           </Field>
-          <Field label="GM notes" htmlFor="settlement-gm-notes">
+          <Field label={t('gmNotes')} htmlFor="settlement-gm-notes">
             <Textarea
               id="settlement-gm-notes"
               value={gmNotes}
@@ -885,7 +898,7 @@ function SettlementCard({
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={!dirty} busy={update.isPending}>
-              Save settlement
+              {t('saveSettlement')}
             </Button>
             <Button
               type="button"
@@ -893,7 +906,7 @@ function SettlementCard({
               busy={generate.isPending}
               onClick={() => generate.mutate(undefined)}
             >
-              Reroll
+              {t('reroll')}
             </Button>
             <Button
               type="button"
@@ -901,7 +914,7 @@ function SettlementCard({
               busy={remove.isPending}
               onClick={() => remove.mutate(undefined)}
             >
-              Remove
+              {tc('remove')}
             </Button>
           </div>
         </form>
@@ -923,18 +936,19 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function HexNotes({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
+  const t = useT(mapMessages);
   const notes = useQuery(
     orpc.notes.list.queryOptions({ input: { campaignId, hex: { q: hex.q, r: hex.r } } }),
   );
   return (
     <Card className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg">Notes here</h3>
+        <h3 className="font-display text-lg">{t('notesHere')}</h3>
         <Link
           href={`/c/${campaignId}/notes?new=1&hex=${hex.q},${hex.r}`}
           className="text-xs text-accent underline"
         >
-          Add a note here
+          {t('addNoteHere')}
         </Link>
       </div>
       {notes.data?.length ? (
@@ -955,7 +969,7 @@ function HexNotes({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-ink-muted">No notes linked to this hex.</p>
+        <p className="text-xs text-ink-muted">{t('noNotes')}</p>
       )}
     </Card>
   );
@@ -978,7 +992,7 @@ async function shrinkImage(file: File): Promise<File> {
     if (blob && blob.size <= MAP_QUOTAS.imageBytes)
       return new File([blob], 'map-image.webp', { type: 'image/webp' });
   }
-  throw new Error('That image is too large even after shrinking it. Try a smaller one.');
+  throw new Error(translator(mapMessages, activeLocale())('imageTooLarge'));
 }
 
 function ObjectInspector({
@@ -992,6 +1006,9 @@ function ObjectInspector({
   isGm: boolean;
   onClose: () => void;
 }) {
+  const t = useT(mapMessages);
+  const tc = useT(common);
+  const tg = useT(game);
   const [label, setLabel] = useState(obj.label ?? '');
   const [icon, setIcon] = useState<MarkerIcon>(obj.icon ?? 'pin');
   const [width, setWidth] = useState(obj.image?.width ?? 3);
@@ -1003,7 +1020,8 @@ function ObjectInspector({
   const remove = useMapCommand(campaignId, () =>
     orpc.map.deleteObject.call({ campaignId, objectId: obj.id }),
   );
-  const title = obj.kind === 'image' ? 'Image' : `${MARKER_STYLE[obj.icon ?? 'pin'].label} marker`;
+  const title =
+    obj.kind === 'image' ? t('image') : t('markerTitle', { icon: tg(`marker.${obj.icon ?? 'pin'}`) });
 
   if (!isGm) {
     return (
@@ -1011,7 +1029,7 @@ function ObjectInspector({
         <h2 className="font-display text-xl">{obj.label ?? title}</h2>
         {obj.label ? <p className="text-xs text-ink-muted">{title}</p> : null}
         <Button variant="ghost" className="mt-2 px-2 py-1 text-xs" onClick={onClose}>
-          Close
+          {t('close')}
         </Button>
       </Card>
     );
@@ -1020,7 +1038,7 @@ function ObjectInspector({
     <Card className="space-y-3">
       <div className="flex items-start justify-between gap-2">
         <h2 className="font-display text-xl">{title}</h2>
-        {obj.visibility === 'all' ? <Badge tone="ok">Shown</Badge> : <Badge>GM only</Badge>}
+        {obj.visibility === 'all' ? <Badge tone="ok">{t('shown')}</Badge> : <Badge>{t('gmOnly')}</Badge>}
       </div>
       <form
         className="space-y-3"
@@ -1029,17 +1047,17 @@ function ObjectInspector({
           save.mutate({ label: label.trim() || null, ...(obj.kind === 'marker' ? { icon } : { width }) });
         }}
       >
-        <Field label="Label" htmlFor="object-label">
+        <Field label={t('label')} htmlFor="object-label">
           <Input
             id="object-label"
             value={label}
             maxLength={40}
-            placeholder="(none)"
+            placeholder={t('none')}
             onChange={(e) => setLabel(e.target.value)}
           />
         </Field>
         {obj.kind === 'marker' ? (
-          <Field label="Icon" htmlFor="object-icon">
+          <Field label={t('icon')} htmlFor="object-icon">
             <select
               id="object-icon"
               value={icon}
@@ -1048,13 +1066,13 @@ function ObjectInspector({
             >
               {MARKER_ICONS.map((i) => (
                 <option key={i} value={i}>
-                  {MARKER_STYLE[i].symbol} {MARKER_STYLE[i].label}
+                  {MARKER_STYLE[i].symbol} {tg(`marker.${i}`)}
                 </option>
               ))}
             </select>
           </Field>
         ) : (
-          <Field label={`Width: ${width} hexes`} htmlFor="object-width">
+          <Field label={t('width', { width })} htmlFor="object-width">
             <input
               id="object-width"
               type="range"
@@ -1068,7 +1086,7 @@ function ObjectInspector({
           </Field>
         )}
         <Button type="submit" busy={save.isPending}>
-          Save
+          {tc('save')}
         </Button>
       </form>
       <div className="flex flex-wrap gap-2 border-t border-rule pt-3">
@@ -1077,22 +1095,21 @@ function ObjectInspector({
           busy={save.isPending}
           onClick={() => save.mutate({ visibility: obj.visibility === 'all' ? 'gm' : 'all' })}
         >
-          {obj.visibility === 'all' ? 'Hide from players' : 'Show to players'}
+          {obj.visibility === 'all' ? t('hideFromPlayers') : t('showToPlayers')}
         </Button>
         <Button
           variant="danger"
           busy={remove.isPending}
           onClick={() => remove.mutate(undefined, { onSuccess: onClose })}
         >
-          Delete
+          {tc('delete')}
         </Button>
         <Button variant="ghost" onClick={onClose}>
-          Close
+          {t('close')}
         </Button>
       </div>
       <p className="text-xs text-ink-muted">
-        Players see shown {obj.kind === 'image' ? 'images' : 'markers'} only on hexes revealed to them. Drag
-        on the map to move it.
+        {obj.kind === 'image' ? t('objectHintImage') : t('objectHintMarker')}
       </p>
       <ErrorText>
         {save.error ? errorMessage(save.error) : remove.error ? errorMessage(remove.error) : null}
@@ -1102,28 +1119,32 @@ function ObjectInspector({
 }
 
 /** Friendlier text for map rule errors (quotas and images, ADR 0012). */
-function mapError(error: unknown): string {
+function mapError(t: T, error: unknown): string {
   if (error instanceof ORPCError && error.code === 'MAP_RULE') {
     const rule = (error.data as { rule?: string } | undefined)?.rule;
     if (rule === 'QUOTA_EXCEEDED')
-      return `This map is full: up to ${MAP_QUOTAS.markersPerMap} markers, and ${MAP_QUOTAS.imagesPerCampaign} images or ${MAP_QUOTAS.campaignImageBytes / 1024 / 1024} MB of images per campaign. Delete some to add more.`;
-    if (rule === 'BAD_IMAGE') return 'That file is not a PNG, JPEG or WebP image (or it is too large).';
+      return t('quotaExceeded', {
+        markers: MAP_QUOTAS.markersPerMap,
+        images: MAP_QUOTAS.imagesPerCampaign,
+        mb: MAP_QUOTAS.campaignImageBytes / 1024 / 1024,
+      });
+    if (rule === 'BAD_IMAGE') return t('badImage');
   }
-  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT')
-    return 'Someone else changed this first. The map is up to date now; try again.';
+  if (error instanceof ORPCError && error.code === 'VERSION_CONFLICT') return t('versionConflict');
   return errorMessage(error);
 }
 
 function HexSites({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
+  const t = useT(mapMessages);
   const sites = useQuery(
     orpc.sites.list.queryOptions({ input: { campaignId, hex: { q: hex.q, r: hex.r } } }),
   );
   return (
     <Card className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg">Adventure sites here</h3>
+        <h3 className="font-display text-lg">{t('sitesHere')}</h3>
         <Link href={`/c/${campaignId}/sites?hex=${hex.q},${hex.r}`} className="text-xs text-accent underline">
-          New site here
+          {t('newSiteHere')}
         </Link>
       </div>
       {sites.data?.length ? (
@@ -1138,7 +1159,7 @@ function HexSites({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-ink-muted">No sites on this hex.</p>
+        <p className="text-xs text-ink-muted">{t('noSites')}</p>
       )}
     </Card>
   );

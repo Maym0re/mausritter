@@ -3,19 +3,25 @@ import { srd } from '@mausritter/rules';
 import { PageTitle } from '@/shared/ui';
 import { Blocks, SrdAttribution } from '@/features/rules/srd-text';
 import { CreatureCard } from '@/features/rules/creature-card';
+import { getT } from '@/i18n/server';
+import { rules } from '@/i18n/messages/rules';
 
-export const metadata = { title: 'Creatures' };
+export async function generateMetadata() {
+  const t = await getT(rules);
+  return { title: t('creatures') };
+}
 
-export default function CreaturesPage() {
+export default async function CreaturesPage() {
+  const t = await getT(rules);
   return (
     <div>
       <p className="mb-2 text-sm">
         <Link href="/rules" className="text-ink-muted hover:text-accent">
-          ← Rules reference
+          {t('backToRules')}
         </Link>
       </p>
-      <PageTitle>Creatures</PageTitle>
-      <nav aria-label="Creatures" className="-mt-3 mb-4 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+      <PageTitle>{t('creatures')}</PageTitle>
+      <nav aria-label={t('creatures')} className="-mt-3 mb-4 flex flex-wrap gap-x-3 gap-y-1 text-sm">
         {srd.CREATURES.map((c) => (
           <a key={c.key} href={`#${c.key}`} className="text-accent hover:underline">
             {c.name}

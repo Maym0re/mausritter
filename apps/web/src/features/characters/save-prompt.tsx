@@ -5,8 +5,9 @@ import { useMutation } from '@tanstack/react-query';
 import type { Attribute } from '@mausritter/rules';
 import { orpc } from '@/lib/orpc';
 import { Button } from '@/shared/ui';
-
-const ATTR: Record<Attribute, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
+import { useT } from '@/i18n/client';
+import { game } from '@/i18n/messages/game';
+import { sheet } from '@/i18n/messages/sheet';
 
 /**
  * A save the rules require right now (STR after STR damage, WIL after a miscast). The player can let the server
@@ -35,6 +36,8 @@ export function SavePrompt({
   busy: boolean;
   onResolve: (passed: boolean) => void;
 }) {
+  const t = useT(sheet);
+  const tg = useT(game);
   const roll = useMutation(orpc.play.rollSave.mutationOptions());
   const result = roll.data
     ? { rolls: roll.data.detail?.split(' vs ')[0] ?? '', success: roll.data.success }
@@ -43,21 +46,25 @@ export function SavePrompt({
     <div
       className="mt-3 rounded-[var(--radius-card)] border border-danger p-3 text-sm"
       role="alertdialog"
-      aria-label={`${ATTR[attribute]} save`}
+      aria-label={t('saveAria', { attr: tg(attribute) })}
     >
       <p className="font-medium">
-        {children} Make a {ATTR[attribute]} save (d20 ≤ {score}
-        {disadvantage ? ', with Disadvantage' : ''}).
+        {children}{' '}
+        {t('makeSave', {
+          attr: tg(attribute),
+          score,
+          disadvantage: disadvantage ? t('withDisadvantage') : '',
+        })}
       </p>
       {result ? (
         <p className="mt-2">
-          Rolled {result.rolls} → <strong>{result.success ? 'passed' : 'failed'}</strong>
+          {t('rolled', { rolls: result.rolls })} <strong>{result.success ? t('passed') : t('failed')}</strong>
         </p>
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
         {result ? (
           <Button busy={busy} onClick={() => onResolve(result.success)}>
-            Apply result
+            {t('applyResult')}
           </Button>
         ) : (
           <Button
@@ -73,14 +80,14 @@ export function SavePrompt({
               })
             }
           >
-            Roll for me
+            {t('rollForMe')}
           </Button>
         )}
         <Button variant="ghost" busy={busy} onClick={() => onResolve(true)}>
-          I rolled: passed
+          {t('rolledPassed')}
         </Button>
         <Button variant="ghost" busy={busy} onClick={() => onResolve(false)}>
-          I rolled: failed
+          {t('rolledFailed')}
         </Button>
       </div>
     </div>
