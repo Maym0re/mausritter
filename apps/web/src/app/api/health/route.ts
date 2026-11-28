@@ -13,7 +13,13 @@ export async function GET() {
     const runtime = await getRuntime();
     await pingDb(runtime.db);
     return Response.json(
-      { ok: true, db: 'up', ms: Date.now() - started },
+      {
+        ok: true,
+        db: 'up',
+        realtime: runtime.realtimeKind,
+        storage: runtime.blobs ? 'object' : 'database',
+        ms: Date.now() - started,
+      },
       { headers: { 'cache-control': 'no-store' } },
     );
   } catch (error) {

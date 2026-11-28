@@ -148,6 +148,20 @@
       "when": 1795894207353,
       "tag": "0020_location_fog",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795897574805,
+      "tag": "0021_object_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795897575352,
+      "tag": "0022_asset_tombstone_trigger",
+      "breakpoints": true
     }
   ]
 }

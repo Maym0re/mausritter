@@ -170,14 +170,18 @@ export async function setLocationImage(ctx: AuthedCtx, input: Ref & { file: File
   )
     fail('SITE_RULE', { rule: 'BAD_IMAGE' });
   return gmLocationChange(ctx, input, async (tx, row) => {
-    const stored = await putAsset(tx, {
-      campaignId: input.campaignId,
-      uploaderUserId: ctx.userId,
-      contentType: info!.contentType,
-      width: info!.width,
-      height: info!.height,
-      bytes,
-    });
+    const stored = await putAsset(
+      tx,
+      {
+        campaignId: input.campaignId,
+        uploaderUserId: ctx.userId,
+        contentType: info!.contentType,
+        width: info!.width,
+        height: info!.height,
+        bytes,
+      },
+      ctx.blobs,
+    );
     const old = row.location;
     if (old) {
       // The fogged copy shows the old picture; players wait until the GM's browser renders a new one.
@@ -389,14 +393,18 @@ export async function setFog(
       if (pin) pins[input.room.index] = { ...pin, revealed: input.room.revealed };
     }
     const stored = image
-      ? await putAsset(tx, {
-          campaignId: input.campaignId,
-          uploaderUserId: ctx.userId,
-          contentType: image.info.contentType,
-          width: image.info.width,
-          height: image.info.height,
-          bytes: image.bytes,
-        })
+      ? await putAsset(
+          tx,
+          {
+            campaignId: input.campaignId,
+            uploaderUserId: ctx.userId,
+            contentType: image.info.contentType,
+            width: image.info.width,
+            height: image.info.height,
+            bytes: image.bytes,
+          },
+          ctx.blobs,
+        )
       : null;
     await tx
       .update(siteLocation)

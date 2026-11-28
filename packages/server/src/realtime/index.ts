@@ -48,3 +48,5 @@ export class RecordingRealtime implements RealtimePublisher {
     this.published.push({ channel, event });
   }
 }
+
+export { UpstashRealtime } from './upstash';

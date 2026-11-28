@@ -1,13 +1,15 @@
-import { createHash } from 'node:crypto';
-import { and, count, eq, sum } from 'drizzle-orm';
+import { createHash, randomUUID } from 'node:crypto';
+import { and, count, eq, inArray, lt, sql, sum } from 'drizzle-orm';
 import type { Db, Tx } from '../db/client';
-import { asset, mapObject } from '../db/schema';
+import { asset, blobTombstone, mapObject } from '../db/schema';
+import type { BlobStore } from './blobs';
 
 type Conn = Db | Tx;
 
 /**
- * Asset-store port (ADR 0012). This adapter keeps bytes in Postgres; an object-storage adapter (R2) can replace
- * these functions without changes to the map module.
+ * Asset store (ADR 0012, ADR 0016). Metadata always lives in the `asset` table. The bytes go to object storage
+ * when a BlobStore is configured, otherwise into the row itself; both kinds can coexist, so switching storage on
+ * needs no data copy (old images keep loading from Postgres).
  */
 export type StoredAsset = {
   id: string;
@@ -27,7 +29,14 @@ export async function putAsset(
     height: number;
     bytes: Uint8Array;
   },
+  blobs?: BlobStore,
 ): Promise<StoredAsset> {
+  // Upload first: if the transaction then fails, the object is left over (rare, harmless), never a row without bytes.
+  const storageKey = blobs ? `${input.campaignId}/${randomUUID()}` : null;
+  if (blobs && storageKey) {
+    await blobs.put(storageKey, input.bytes, input.contentType);
+    await sweepTombstones(tx, blobs);
+  }
   const [row] = await tx
     .insert(asset)
     .values({
@@ -38,7 +47,8 @@ export async function putAsset(
       height: input.height,
       byteSize: input.bytes.byteLength,
       sha256: createHash('sha256').update(input.bytes).digest('hex'),
-      data: input.bytes,
+      data: storageKey ? null : input.bytes,
+      storageKey,
     })
     .returning({
       id: asset.id,
@@ -50,10 +60,16 @@ export async function putAsset(
   return row!;
 }
 
-export async function getAsset(conn: Conn, campaignId: string, id: string) {
+export async function getAsset(
+  conn: Conn,
+  campaignId: string,
+  id: string,
+  blobs?: BlobStore,
+): Promise<{ data: Uint8Array; contentType: string; sha256: string; byteSize: number } | null> {
   const [row] = await conn
     .select({
       data: asset.data,
+      storageKey: asset.storageKey,
       contentType: asset.contentType,
       sha256: asset.sha256,
       byteSize: asset.byteSize,
@@ -61,7 +77,41 @@ export async function getAsset(conn: Conn, campaignId: string, id: string) {
     .from(asset)
     .where(and(eq(asset.id, id), eq(asset.campaignId, campaignId)))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const { storageKey, data, ...meta } = row;
+  if (data) return { ...meta, data };
+  if (!storageKey || !blobs) {
+    console.error('asset bytes unavailable', {
+      id,
+      storage: storageKey ? 'object storage not configured' : 'none',
+    });
+    return null;
+  }
+  const bytes = await blobs.get(storageKey);
+  return bytes ? { ...meta, data: bytes } : null;
+}
+
+/**
+ * Deletes objects whose asset rows are gone (the trigger in migration 0022 records them). Only tombstones older
+ * than a minute, so an object deleted in a transaction that is still open (and might roll back) is never touched.
+ */
+export async function sweepTombstones(conn: Conn, blobs: BlobStore, limit = 20): Promise<number> {
+  const due = await conn
+    .select({ key: blobTombstone.key })
+    .from(blobTombstone)
+    .where(lt(blobTombstone.createdAt, sql`now() - interval '1 minute'`))
+    .limit(limit);
+  const done: string[] = [];
+  for (const { key } of due) {
+    try {
+      await blobs.delete(key);
+      done.push(key);
+    } catch (e) {
+      console.error('object delete failed', { key, error: String(e) });
+    }
+  }
+  if (done.length) await conn.delete(blobTombstone).where(inArray(blobTombstone.key, done));
+  return done.length;
 }
 
 export async function deleteAsset(tx: Tx, id: string) {

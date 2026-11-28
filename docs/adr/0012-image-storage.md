@@ -1,6 +1,6 @@
 # 0012 — Map images in Postgres for now, behind an asset-store port
 
-**Status:** Accepted (interim; revisit when an object-storage account exists)
+**Status:** Accepted; ADR 0016 adds optional object storage behind the same store (Postgres stays the default)
 
 ## Context
 

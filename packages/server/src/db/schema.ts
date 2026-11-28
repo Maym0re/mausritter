@@ -351,14 +351,28 @@ export const asset = pgTable(
     width: integer('width').notNull(),
     height: integer('height').notNull(),
     sha256: text('sha256').notNull(),
-    data: bytea('data').notNull(),
+    /** The bytes, when stored in Postgres (ADR 0012); null when they live in object storage (ADR 0016). */
+    data: bytea('data'),
+    /** The object's key in object storage (ADR 0016); null when the bytes are in `data`. */
+    storageKey: text('storage_key'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
     index('asset_campaign_idx').on(t.campaignId),
     check('asset_content_type', sql`${t.contentType} in ('image/png', 'image/jpeg', 'image/webp')`),
+    check('asset_bytes_somewhere', sql`${t.data} is not null or ${t.storageKey} is not null`),
   ],
 );
+
+/**
+ * Objects to delete from object storage. A trigger adds a row whenever an asset row that points at storage is
+ * deleted (also by cascade), in the same transaction, so a rolled-back change never loses an object; the objects
+ * are removed later, outside any transaction (assets/store.ts `sweepTombstones`).
+ */
+export const blobTombstone = pgTable('blob_tombstone', {
+  key: text('key').primaryKey(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
 
 /** A marker or an image on the hex map. Positions are in hex units (axialToPixel with size 1). */
 export const mapObject = pgTable(
@@ -698,6 +712,7 @@ export const schema = {
   note,
   noteReader,
   asset,
+  blobTombstone,
   mapObject,
   mapToken,
   shownCard,

@@ -486,14 +486,18 @@ async function changePortrait(ctx: AuthedCtx, ref: Ref, file: File | null): Prom
     if (!canCharacter.edit(member, row)) fail('FORBIDDEN');
     const stored =
       bytes && info
-        ? await putAsset(tx, {
-            campaignId: ref.campaignId,
-            uploaderUserId: ctx.userId,
-            contentType: info.contentType,
-            width: info.width,
-            height: info.height,
-            bytes,
-          })
+        ? await putAsset(
+            tx,
+            {
+              campaignId: ref.campaignId,
+              uploaderUserId: ctx.userId,
+              contentType: info.contentType,
+              width: info.width,
+              height: info.height,
+              bytes,
+            },
+            ctx.blobs,
+          )
         : null;
     const updated = await repo.updateCharacter(tx, row.id, {
       portraitAssetId: stored?.id ?? null,

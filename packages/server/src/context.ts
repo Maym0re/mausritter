@@ -1,5 +1,6 @@
 import type { Db } from './db/client';
 import type { RealtimePublisher } from './realtime';
+import type { BlobStore } from './assets/blobs';
 
 /** Everything a procedure may use. Built per request by the Next.js route handler (or by tests). */
 export type Ctx = {
@@ -13,6 +14,8 @@ export type Ctx = {
   readonly commandId?: string | null;
   /** The reader's language for text the server writes (campaign log, recaps). English when undefined. */
   readonly locale?: 'en' | 'ru';
+  /** Object storage for asset bytes (ADR 0016); bytes stay in Postgres when undefined. */
+  readonly blobs?: BlobStore;
 };
 
 export type AuthedCtx = Ctx & { readonly userId: string };

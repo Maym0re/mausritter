@@ -1,6 +1,6 @@
 # 0007 — Notification-only realtime behind a port
 
-**Status:** Accepted; production broker pending (spike S-5)
+**Status:** Accepted; the production broker adapter is ADR 0015
 
 ## Context
 

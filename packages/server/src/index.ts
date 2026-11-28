@@ -2,7 +2,8 @@ export { router, type Router } from './router';
 export type { Ctx, AuthedCtx } from './context';
 export { createDb, pingDb, type Db, type DbHandle } from './db/client';
 export { migrateDb, findMigrationsFolder } from './db/migrate';
-export { readEnv, type Env } from './env';
+export { objectStorage, readEnv, realtimeBroker, type Env } from './env';
+export { MemoryBlobStore, S3BlobStore, type BlobStore } from './assets/blobs';
 export { createAuth, type Auth } from './auth';
 export { findMember } from './modules/campaigns/repo';
 export { readMapAsset } from './modules/map/service';
@@ -19,6 +20,7 @@ export { AppError } from './errors';
 export {
   InMemoryRealtime,
   RecordingRealtime,
+  UpstashRealtime,
   type RealtimePublisher,
   type RealtimeSubscriber,
 } from './realtime';

@@ -608,14 +608,18 @@ export async function addImage(
     ) {
       fail('MAP_RULE', { rule: 'QUOTA_EXCEEDED' });
     }
-    const stored = await putAsset(tx, {
-      campaignId: input.campaignId,
-      uploaderUserId: ctx.userId,
-      contentType: info!.contentType,
-      width: info!.width,
-      height: info!.height,
-      bytes,
-    });
+    const stored = await putAsset(
+      tx,
+      {
+        campaignId: input.campaignId,
+        uploaderUserId: ctx.userId,
+        contentType: info!.contentType,
+        width: info!.width,
+        height: info!.height,
+        bytes,
+      },
+      ctx.blobs,
+    );
     await tx.insert(mapObject).values({
       mapId: map.id,
       kind: 'image',
@@ -722,7 +726,7 @@ export async function readMapAsset(ctx: AuthedCtx, campaignId: string, assetId: 
     const revealed = await revealedKeys(ctx.db, map!.id);
     if (!placed.some((o) => playerCanSee(o, revealed))) fail('NOT_FOUND');
   }
-  return (await getAsset(ctx.db, campaignId, assetId)) ?? fail('NOT_FOUND');
+  return (await getAsset(ctx.db, campaignId, assetId, ctx.blobs)) ?? fail('NOT_FOUND');
 }
 
 // ---------- Export and import (B-060, map file version 1)

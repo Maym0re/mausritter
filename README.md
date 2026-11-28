@@ -66,10 +66,12 @@ pnpm test:e2e   # builds, then runs the Playwright journeys in your installed Go
 
 ## Deployment (Vercel + Neon)
 
-1. Vercel project: set the root directory to `apps/web` (framework: Next.js, install command `pnpm install`).
-2. Environment: `DATABASE_URL` (Neon connection string), `BETTER_AUTH_SECRET`, `APP_URL` (public origin).
-3. Apply migrations before promoting a deployment: `DATABASE_URL=<neon url> pnpm db:migrate` (drizzle-kit; not yet exercised against Neon — verify on a Neon branch first).
-4. Realtime across serverless instances needs the hosted broker adapter (ADR 0007); until then clients poll every 15 s.
+The step-by-step guide, including the cut-over from the old app, is [docs/launch.md](docs/launch.md). In short:
+
+1. Vercel project: root directory `apps/web` (framework Next.js, install command `pnpm install`).
+2. Environment: `DATABASE_URL` (Neon), `BETTER_AUTH_SECRET`, `APP_URL`; `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for live updates across instances (ADR 0015); optionally `S3_*` for images in R2 (ADR 0016).
+3. Apply migrations before promoting: `DATABASE_URL=<neon url> pnpm db:migrate` (try a Neon branch first; drizzle-kit has not been run against Neon yet).
+4. Check `/api/health`: it reports the database, the realtime mode and the image storage.
 
 ## Licence notices
 

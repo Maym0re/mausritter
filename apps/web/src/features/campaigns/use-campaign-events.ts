@@ -18,7 +18,13 @@ export function useCampaignEvents(campaignId: string, onDeleted?: () => void): {
     const source = new EventSource(`/api/realtime/${campaignId}`);
     const invalidateAll = () => queryClient.invalidateQueries({ queryKey: orpc.key() });
 
-    source.addEventListener('ready', () => setLive(true));
+    let connected = false;
+    source.addEventListener('ready', () => {
+      setLive(true);
+      // Events may have been missed while the stream was down (a function timeout, a network blip): catch up.
+      if (connected) void invalidateAll();
+      connected = true;
+    });
     source.onerror = () => setLive(false);
     source.onmessage = (message) => {
       const parsed = CampaignEventSchema.safeParse(JSON.parse(message.data));

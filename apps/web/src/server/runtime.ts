@@ -5,6 +5,13 @@ import {
   InMemoryRealtime,
   migrateDb,
   readEnv,
+  realtimeBroker,
+  objectStorage,
+  S3BlobStore,
+  UpstashRealtime,
+  type BlobStore,
+  type RealtimePublisher,
+  type RealtimeSubscriber,
   type Auth,
   type Ctx,
   type DbHandle,
@@ -15,11 +22,18 @@ import { LOCALE_COOKIE, pickLocale, type Locale } from '@/i18n/core';
  * Process-wide singletons for the Next.js server. The only file (besides route handlers)
  * that may import @mausritter/server.
  *
- * Realtime: InMemoryRealtime fans out within one server process (local dev, self-hosting).
- * On serverless (Vercel) instances don't share memory, so clients also poll as a fallback
- * until the hosted broker adapter is configured (docs/rebuild/08 §2).
+ * Realtime: with UPSTASH_REDIS_REST_URL/TOKEN set, events go through the hosted broker, so every serverless
+ * instance hears them (ADR 0015). Without it, InMemoryRealtime fans out within one server process (local dev,
+ * self-hosting), and on serverless clients fall back to polling (docs/rebuild/08 §2).
  */
-type Runtime = { db: DbHandle; auth: Auth; realtime: InMemoryRealtime };
+type Runtime = {
+  db: DbHandle;
+  auth: Auth;
+  realtime: RealtimePublisher & RealtimeSubscriber;
+  realtimeKind: 'upstash' | 'in-memory';
+  /** Object storage for images (ADR 0016); undefined keeps the bytes in Postgres. */
+  blobs: BlobStore | undefined;
+};
 
 const globalForRuntime = globalThis as unknown as { __mausritterRuntime?: Promise<Runtime> };
 
@@ -33,7 +47,12 @@ async function boot(): Promise<Runtime> {
     baseURL: env.APP_URL,
     production: env.NODE_ENV === 'production',
   });
-  return { db, auth, realtime: new InMemoryRealtime() };
+  const broker = realtimeBroker(env);
+  const storage = objectStorage(env);
+  const blobs = storage ? new S3BlobStore(storage) : undefined;
+  return broker
+    ? { db, auth, blobs, realtime: new UpstashRealtime(broker), realtimeKind: 'upstash' }
+    : { db, auth, blobs, realtime: new InMemoryRealtime(), realtimeKind: 'in-memory' };
 }
 
 export function getRuntime(): Promise<Runtime> {
@@ -56,6 +75,7 @@ export async function createContext(request: Request): Promise<Ctx> {
     db: runtime.db.db,
     userId: await getSessionUserId(request.headers),
     realtime: runtime.realtime,
+    blobs: runtime.blobs,
     now: () => new Date(),
     commandId: commandIdFrom(request.headers),
     locale: localeFrom(request.headers),

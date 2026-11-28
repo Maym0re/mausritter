@@ -4,6 +4,8 @@ import { findMember } from '@mausritter/server';
 import { getRuntime, getSessionUserId } from '@/server/runtime';
 
 export const dynamic = 'force-dynamic';
+/** Serverless functions stream for a bounded time; the browser's EventSource reconnects when it ends. */
+export const maxDuration = 300;
 
 /**
  * Server-Sent Events stream of campaign notifications (docs/rebuild/08 §3).

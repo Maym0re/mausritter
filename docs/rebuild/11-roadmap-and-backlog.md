@@ -140,23 +140,23 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 |---|---|---|---|---|
 | B-001 | P0 | Patch C1 in the old app or freeze it. **Patched in working tree 2026‑11‑27; deploy pending** | XS | — |
 | B-002 | P0 | Production DB dump; data-migration decision | XS | — |
-| B-003 | P0 | ADRs 0001–0008 (see [12](12-open-questions.md)) | S | — |
+| B-003 | P0 ✅ | ADRs 0001–0008 (see [12](12-open-questions.md)); now 0001–0016 in `docs/adr` | S | — |
 | B-004 | P0 ✅ | Monorepo scaffold on `rebuild` branch (pnpm; `apps/web` Next.js; `packages/rules`, `contracts`, `server`; TS strict; ESLint flat + boundaries; Prettier; Vitest; lefthook) + GitHub Actions | S | B-003 |
-| B-005 | P0 | Postgres (local docker compose; Neon dev branch) + Drizzle + committed migrations + env schema | S | B-004 |
+| B-005 | P0 ✅ | Postgres + Drizzle + committed migrations + env schema. Built with PGlite locally and in tests instead of Docker; Neon in production (not yet exercised, see [launch](../launch.md)) | S | B-004 |
 | B-006 | P0 ✅ | Better Auth (email/password), session middleware, rate limits, auth pages | S | B-005 |
-| B-007 | P0 | `contracts` package + oRPC router in `packages/server` mounted at `app/rpc` + TanStack Query client + global error handling + app-version check (spike S-1) | S | B-004 |
+| B-007 | P0 ✅ | `contracts` package + oRPC router in `packages/server` mounted at `app/rpc` + TanStack Query client + global error handling. The app-version check was not built (deploys so far haven't needed it) | S | B-004 |
 | B-008 | P0 ✅ | Campaigns: create/list/rename/delete, members, invites (hash, expiry, revoke, uses), join, leave, remove member | M | B-006, B-007, B-009 |
 | B-009 | P0 ✅ | Policy module + projection helpers + authz matrix harness + GM-sentinel test | S | B-005 |
-| B-010 | P0 | Realtime: `RealtimePublisher` interface + Upstash adapter, `app/api/realtime` SSE route with per-channel auth, `useCampaignEvents` hook → query invalidation, polling fallback (spike S-5) | S | B-007 |
-| B-011 | P0 | Vercel project for the monorepo (previews from `rebuild`), migrations in CI before promote, structured logs, Sentry, health route, backup policy (Neon PITR); remove the failing `mausritter-b2u9` and duplicate Vercel projects | S | B-005 |
-| B-012 | P0 | Design tokens, app shell (rail/tab bar), base components (button, card, dialog, drawer, toast, menu) | S | B-004 |
+| B-010 | P0 ✅ | Realtime: `RealtimePublisher` interface + Upstash adapter, `app/api/realtime` SSE route with per-channel auth, `useCampaignEvents` hook → query invalidation, polling fallback (spike S-5). Upstash adapter over REST, no SDK ([ADR 0015](../adr/0015-hosted-realtime-broker.md)); live-tested against Upstash only once an account exists | S | B-007 |
+| B-011 | P0 🟡 | Vercel project for the monorepo (previews from `rebuild`), migrations in CI before promote, structured logs, Sentry, health route, backup policy (Neon PITR); remove the failing `mausritter-b2u9` and duplicate Vercel projects. **Done:** CI (lint, types, tests, migrations check, build, E2E), `/api/health` (database, realtime mode, storage), the deploy guide [docs/launch.md](../launch.md). **Owner:** the Vercel project, Neon PITR, Sentry | S | B-005 |
+| B-012 | P0 ✅ | Design tokens (light/dark), app shell, base components (button, card, badge, field, dialog; see [docs/design](../design/README.md)). Drawer, toast and menu are not built: no screen has needed them yet | S | B-004 |
 | B-013 | P0 ✅ | NOTICE.md + in-app attribution/footer (SRD CC BY + Third Party Licence) | XS | Q-L2 |
 | B-020 | P1 ✅ | rules: rng (seeded + crypto), dice notation parser/roller, table engine + coverage tests | S | B-004 |
-| B-021 | P1 | rules/srd: port and verify tables (backgrounds, birthsigns, coats, details, weapons/armour/gear, weather, seasonal events, spells list, hexcrawl, settlements) with `source` metadata | S | B-020 |
+| B-021 | P1 ✅ | rules/srd: port and verify tables (backgrounds, birthsigns, coats, details, weapons/armour/gear, weather, seasonal events, spells list, hexcrawl, settlements) with `source` metadata | S | B-020 |
 | B-022 | P1 ✅ | rules: mouse creation (attributes, swap, HP/pips, background, weak-mouse bonus, gear, details) | M | B-021 |
 | B-023 | P1 ✅ | rules: inventory document, layouts (mouse 10 slots, hireling 6), add/move/remove, overflow, encumbrance, pip purse, grit, property tests | M | B-020 |
 | B-024 | P1 ✅ | rules: saves (adv/dis), luck, damage cascade (HP→STR→save→Injured/incapacitated), death/zero-attribute states, rests, usage marking helpers | S | B-023 |
-| B-025 | P1 | rules: XP thresholds, level-up procedure, grit capacity | S | B-024 |
+| B-025 | P1 ✅ | rules: XP thresholds, level-up procedure, grit capacity (`packages/rules/src/mouse/progression.ts`) | S | B-024 |
 | B-026 | P1 ✅ | Create-a-mouse wizard (roll/choose per step, instant mouse) + manual entry | M | B-022, B-008 |
 | B-027 | P1 ✅ | Character sheet + inventory (dnd-kit, Move-to, usage dots, conditions, grit) + commands + live updates | L | B-023, B-024, B-010 |
 | B-028 | P1 ✅ | GM Table dashboard (party cards, apply damage/condition, tend incapacitated) | M | B-027 |
@@ -191,6 +191,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-068 | P2 ✅ | Location maps for adventure sites: an uploaded map, room pins revealed one by one, mice moved by their players, a view on the shared screen — [docs/design/tabletop.md](../design/tabletop.md) | M | B-054, B-066 |
 | B-069 | P2 ✅ | Fog of war and pings on location maps (players get only a fogged copy of the picture, rendered by the GM's browser) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-068 |
 | B-070 | P2 ✅ | Travel animation: the party token walks between hexes and revealed hexes fade in (reduced motion respected) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-057 |
+| B-071 | P2 ✅ | Optional S3-compatible object storage for images (R2), with tombstones for safe deletes ([ADR 0016](../adr/0016-object-storage.md)) | S | B-053 |
 | B-080 | P3 | Warbands (scale flag, battle rules, upkeep) | M | B-051 |
 | B-081 | P3 | Constructions calculator | S | — |
 | B-082 | P3 | Offline read-only PWA for sheets | M | B-027 |
