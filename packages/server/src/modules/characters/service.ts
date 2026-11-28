@@ -24,6 +24,7 @@ import {
   markUsage as rulesMarkUsage,
   moveEntry as rulesMoveEntry,
   removeEntry as rulesRemoveEntry,
+  giveEntry as rulesGiveEntry,
   resolveStrSave as rulesResolveStrSave,
   shortRest,
   validateInventory,
@@ -406,6 +407,83 @@ export async function addInventoryEntry(
     };
   });
   return sheet;
+}
+
+/**
+ * INV-GIVE-1: hand an item to another character of the campaign. The giver's player or a GM may do it; the
+ * receiver must be a sheet the member can see (players never reach creature sheets).
+ */
+export async function giveInventoryEntry(
+  ctx: AuthedCtx,
+  input: Ref & { entryId: string; toCharacterId: string },
+): Promise<CharacterSheetDto> {
+  if (input.toCharacterId === input.characterId)
+    fail('RULE_VIOLATION', { rule: 'SAME_CHARACTER', details: {} });
+  const now = ctx.now();
+  const result = await ctx.db.transaction(async (tx) => {
+    const member = await requireMember(ctx, tx, input.campaignId);
+    const locked = new Map<string, repo.CharacterRow>();
+    // A fixed lock order, so two crossing gifts can't deadlock.
+    for (const id of [input.characterId, input.toCharacterId].sort())
+      locked.set(id, (await repo.lockCharacter(tx, input.campaignId, id)) ?? fail('NOT_FOUND'));
+    const from = locked.get(input.characterId)!;
+    const to = locked.get(input.toCharacterId)!;
+    if (!canCharacter.view(member, from) || !canCharacter.view(member, to)) fail('NOT_FOUND');
+    if (!canCharacter.edit(member, from)) fail('FORBIDDEN');
+    const fromState = repo.rowToState(from);
+    const toState = repo.rowToState(to);
+    const moved = unwrapRule(
+      rulesGiveEntry(
+        fromState.inventory,
+        toState.inventory,
+        input.entryId,
+        { layout: layoutFor(to.kind), level: toState.level },
+        newId,
+      ),
+    );
+    const nextFrom = { ...fromState, inventory: moved.from };
+    const nextTo = { ...toState, inventory: moved.to };
+    assertValidInventory(nextFrom, layoutFor(from.kind));
+    assertValidInventory(nextTo, layoutFor(to.kind));
+    const savedFrom = await repo.updateCharacter(tx, from.id, {
+      ...repo.stateToColumns(nextFrom),
+      version: from.version + 1,
+      updatedAt: now,
+    });
+    const savedTo = await repo.updateCharacter(tx, to.id, {
+      ...repo.stateToColumns(nextTo),
+      version: to.version + 1,
+      updatedAt: now,
+    });
+    const hidden = from.kind === 'npc' || to.kind === 'npc';
+    const logId = await appendLog(tx, {
+      campaignId: input.campaignId,
+      actorUserId: ctx.userId,
+      type: 'inventory.given',
+      payload: {
+        characterId: from.id,
+        toName: to.name,
+        item: moved.entry.kind === 'item' ? moved.entry.name : '',
+      },
+      visibility: hidden ? 'gm' : 'all',
+      at: now,
+    });
+    return { member, savedFrom, savedTo, logId, audience: hidden ? ('gm' as const) : ('all' as const) };
+  });
+  for (const row of [result.savedFrom, result.savedTo])
+    await notify(
+      ctx,
+      input.campaignId,
+      { type: 'character.updated', campaignId: input.campaignId, characterId: row.id, version: row.version },
+      row.kind === 'npc' ? 'gm' : 'all',
+    );
+  await notify(
+    ctx,
+    input.campaignId,
+    { type: 'log.appended', campaignId: input.campaignId, id: result.logId },
+    result.audience,
+  );
+  return sheetFor(ctx.db, result.savedFrom, result.member);
 }
 
 export async function moveInventoryEntry(ctx: AuthedCtx, input: Ref & { entryId: string; to: AnySlotId[] }) {

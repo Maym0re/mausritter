@@ -19,7 +19,24 @@ export function ShownCardDialog({ campaignId }: { campaignId: string }) {
   const pathname = usePathname();
   const campaign = useQuery(orpc.campaign.get.queryOptions({ input: { campaignId } }));
   const shown = useShownCard(campaignId);
-  const [closed, setClosed] = useState<string | null>(null);
+  // Remembered across page loads, so a card pops up once, not on every navigation while it is on the table.
+  const storageKey = `burrow-card-closed:${campaignId}`;
+  const [closed, setClosedState] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      return window.localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  });
+  const setClosed = (id: string) => {
+    setClosedState(id);
+    try {
+      window.localStorage.setItem(storageKey, id);
+    } catch {
+      // Private mode: it still stays closed until the next page load.
+    }
+  };
   const card = shown.data;
   const elsewhere = pathname.endsWith('/table') || pathname.endsWith('/present');
   const open = Boolean(card && campaign.data?.role === 'player' && !elsewhere && closed !== card.id);

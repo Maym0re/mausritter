@@ -404,6 +404,15 @@ test('(j) adventure sites: the GM generates a site on a hex, writes and rolls it
   await table.getByRole('button', { name: 'Roll d6 (hidden)' }).click();
   await expect(table.getByRole('status')).toContainText(/^[1-6]: Rat patrol [1-6]$/);
 
+  // Playtest PT-001: saving one room's notes keeps what is typed, unsaved, in another room.
+  await gm.getByLabel('Room 2 notes').fill('Half-written: a rope bridge');
+  await gm.getByLabel('Room 1 notes').fill('Collapsed entrance');
+  await gm.getByRole('article', { name: 'Room 1' }).getByRole('button', { name: 'Save notes' }).click();
+  await expect(
+    gm.getByRole('article', { name: 'Room 1' }).getByRole('button', { name: 'Save notes' }),
+  ).toHaveCount(0);
+  await expect(gm.getByLabel('Room 2 notes')).toHaveValue('Half-written: a rope bridge');
+  await gm.getByRole('article', { name: 'Room 2' }).getByRole('button', { name: 'Save notes' }).click();
   await gm.getByRole('button', { name: 'Add a room' }).click();
   await expect(gm.getByRole('article', { name: /^Room \d+$/ })).toHaveCount(4);
 
@@ -816,6 +825,10 @@ test('(w) encounter cards: the GM shows a card; it pops up for the player, sits 
   await expect(dialog).toContainText('Find shelter before dusk.');
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
+  // Playtest PT-002: a closed card must not pop up again on the next page load.
+  await player.reload();
+  await expect(player.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(dialog).toBeHidden();
   await expect(player.getByRole('article', { name: 'Shown to the table' })).toContainText(
     'Rain hammers the leaves.',
   );
@@ -927,4 +940,43 @@ test('(z) pip purse: the player records earnings and community spending; the led
   const log = await rpc<Array<{ title: string }>>(gm, 'play/log', { campaignId });
   expect(log.some((e) => e.title === 'Bramble gains 40p')).toBe(true);
   expect(log.some((e) => e.title === 'Bramble spends 20p on the community')).toBe(true);
+});
+
+test('(aa) playtest fixes: roll a weapon’s damage from the item, and hand an item to another character', async () => {
+  await player.goto(`/c/${campaignId}/m/${characterId}`);
+  const add = player
+    .locator('form')
+    .filter({ has: player.getByRole('combobox', { name: 'Add' }) })
+    .first();
+  await add.getByLabel('Type').selectOption({ label: 'Light weapon' });
+  await add.getByLabel('Name').fill('Bee-sting dagger');
+  await add.getByRole('button', { name: 'Add', exact: true }).click();
+
+  // PT-008: attacks always hit; the weapon's die is rolled from the item and the result shown right there.
+  await player
+    .getByRole('button', { name: /^Bee-sting dagger/ })
+    .first()
+    .click();
+  const panel = player.getByRole('dialog', { name: 'Bee-sting dagger' });
+  await expect(panel.getByText('Attacks always hit in Mausritter')).toBeVisible();
+  await panel.getByRole('button', { name: 'Roll d6' }).click();
+  await expect(panel.getByRole('status')).toHaveText(/^[1-6]$/);
+  const log = await rpc<Array<{ title: string }>>(gm, 'play/log', { campaignId });
+  expect(log.some((e) => e.title.includes('Bramble: Bee-sting dagger'))).toBe(true);
+
+  // PT-004: hand it to the torchbearer hired in (g); it leaves Bramble's sheet.
+  await panel.getByLabel('Give to').selectOption({ label: 'Torchbearer' });
+  await panel.getByRole('button', { name: 'Give', exact: true }).click();
+  await expect(player.getByRole('button', { name: /^Bee-sting dagger/ })).toHaveCount(0);
+  const party = await rpc<Array<{ id: string; name: string }>>(player, 'character/list', { campaignId });
+  const torchbearer = party.find((c) => c.name === 'Torchbearer')!;
+  const sheet = await rpc<{ state: { inventory: { entries: Array<{ name?: string }> } } }>(
+    player,
+    'character/get',
+    {
+      campaignId,
+      characterId: torchbearer.id,
+    },
+  );
+  expect(sheet.state.inventory.entries.some((e) => e.name === 'Bee-sting dagger')).toBe(true);
 });

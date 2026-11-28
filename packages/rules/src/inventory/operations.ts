@@ -22,6 +22,7 @@ import {
  * INV-USE-1   0 ≤ usage ≤ maxUsage; depleted when usage = maxUsage
  * INV-ENC-1   encumbered when entries (+ pip slots) need more slots than the layout has
  * INV-PIP-1   pips need one slot per 250 beyond the first 250 (SRD "Pip purse")
+ * INV-GIVE-1  an item can be handed to another character, keeping its usage; conditions can't (app convention)
  */
 
 export type InventoryContext = { readonly layout: SlotLayout; readonly level: number };
@@ -37,7 +38,8 @@ export type InventoryError =
   | { code: 'INVALID_PAIR'; slots: readonly AnySlotId[] }
   | { code: 'GRIT_ONLY_FOR_CONDITIONS'; entryId: string }
   | { code: 'GRIT_SLOT_UNAVAILABLE'; slot: GritSlotId; capacity: number }
-  | { code: 'USAGE_OUT_OF_RANGE'; entryId: string };
+  | { code: 'USAGE_OUT_OF_RANGE'; entryId: string }
+  | { code: 'CONDITION_NOT_GIVEABLE'; entryId: string };
 
 export function occupantOf(doc: InventoryDocument, slot: AnySlotId): InventoryEntry | undefined {
   return doc.entries.find((e) => (e.slots as readonly string[]).includes(slot));
@@ -184,6 +186,34 @@ export function removeEntry(
 ): Result<InventoryDocument, InventoryError> {
   if (!doc.entries.some((e) => e.id === entryId)) return err({ code: 'ENTRY_NOT_FOUND', entryId });
   return ok({ ...doc, entries: doc.entries.filter((e) => e.id !== entryId) });
+}
+
+/**
+ * INV-GIVE-1 (app convention; the SRD is silent): hand an item to another character. It keeps its usage dots and
+ * notes, and lands in the receiver's first free slot (pack first), or is carried without a slot when nothing is
+ * free (the receiver is encumbered, INV-ENC-1). Conditions belong to the mouse and can't be handed over.
+ */
+export function giveEntry(
+  from: InventoryDocument,
+  to: InventoryDocument,
+  entryId: string,
+  toCtx: InventoryContext,
+  newId: () => string,
+): Result<{ from: InventoryDocument; to: InventoryDocument; entry: InventoryEntry }, InventoryError> {
+  const entry = from.entries.find((e) => e.id === entryId);
+  if (!entry) return err({ code: 'ENTRY_NOT_FOUND', entryId });
+  if (entry.kind !== 'item') return err({ code: 'CONDITION_NOT_GIVEABLE', entryId });
+  const moved: InventoryEntry = {
+    ...entry,
+    id: to.entries.some((e) => e.id === entry.id) ? newId() : entry.id,
+    slots: [],
+  };
+  const added = addEntry(to, moved, toCtx);
+  if (!added.ok) return added;
+  const removed = removeEntry(from, entryId);
+  if (!removed.ok) return removed;
+  const placed = added.value.entries.find((e) => e.id === moved.id)!;
+  return ok({ from: removed.value, to: added.value, entry: placed });
 }
 
 /** Mark (positive) or clear (negative) usage dots, clamped to [0, maxUsage]. Rule INV-USE-1. */

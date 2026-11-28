@@ -1,5 +1,6 @@
 'use client';
 
+import { useDraft } from '@/shared/use-draft';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -414,19 +415,14 @@ function FactionCard({
           onCompleted={(name) => setCompletedGoal(name)}
         />
 
-        <NotesForm
-          key={faction.version}
-          faction={faction}
-          busy={update.isPending}
-          onSave={(notes) => save({ notes })}
-        />
+        <NotesForm faction={faction} busy={update.isPending} onSave={(notes) => save({ notes })} />
         <ErrorText>{error ? factionError(t, error) : null}</ErrorText>
       </article>
     </Card>
   );
 }
 
-/** Keyed by version, so a change saved elsewhere replaces the draft. */
+/** A draft that keeps unsaved typing when the faction changes underneath (PT-003). */
 function NotesForm({
   faction,
   busy,
@@ -436,7 +432,9 @@ function NotesForm({
   busy: boolean;
   onSave: (notes: string) => void;
 }) {
-  const [notes, setNotes] = useState(faction.notes);
+  const { draft, set } = useDraft({ notes: faction.notes });
+  const notes = draft.notes;
+  const setNotes = (value: string) => set({ notes: value });
   const t = useT(tools);
   return (
     <form

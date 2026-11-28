@@ -77,6 +77,12 @@ type Props = {
   onUsage: (entryId: string, delta: number) => void;
   onRemove: (entryId: string) => void;
   onRejected: (message: string) => void;
+  /** Other characters an item can be handed to (INV-GIVE-1). */
+  giveTargets?: ReadonlyArray<{ id: string; name: string }>;
+  onGive?: (entryId: string, toCharacterId: string) => void;
+  /** Roll a weapon's damage die into the campaign log; the latest result is shown in the item panel. */
+  onRollDamage?: (itemName: string, die: string) => void;
+  lastRoll?: string | null;
 };
 
 export function InventoryGrid({
@@ -88,6 +94,10 @@ export function InventoryGrid({
   onUsage,
   onRemove,
   onRejected,
+  giveTargets = [],
+  onGive,
+  onRollDamage,
+  lastRoll = null,
 }: Props) {
   const t = useT(sheet);
   const tg = useT(game);
@@ -190,6 +200,17 @@ export function InventoryGrid({
             setSelected(null);
           }}
           onUsage={(d) => onUsage(selectedEntry.id, d)}
+          giveTargets={giveTargets}
+          onGive={
+            onGive
+              ? (to) => {
+                  onGive(selectedEntry.id, to);
+                  setSelected(null);
+                }
+              : undefined
+          }
+          onRollDamage={onRollDamage}
+          lastRoll={lastRoll}
           onRemove={() => {
             if (confirm(t('removeConfirm', { entry: entryLabel(selectedEntry, tg) }))) {
               onRemove(selectedEntry.id);
@@ -199,6 +220,40 @@ export function InventoryGrid({
         />
       ) : null}
     </DndContext>
+  );
+}
+
+/** INV-GIVE-1: hand the item to another character. */
+function GiveTo({
+  targets,
+  onGive,
+}: {
+  targets: ReadonlyArray<{ id: string; name: string }>;
+  onGive: (toCharacterId: string) => void;
+}) {
+  const t = useT(sheet);
+  const [to, setTo] = useState('');
+  return (
+    <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-rule pt-2">
+      <label className="text-xs text-ink-muted">
+        {t('giveTo')}
+        <select
+          className="mt-1 block rounded-[var(--radius-card)] border border-rule bg-paper px-2 py-1 text-sm text-ink"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+        >
+          <option value="">{t('choose')}</option>
+          {targets.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button variant="secondary" className="px-2 py-1 text-xs" disabled={!to} onClick={() => onGive(to)}>
+        {t('give')}
+      </Button>
+    </div>
   );
 }
 
@@ -423,6 +478,10 @@ function EntryActions({
   onMove,
   onUsage,
   onRemove,
+  giveTargets,
+  onGive,
+  onRollDamage,
+  lastRoll,
 }: {
   entry: InventoryEntry;
   placements: AnySlotId[][];
@@ -431,6 +490,10 @@ function EntryActions({
   onMove: (to: AnySlotId[]) => void;
   onUsage: (delta: number) => void;
   onRemove: () => void;
+  giveTargets: ReadonlyArray<{ id: string; name: string }>;
+  onGive?: (toCharacterId: string) => void;
+  onRollDamage?: (itemName: string, die: string) => void;
+  lastRoll: string | null;
 }) {
   const t = useT(sheet);
   const tc = useT(common);
@@ -457,9 +520,7 @@ function EntryActions({
           ) : (
             <Badge tone="warn">{t('conditionLower')}</Badge>
           )}
-          {entry.kind === 'item' && entry.notes ? (
-            <p className="mt-1 text-xs text-ink-muted">{entry.notes}</p>
-          ) : null}
+          {entry.notes ? <p className="mt-1 text-xs text-ink-muted">{entry.notes}</p> : null}
         </div>
         <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onClose}>
           {t('close')}
@@ -511,6 +572,33 @@ function EntryActions({
             {entry.kind === 'condition' ? t('clearCondition') : tc('remove')}
           </Button>
         </div>
+      ) : null}
+      {canEdit && entry.kind === 'item' && entry.damage && onRollDamage ? (
+        <div className="mt-3 border-t border-rule pt-2">
+          <p className="text-xs text-ink-muted">{t('attackHint')}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {entry.damage.split('/').map((die, i) => (
+              <Button
+                key={die + i}
+                variant="secondary"
+                className="px-2 py-1 text-xs"
+                onClick={() => onRollDamage(entry.name, die)}
+              >
+                {entry.damage!.includes('/')
+                  ? t(i === 0 ? 'rollDamageOnePaw' : 'rollDamageBothPaws', { die })
+                  : t('rollDamage', { die })}
+              </Button>
+            ))}
+            {lastRoll ? (
+              <span role="status" className="text-sm font-semibold">
+                {lastRoll}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {canEdit && entry.kind === 'item' && onGive && giveTargets.length ? (
+        <GiveTo targets={giveTargets} onGive={onGive} />
       ) : null}
     </div>
   );

@@ -151,6 +151,7 @@ export const NewConditionSchema = z.strictObject({
   kind: z.literal('condition'),
   conditionKey: z.enum(CONDITION_KEYS),
   label: z.string().trim().min(1).max(40).optional(),
+  notes: z.string().trim().max(300).optional(),
 });
 export const AddEntryInput = z.strictObject({
   ...Ref,
@@ -163,6 +164,12 @@ export const MoveEntryInput = z.strictObject({
   to: z.array(AnySlotIdSchema).max(2),
 });
 export const RemoveEntryInput = z.strictObject({ ...Ref, entryId: z.string().min(1).max(40) });
+/** INV-GIVE-1: hand an item to another character of the campaign. */
+export const GiveEntryInput = z.strictObject({
+  ...Ref,
+  entryId: z.string().min(1).max(40),
+  toCharacterId: CharacterIdSchema,
+});
 export const MarkUsageInput = z.strictObject({
   ...Ref,
   entryId: z.string().min(1).max(40),
@@ -308,6 +315,7 @@ export const characterContract = {
   addEntry: oc.errors(writeErrors).input(AddEntryInput).output(CharacterSheetDto),
   moveEntry: oc.errors(writeErrors).input(MoveEntryInput).output(CharacterSheetDto),
   removeEntry: oc.errors(writeErrors).input(RemoveEntryInput).output(CharacterSheetDto),
+  giveEntry: oc.errors(writeErrors).input(GiveEntryInput).output(CharacterSheetDto),
   markUsage: oc.errors(writeErrors).input(MarkUsageInput).output(CharacterSheetDto),
   castSpell: oc.errors(writeErrors).input(CastSpellInput).output(CastResultDto),
   resolveMiscast: oc.errors(writeErrors).input(ResolveMiscastInput).output(CharacterSheetDto),

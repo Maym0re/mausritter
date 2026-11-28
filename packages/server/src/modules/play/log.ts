@@ -28,6 +28,7 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'hireling.recruited': 'character',
   'hireling.wages': 'character',
   'hireling.share': 'character',
+  'inventory.given': 'character',
   'pips.earned': 'character',
   'pips.spent': 'character',
   'pips.given': 'character',
@@ -174,14 +175,18 @@ export function describe(
         tone: 'bad',
       };
     }
-    case 'character.creature':
+    case 'character.creature': {
+      const name = str(p.name) ?? t('aCreature');
+      const kind = str(p.kind) ?? t('creatureKind');
+      // A made-up creature is usually named after its kind: "Cursed bee", not "Cursed bee (Cursed bee)" (PT-009).
       return {
         ...base,
-        title: t('creatureEnters', {
-          name: str(p.name) ?? t('aCreature'),
-          kind: str(p.kind) ?? t('creatureKind'),
-        }),
+        title:
+          name.toLowerCase() === kind.toLowerCase()
+            ? t('creatureEntersNamed', { name })
+            : t('creatureEnters', { name, kind }),
       };
+    }
     case 'character.str-save':
       return {
         ...base,
@@ -277,6 +282,11 @@ export function describe(
         title: t('shareTitle', { who, name: str(p.hirelingName) ?? t('aHireling'), paid: num(p.paid) ?? 0 }),
         detail: num(p.xp) ? t('shareXp', { xp: num(p.xp)! }) : t('shareNoXp'),
         tone: 'good',
+      };
+    case 'inventory.given':
+      return {
+        ...base,
+        title: t('itemGiven', { who, name: str(p.toName) ?? t('aCharacter'), item: str(p.item) ?? '' }),
       };
     case 'pips.earned':
     case 'pips.spent':

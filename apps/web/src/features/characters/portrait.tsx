@@ -85,7 +85,7 @@ export function Portrait({
 
   const busy = working || upload.isPending || remove.isPending;
   return (
-    <figure className="w-36 shrink-0 space-y-2 sm:w-40">
+    <figure className="w-24 shrink-0 space-y-2 sm:w-40">
       <div
         className={`relative aspect-[4/5] overflow-hidden border border-rule-strong/70 bg-paper-sunken ${busy ? 'opacity-60' : ''}`}
       >

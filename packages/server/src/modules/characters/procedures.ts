@@ -38,6 +38,9 @@ export const characterProcedures = {
   moveEntry: authed.character.moveEntry.handler(({ context, input, errors }) =>
     run(errors, () => service.moveInventoryEntry(asAuthed(context), input)),
   ),
+  giveEntry: authed.character.giveEntry.handler(({ context, input, errors }) =>
+    run(errors, () => service.giveInventoryEntry(asAuthed(context), input)),
+  ),
   removeEntry: authed.character.removeEntry.handler(({ context, input, errors }) =>
     run(errors, () => service.removeInventoryEntry(asAuthed(context), input)),
   ),

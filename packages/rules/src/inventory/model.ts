@@ -120,6 +120,8 @@ export const ConditionEntrySchema = z.strictObject({
   kind: z.literal('condition'),
   conditionKey: z.enum(CONDITION_KEYS),
   label: z.string().trim().min(1).max(40).optional(),
+  /** What a custom condition does and how to clear it (e.g. an adventure's curse). */
+  notes: z.string().trim().max(300).optional(),
   slots: z.array(AnySlotIdSchema).max(1),
 });
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDraft } from '@/shared/use-draft';
 import { LocationCard } from './location-card';
 import { ShowCardButton } from '@/features/cards/show-card-button';
 import type { CardSourceInput } from '@mausritter/contracts';
@@ -123,7 +124,6 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
           <p className="mt-2 text-xs text-ink-muted">{t('factionsHint')}</p>
         </Card>
         <EncounterTable
-          key={`enc:${s.version}`}
           campaignId={campaignId}
           site={s}
           onSave={(encounters) => update.mutate({ ...ref, expectedVersion: s.version, encounters })}
@@ -140,7 +140,7 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
         </div>
         {doc.rooms.map((room, index) => (
           <RoomCard
-            key={`${index}:${s.version}`}
+            key={index}
             index={index}
             room={room}
             showSource={{ kind: 'room', siteId, room: index }}
@@ -181,9 +181,12 @@ function EncounterTable({
   onSave: (e: string[]) => void;
 }) {
   const t = useT(sitesMessages);
-  const [rows, setRows] = useState(site.document.encounters);
+  // A draft that keeps unsaved rows when the site changes underneath (PT-001).
+  const encounters = site.document.encounters;
+  const { draft, set, dirty } = useDraft(Object.fromEntries(encounters.map((e, i) => [String(i), e])));
+  const rows = encounters.map((_, i) => draft[String(i)] as string);
+  const setRows = (next: string[]) => set(Object.fromEntries(next.map((e, i) => [String(i), e])));
   const roll = useMutation(orpc.sites.rollEncounter.mutationOptions());
-  const dirty = rows.some((r, i) => r !== site.document.encounters[i]);
   return (
     <Card>
       <h2 className="font-heading text-xl">{t('encounters')}</h2>
@@ -273,7 +276,10 @@ function RoomCard({
 }) {
   const t = useT(sitesMessages);
   const tc = useT(common);
-  const [notes, setNotes] = useState(room.notes);
+  // Keeps unsaved notes when another room (or anyone) saves the site (PT-001).
+  const { draft, set } = useDraft({ notes: room.notes });
+  const notes = draft.notes;
+  const setNotes = (value: string) => set({ notes: value });
   const [questions, setQuestions] = useState<boolean[]>([false, false, false, false]);
   return (
     <Card>

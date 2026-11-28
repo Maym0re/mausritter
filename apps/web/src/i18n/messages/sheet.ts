@@ -84,6 +84,8 @@ export const sheet = defineMessages(
     type: 'Type',
     name: 'Name',
     customConditionPlaceholder: 'Phobia (spiders)',
+    conditionNotes: 'What it does',
+    conditionNotesPlaceholder: 'Effect, and how to clear it',
     addHint:
       'New things go to the first free slot (pack first). If nothing is free they are carried without a slot.',
 
@@ -131,6 +133,12 @@ export const sheet = defineMessages(
     moveTo: 'Move to',
     choose: 'Choose…',
     markUsage: 'Mark usage',
+    attackHint: 'Attacks always hit in Mausritter: roll the weapon’s die for damage.',
+    rollDamage: 'Roll {die}',
+    rollDamageOnePaw: 'Roll {die} (one paw)',
+    rollDamageBothPaws: 'Roll {die} (both paws)',
+    giveTo: 'Give to',
+    give: 'Give',
     clearDot: 'Clear a dot',
     clearCondition: 'Clear condition',
     'category.weapon': 'Weapon',
@@ -145,6 +153,9 @@ export const sheet = defineMessages(
 
     // Save prompt
     saveAria: '{attr} save',
+    failedSaveAdd: 'Failed: add a condition?',
+    addCondition: 'Add condition',
+    conditionAdded: '{name} added.',
     makeSave: 'Make a {attr} save (d20 ≤ {score}{disadvantage}).',
     withDisadvantage: ', with Disadvantage',
     rolled: 'Rolled {rolls} →',
@@ -240,6 +251,8 @@ export const sheet = defineMessages(
       type: 'Тип',
       name: 'Название',
       customConditionPlaceholder: 'Фобия (пауки)',
+      conditionNotes: 'Что делает',
+      conditionNotesPlaceholder: 'Эффект и как от него избавиться',
       addHint:
         'Новое кладётся в первую свободную ячейку (сначала в мешок). Если свободных нет — несётся без ячейки.',
 
@@ -284,6 +297,12 @@ export const sheet = defineMessages(
       moveTo: 'Переместить',
       choose: 'Выберите…',
       markUsage: 'Отметить применение',
+      attackHint: 'В Mausritter атаки всегда попадают: бросьте кубик урона оружия.',
+      rollDamage: 'Бросить {die}',
+      rollDamageOnePaw: 'Бросить {die} (одной лапой)',
+      rollDamageBothPaws: 'Бросить {die} (двумя лапами)',
+      giveTo: 'Отдать',
+      give: 'Отдать',
       clearDot: 'Стереть точку',
       clearCondition: 'Снять состояние',
       'category.weapon': 'Оружие',
@@ -297,6 +316,9 @@ export const sheet = defineMessages(
       'category.other': 'Прочее',
 
       saveAria: 'Спасбросок {attr}',
+      failedSaveAdd: 'Провал: добавить состояние?',
+      addCondition: 'Добавить состояние',
+      conditionAdded: 'Добавлено: {name}.',
       makeSave: 'Сделайте спасбросок {attr} (d20 ≤ {score}{disadvantage}).',
       withDisadvantage: ', с помехой',
       rolled: 'Выпало {rolls} →',

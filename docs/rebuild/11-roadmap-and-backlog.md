@@ -192,6 +192,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-069 | P2 ✅ | Fog of war and pings on location maps (players get only a fogged copy of the picture, rendered by the GM's browser) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-068 |
 | B-070 | P2 ✅ | Travel animation: the party token walks between hexes and revealed hexes fade in (reduced motion respected) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-057 |
 | B-071 | P2 ✅ | Optional S3-compatible object storage for images (R2), with tombstones for safe deletes ([ADR 0016](../adr/0016-object-storage.md)) | S | B-053 |
+| B-072 | P2 ✅ | Multi-session campaign playtest: 4 personas, real UI, findings fixed (PT-001…PT-013); remaining items in [docs/playtest/assessment.md](../playtest/assessment.md#prioritized-backlog-after-the-playtest) | M | — |
 | B-080 | P3 | Warbands (scale flag, battle rules, upkeep) | M | B-051 |
 | B-081 | P3 | Constructions calculator | S | — |
 | B-082 | P3 | Offline read-only PWA for sheets | M | B-027 |

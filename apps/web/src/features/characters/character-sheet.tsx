@@ -113,6 +113,9 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
   );
   const usage = useMutation(orpc.character.markUsage.mutationOptions(common));
   const remove = useMutation(orpc.character.removeEntry.mutationOptions(common));
+  const give = useMutation(orpc.character.giveEntry.mutationOptions(common));
+  const damageRoll = useMutation(orpc.play.roll.mutationOptions({ onError }));
+  const others = useQuery(orpc.character.list.queryOptions({ input: { campaignId } }));
   const add = useMutation(orpc.character.addEntry.mutationOptions(common));
   const damage = useMutation(
     orpc.character.applyDamage.mutationOptions({
@@ -284,6 +287,18 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
             onUsage={(entryId, delta) => delta !== 0 && usage.mutate({ ...ref, entryId, delta })}
             onRemove={(entryId) => remove.mutate({ ...ref, entryId })}
             onRejected={setMessage}
+            giveTargets={(others.data ?? [])
+              .filter((c) => c.id !== characterId)
+              .map((c) => ({ id: c.id, name: c.name }))}
+            onGive={(entryId, toCharacterId) => give.mutate({ ...ref, entryId, toCharacterId })}
+            onRollDamage={(itemName, die) =>
+              damageRoll.mutate({
+                campaignId,
+                notation: die,
+                label: `${sheet.name}: ${itemName}`.slice(0, 60),
+              })
+            }
+            lastRoll={damageRoll.data ? `${damageRoll.data.result ?? ''}` : null}
           />
           {canEdit ? (
             <AddEntry busy={add.isPending} onAdd={(entry, slots) => add.mutate({ ...ref, entry, slots })} />
@@ -504,6 +519,7 @@ function Scores({
                 <Button
                   variant="secondary"
                   className="w-full px-1 py-1 text-xs"
+                  aria-label={t('saveAria', { attr: tg(a) })}
                   busy={saveRoll.isPending && saveRoll.variables?.attribute === a}
                   onClick={() =>
                     saveRoll.mutate({
@@ -554,10 +570,69 @@ function Scores({
           {saveRoll.data.title}: {saveRoll.data.detail}
         </p>
       ) : null}
+      {saveRoll.data && !saveRoll.data.success && sheet.canEdit ? (
+        <FailedSaveCondition key={saveRoll.data.id} sheet={sheet} onSaved={onSaved} onError={onError} />
+      ) : null}
       <p className="mt-2 text-xs text-ink-muted">
         {t('savesHint')} {sheet.canEdit ? t('inlineHint') : null}
       </p>
     </section>
+  );
+}
+
+/**
+ * After a failed save, the condition it usually brings is one click away (PT-007): poor weather → Exhausted, a
+ * skunk's musk → Frightened. The GM decides which; nothing is added automatically.
+ */
+function FailedSaveCondition({
+  sheet,
+  onSaved,
+  onError,
+}: {
+  sheet: CharacterSheetDto;
+  onSaved: (s: CharacterSheetDto) => void;
+  onError: (e: unknown) => void;
+}) {
+  const t = useT(sheetMessages);
+  const tg = useT(game);
+  const [key, setKey] = useState<(typeof CONDITION_KEYS)[number]>('exhausted');
+  const add = useMutation(orpc.character.addEntry.mutationOptions({ onSuccess: onSaved, onError }));
+  if (add.isSuccess)
+    return (
+      <p className="mt-1 text-xs text-ink-muted">{t('conditionAdded', { name: tg(`condition.${key}`) })}</p>
+    );
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+      <label className="flex items-center gap-2">
+        {t('failedSaveAdd')}
+        <select
+          className="rounded-[var(--radius-card)] border border-rule bg-paper-raised px-2 py-1 text-sm"
+          value={key}
+          onChange={(e) => setKey(e.target.value as (typeof CONDITION_KEYS)[number])}
+        >
+          {CONDITION_KEYS.filter((c) => c !== 'custom').map((c) => (
+            <option key={c} value={c}>
+              {tg(`condition.${c}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button
+        variant="secondary"
+        className="px-2 py-1 text-xs"
+        busy={add.isPending}
+        onClick={() =>
+          add.mutate({
+            campaignId: sheet.campaignId,
+            characterId: sheet.id,
+            entry: { kind: 'condition', conditionKey: key },
+            slots: [],
+          })
+        }
+      >
+        {t('addCondition')}
+      </Button>
+    </div>
   );
 }
 
@@ -752,6 +827,7 @@ function AddEntry({ busy, onAdd }: { busy: boolean; onAdd: (entry: NewEntry, slo
   const [template, setTemplate] = useState<ItemTemplateKey>('gear.generic');
   const [name, setName] = useState('');
   const [condition, setCondition] = useState<(typeof CONDITION_KEYS)[number]>('exhausted');
+  const [conditionNotes, setConditionNotes] = useState('');
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -761,9 +837,11 @@ function AddEntry({ busy, onAdd }: { busy: boolean; onAdd: (entry: NewEntry, slo
           kind: 'condition',
           conditionKey: condition,
           ...(condition === 'custom' && name.trim() ? { label: name.trim() } : {}),
+          ...(condition === 'custom' && conditionNotes.trim() ? { notes: conditionNotes.trim() } : {}),
         },
         [],
       );
+      setConditionNotes('');
     } else {
       const { id: _id, slots: _slots, usage: _usage, ...item } = itemFromTemplate(template, 'new', name);
       onAdd(item, []);
@@ -824,6 +902,18 @@ function AddEntry({ busy, onAdd }: { busy: boolean; onAdd: (entry: NewEntry, slo
             maxLength={kind === 'item' ? 60 : 40}
             placeholder={kind === 'item' ? ITEM_TEMPLATES[template].name : t('customConditionPlaceholder')}
             className="mt-1 w-44"
+          />
+        </label>
+      ) : null}
+      {kind === 'condition' && condition === 'custom' ? (
+        <label className="text-xs text-ink-muted">
+          {t('conditionNotes')}
+          <Input
+            value={conditionNotes}
+            onChange={(e) => setConditionNotes(e.target.value)}
+            maxLength={300}
+            placeholder={t('conditionNotesPlaceholder')}
+            className="mt-1 w-64"
           />
         </label>
       ) : null}

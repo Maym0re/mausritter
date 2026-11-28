@@ -8,6 +8,7 @@ import {
   GRIT_SLOT_IDS,
   addEntry,
   encumbrance,
+  giveEntry,
   gritCapacity,
   levelForXp,
   markUsage,
@@ -216,5 +217,42 @@ describe('invariants under random operation sequences (property-based)', () => {
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe('giving items (INV-GIVE-1)', () => {
+  const doc = (...entries: Array<ItemEntry | ConditionEntry>): InventoryDocument => ({
+    schemaVersion: 1,
+    entries,
+  });
+  let n = 0;
+  const newId = () => `new-${++n}`;
+
+  it('INV-GIVE-1: an item moves with its usage and lands in the receiver’s first free slot', () => {
+    const torch = item('torch', { usage: 2, slots: ['pack1'] });
+    const r = unwrap(giveEntry(doc(torch), doc(), 'torch', ctx, newId));
+    expect(r.from.entries).toEqual([]);
+    expect(r.to.entries).toHaveLength(1);
+    expect(r.entry).toMatchObject({ id: 'torch', usage: 2 });
+    expect(r.entry.slots).toHaveLength(1);
+  });
+
+  it('INV-GIVE-1: a full receiver carries it without a slot (encumbered), and a clashing id is renamed', () => {
+    const full = doc(...MOUSE_LAYOUT.slots.map((s) => item(`f-${s}`, { slots: [s] })), item('torch'));
+    const r = unwrap(giveEntry(doc(item('torch', { slots: ['pack1'] })), full, 'torch', ctx, newId));
+    expect(r.entry.id).toMatch(/^new-/);
+    expect(r.entry.slots).toEqual([]);
+    expect(encumbrance(r.to, ctx).encumbered).toBe(true);
+  });
+
+  it('INV-GIVE-1: conditions stay with the mouse; unknown entries are refused', () => {
+    expect(giveEntry(doc(condition('c1')), doc(), 'c1', ctx, newId)).toEqual({
+      ok: false,
+      error: { code: 'CONDITION_NOT_GIVEABLE', entryId: 'c1' },
+    });
+    expect(giveEntry(doc(), doc(), 'nope', ctx, newId)).toMatchObject({
+      ok: false,
+      error: { code: 'ENTRY_NOT_FOUND' },
+    });
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDraft } from '@/shared/use-draft';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -364,7 +365,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
                 />
               ) : hex ? (
                 <Inspector
-                  key={`${hexKey(hex)}:${hex.version}`}
+                  key={hexKey(hex)}
                   campaignId={campaignId}
                   hex={hex}
                   settlement={data.settlements.find((s) => s.id === hex.settlementId) ?? null}
@@ -724,8 +725,13 @@ function Inspector({
     gmNotes: hex.gmNotes ?? '',
     difficult: hex.difficult,
   };
-  const [form, setForm] = useState(initial);
-  const [notes, setNotes] = useState(hex.playerNotes);
+  // Drafts keep what you are typing when the hex changes underneath (a player's notes, a reveal) (PT-001).
+  const hexDraft = useDraft(initial);
+  const form = hexDraft.draft as HexForm;
+  const setForm = (next: HexForm) => hexDraft.set(next);
+  const notesDraft = useDraft({ notes: hex.playerNotes });
+  const notes = notesDraft.draft.notes;
+  const setNotes = (value: string) => notesDraft.set({ notes: value });
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const save = useMapCommand(campaignId, () => {
