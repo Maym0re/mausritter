@@ -471,6 +471,42 @@ export const gameSession = pgTable(
   ],
 );
 
+// ---------- Presence and command receipts (docs/rebuild/08)
+
+/** Who is at the table: refreshed by a heartbeat; "online" means seen recently. Works across server instances. */
+export const presence = pgTable(
+  'presence',
+  {
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    location: text('location').notNull().default('campaign'),
+    lastSeenAt: ts('last_seen_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.campaignId, t.userId] })],
+);
+
+/**
+ * The result of a command sent with an `x-command-id`, so a retry after a lost response replays it instead of
+ * running the command twice. Kept for a day.
+ */
+export const commandReceipt = pgTable(
+  'command_receipt',
+  {
+    id: uuid('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    output: jsonb('output'),
+    createdAt: ts('created_at').notNull(),
+  },
+  (t) => [index('command_receipt_created_idx').on(t.createdAt)],
+);
+
 // ---------- Notes and handouts (docs/rules/notes.md)
 
 export const NOTE_VISIBILITIES = ['private', 'gm', 'members', 'party'] as const;
@@ -538,5 +574,7 @@ export const schema = {
   adventureSite,
   customTable,
   gameSession,
+  presence,
+  commandReceipt,
 };
 export type Schema = typeof schema;

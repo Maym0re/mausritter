@@ -10,6 +10,7 @@ import { sitesProcedures } from './modules/sites/procedures';
 import { tablesProcedures } from './modules/tables/procedures';
 import { generatorsProcedures } from './modules/generators/procedures';
 import { sessionsProcedures } from './modules/sessions/procedures';
+import { presenceProcedures } from './modules/presence/procedures';
 
 const meProcedures = {
   get: authed.me.get.handler(async ({ context, errors }) => {
@@ -35,6 +36,7 @@ export const router = pub.router({
   tables: tablesProcedures,
   generators: generatorsProcedures,
   sessions: sessionsProcedures,
+  presence: presenceProcedures,
 });
 
 export type Router = typeof router;

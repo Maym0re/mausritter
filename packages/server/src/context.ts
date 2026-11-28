@@ -9,6 +9,8 @@ export type Ctx = {
   readonly realtime: RealtimePublisher;
   /** Injected clock: services never call Date.now() directly, so tests control time. */
   readonly now: () => Date;
+  /** From the `x-command-id` header: lets a retried command replay its first result (see middleware/idempotency). */
+  readonly commandId?: string | null;
 };
 
 export type AuthedCtx = Ctx & { readonly userId: string };

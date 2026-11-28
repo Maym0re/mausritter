@@ -7,6 +7,7 @@ import { sitesContract } from './sites';
 import { tablesContract } from './tables';
 import { generatorsContract } from './generators';
 import { sessionsContract } from './sessions';
+import { presenceContract } from './presence';
 
 export * from './common';
 export * from './campaign';
@@ -20,6 +21,7 @@ export * from './sites';
 export * from './tables';
 export * from './generators';
 export * from './sessions';
+export * from './presence';
 export { ROOM_TYPES_LIST } from './sites-constants';
 export * from './events';
 
@@ -35,5 +37,6 @@ export const contract = {
   tables: tablesContract,
   generators: generatorsContract,
   sessions: sessionsContract,
+  presence: presenceContract,
 };
 export type Contract = typeof contract;
