@@ -49,7 +49,7 @@ All fonts are self-hosted by `next/font` (downloaded at build time, served from 
 
 ## The character sheet
 
-Arranged like the printed sheet: name, identity (background, birthsign, coat, physical detail) and portrait on top; one strip of scores (STR/DEX/WIL with a save button each, HP, pips, level with grit, XP); the inventory full width, with paws / body / pack blocks side by side and how quickly items come to hand under each. Play controls (harm and healing, spells, hirelings) and notes follow below. Drag and drop shows where the dragged item fits; clicking an item opens the same actions as a menu (keyboard and screen-reader friendly).
+Arranged like the printed sheet: name, identity (background, birthsign, coat, physical detail) and portrait on top; one strip of scores (STR/DEX/WIL with a save button each, HP, pips, level with grit, XP); the inventory full width, with paws / body / pack blocks side by side and how quickly items come to hand under each. Every number on the scores strip can be edited in place (click, type, Enter; Escape cancels). Play controls (harm and healing, spells, hirelings) and notes follow below. Drag and drop shows where the dragged item fits; clicking an item opens the same actions as a menu (keyboard and screen-reader friendly).
 
 ## Map labels
 

@@ -179,7 +179,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-056 | P2 ✅ | Quick generators: reaction, morale, NPC mouse, adventure seeds, treasure, magic swords, taverns | M | B-020 |
 | B-057 | P2 ✅ | Travel helper: path distance, difficult terrain, foraging, poor-weather STR saves | S | B-030, B-032 |
 | B-058 | P2 | OAuth sign-in (Discord, Google) | S | B-006 |
-| B-059 | P2 🟡 | i18n (e.g. Russian) with typed keys; SRD translations only where licence allows. **Stages 1–2 done** ([ADR 0014](../adr/0014-i18n.md)): infrastructure, language switch, the whole interface in Russian. Next: structured log/recap text and condition keys in DTOs, then SRD data (own CC BY translation or publisher permission) | M | — |
+| B-059 | P2 🟡 | i18n (e.g. Russian) with typed keys; SRD translations only where licence allows. **Stages 1–2 done** ([ADR 0014](../adr/0014-i18n.md)): infrastructure, language switch, the whole interface in Russian. Log entries and recaps are localized on the server from the reader's locale; condition keys are in DTOs. Next: SRD data (own CC BY translation or publisher permission) | M | — |
 | B-060 | P2 ✅ | Map export/import (JSON v1) + PNG export | S | B-032 |
 | B-061 | P2 ✅ | Presence + idempotent commands (`commandId`) | S | B-010 |
 | B-062 | P2 ✅ | Bestiary (SRD creatures) + quick NPC/creature sheets | M | B-027 |
