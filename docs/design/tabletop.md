@@ -37,16 +37,37 @@ A GM can open it on a TV or projector at a physical table, or share it in a vide
 - Keyboard and screen readers: the map's side panel lists where each mouse is. With a hex selected, it offers "Move {name} here" and "Send {name} back to the party".
 - Storage: a `map_token` row per split-off mouse (no row means "with the party"). It is deleted with the character or the map.
 
+## Implemented: encounter cards
+
+The GM puts one thing on the table at a time:
+
+- **A character sheet:** usually a creature, shown with its name and portrait.
+- **A bestiary creature:** its SRD stat block, attacks and wants.
+- **A note or handout:** its title and text.
+- **A site room:** its type and the SRD detail.
+- **The GM's own card:** a title and text.
+
+Any card can carry a line for the table ("It watches you from the rafters."). Showing a card replaces the one on the table.
+
+- **Where the GM shows a card from:** the "On the table" panel on the table screen, which covers every kind, or the "Show to the table" button on a character sheet, a note and each room of a site. The panel also takes the card away.
+- **Where the table sees it:**
+  - on the shared screen, large, over the map;
+  - on players' screens, as a dialog that pops up on any campaign page whenever a new card is shown;
+  - on the campaign page, so a player who closed the dialog can read it again.
+    The log records "Gemma shows the table: …"; taking a card away is not logged.
+- **A snapshot, not a link:** the card copies what the GM chose when it is shown. Players never get the source's GM notes, a room's notes, a creature sheet's stats, or later edits. A creature's portrait, which is otherwise GM prep, can be loaded by members only while its card is on the table.
+- **Permissions:** only GMs show and hide cards. A GM can show only what they can read, so another member's private note stays private, and only things from the same campaign. Members read the current card through `cards.shown`; `card.changed` tells screens to refetch it.
+- **Storage:** one `shown_card` row per campaign: content as JSON, the caption, and the portrait asset with `on delete set null`.
+
 ## Recommended next steps (in order of value per effort)
 
-| Idea                                                                                                                                                    | How it fits                                                                       | Effort |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------ |
-| **Encounter cards on the shared screen.** The GM "shows" a creature, site room or handout; it appears large on the shared screen and in players' views. | Reuses creatures, sites and notes; adds a "currently shown" pointer per campaign. | S–M    |
-| **Location maps for adventure sites.** An uploaded image per site, with room markers and mouse tokens; GM reveals rooms.                                | The same canvas and object model with an image background instead of hexes.       | M      |
-| **Subtle animation.** The party token walks along the route on travel; revealed hexes fade in.                                                          | Canvas-only, honours reduced motion.                                              | S      |
+| Idea                                                                                                                     | How it fits                                                                 | Effort |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ------ |
+| **Location maps for adventure sites.** An uploaded image per site, with room markers and mouse tokens; GM reveals rooms. | The same canvas and object model with an image background instead of hexes. | M      |
+| **Subtle animation.** The party token walks along the route on travel; revealed hexes fade in.                           | Canvas-only, honours reduced motion.                                        | S      |
 
 Not recommended: grids with measured movement, initiative trackers with turn timers, dynamic lighting, character sheets embedded in the canvas. Mausritter's rules don't need them, and they bring Roll20's complexity.
 
 ## Technical notes
 
-Pings showed the pattern for realtime events that carry data: one event type on the same SSE channel, validated on the client, with no state on the server. "Currently shown" can reuse it. Location maps can reuse the token model (a position per mouse) and the object model on an image background.
+Pings showed the pattern for realtime events that carry data: one event type on the same SSE channel, validated on the client, with no state on the server. Encounter cards ended up needing only a notification (`card.changed`) and a snapshot row. Location maps can reuse the token model (a position per mouse) and the object model on an image background.

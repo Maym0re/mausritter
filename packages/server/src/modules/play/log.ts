@@ -35,6 +35,7 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'session.started': 'table',
   'session.ended': 'table',
   'note.shared': 'table',
+  'card.shown': 'encounter',
   'site.encounter': 'encounter',
   'table.roll': 'roll',
   'faction.progress': 'roll',
@@ -293,6 +294,11 @@ export function describe(
       return {
         ...base,
         title: t('noteShared', { who: actorName ?? t('someone'), title: str(p.title) ?? '' }),
+      };
+    case 'card.shown':
+      return {
+        ...base,
+        title: t('cardShown', { who: actorName ?? t('someone'), title: str(p.title) ?? '' }),
       };
     case 'site.encounter':
       return {

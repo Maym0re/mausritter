@@ -16,7 +16,11 @@ type LinkInput = { type: 'hex'; q: number; r: number } | { type: 'settlement'; s
 
 type Loaded = { row: NoteRow; readers: string[]; access: NoteAccess };
 
-async function loadNotes(conn: Conn, campaignId: string, where?: { noteId?: string }): Promise<Loaded[]> {
+export async function loadNotes(
+  conn: Conn,
+  campaignId: string,
+  where?: { noteId?: string },
+): Promise<Loaded[]> {
   const rows = await conn
     .select()
     .from(note)

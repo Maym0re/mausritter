@@ -1,5 +1,6 @@
 'use client';
 
+import { CardPanel } from '@/features/cards/card-controls';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -126,6 +127,7 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
         ) : null}
       </div>
 
+      {!isGm ? <CardPanel campaignId={campaignId} isGm={false} /> : null}
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <Members campaignId={campaignId} isGm={isGm} />
         {isGm ? <Invites campaignId={campaignId} /> : <PartyCard campaignId={campaignId} />}

@@ -1,5 +1,6 @@
 'use client';
 
+import { ShowCardButton } from '@/features/cards/show-card-button';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -251,6 +252,9 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
               {sheet.derived.levelUpAvailable ? <Badge tone="ok">{t('levelUpAvailable')}</Badge> : null}
               <LiveStatus campaignId={campaignId} where="sheet" live={live} />
             </div>
+            {sheet.gmNotes !== null ? (
+              <ShowCardButton campaignId={campaignId} source={{ kind: 'creature', characterId: sheet.id }} />
+            ) : null}
           </div>
           <Portrait sheet={sheet} onSaved={apply} />
         </header>

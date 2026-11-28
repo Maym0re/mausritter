@@ -9,6 +9,7 @@ import { generatorsContract } from './generators';
 import { sessionsContract } from './sessions';
 import { presenceContract } from './presence';
 import { factionsContract } from './factions';
+import { cardsContract } from './cards';
 
 export * from './common';
 export * from './campaign';
@@ -24,6 +25,7 @@ export * from './generators';
 export * from './sessions';
 export * from './presence';
 export * from './factions';
+export * from './cards';
 export { ROOM_TYPES_LIST } from './sites-constants';
 export * from './events';
 
@@ -41,5 +43,6 @@ export const contract = {
   sessions: sessionsContract,
   presence: presenceContract,
   factions: factionsContract,
+  cards: cardsContract,
 };
 export type Contract = typeof contract;

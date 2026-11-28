@@ -801,3 +801,39 @@ test('(v) tabletop: a player splits their mouse off from the party and brings it
   await player.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(gm.getByText('Pip pinged the map')).toBeAttached();
 });
+
+test('(w) encounter cards: the GM shows a card; it pops up for the player, sits on the shared screen, and goes when hidden', async () => {
+  await player.goto(`/c/${campaignId}`);
+  await gm.goto(`/c/${campaignId}/table`);
+  await gm.getByLabel('Title', { exact: true }).fill('A storm rolls in');
+  await gm.getByLabel('Text', { exact: true }).fill('Rain hammers the leaves.');
+  await gm.getByLabel('A line for the table (optional)').fill('Find shelter before dusk.');
+  await gm.getByRole('button', { name: 'Show to the table' }).click();
+
+  // The player's screen pops it up live; after closing, it stays on the campaign page and in the log.
+  const dialog = player.getByRole('dialog', { name: 'The GM shows you' });
+  await expect(dialog).toContainText('A storm rolls in');
+  await expect(dialog).toContainText('Find shelter before dusk.');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(player.getByRole('article', { name: 'Shown to the table' })).toContainText(
+    'Rain hammers the leaves.',
+  );
+  await expect(player.getByText('Gemma shows the table: A storm rolls in')).toBeVisible();
+
+  // Any note the GM can read can be shown from its own page; a new card pops up again.
+  await gm.goto(`/c/${campaignId}/notes`);
+  await gm
+    .getByRole('article', { name: 'The old map' })
+    .getByRole('button', { name: 'Show to the table' })
+    .click();
+  await expect(dialog).toContainText('The old map');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  await gm.goto(`/c/${campaignId}/present`);
+  await expect(gm.getByRole('article', { name: 'Shown to the table' })).toContainText('The old map');
+
+  await gm.goto(`/c/${campaignId}/table`);
+  await gm.getByRole('button', { name: 'Take it off the table' }).click();
+  await expect(player.getByRole('article', { name: 'Shown to the table' })).toHaveCount(0);
+});

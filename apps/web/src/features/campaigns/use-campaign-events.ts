@@ -70,6 +70,9 @@ export function useCampaignEvents(campaignId: string, onDeleted?: () => void): {
         case 'map.updated':
           void queryClient.invalidateQueries({ queryKey: orpc.map.get.key(ref) });
           break;
+        case 'card.changed':
+          void queryClient.invalidateQueries({ queryKey: orpc.cards.shown.key(ref) });
+          break;
         case 'map.ping':
           emitPing(event);
           break;

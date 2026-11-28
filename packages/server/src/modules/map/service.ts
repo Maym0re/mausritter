@@ -40,6 +40,7 @@ import {
   user,
 } from '../../db/schema';
 import { portraitUrl } from '../characters/projections';
+import { isShownAsset } from '../cards/service';
 import { canCharacter } from '../characters/policy';
 import { sniffImage } from '../../assets/image';
 import { assetUsage, deleteAsset, getAsset, putAsset } from '../../assets/store';
@@ -702,7 +703,9 @@ export async function readMapAsset(ctx: AuthedCtx, campaignId: string, assetId: 
     .where(and(eq(character.campaignId, campaignId), eq(character.portraitAssetId, assetId)))
     .limit(1);
   if (portraitOf) {
-    if (!canCharacter.view(member, portraitOf)) fail('NOT_FOUND');
+    // A creature's portrait is GM prep, until the GM shows its card to the table.
+    if (!canCharacter.view(member, portraitOf) && !(await isShownAsset(ctx.db, campaignId, assetId)))
+      fail('NOT_FOUND');
   } else if (!can.editCampaign(member)) {
     const [map] = await ctx.db
       .select({ id: hexMap.id })

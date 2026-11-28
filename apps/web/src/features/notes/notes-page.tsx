@@ -1,5 +1,6 @@
 'use client';
 
+import { ShowCardButton } from '@/features/cards/show-card-button';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -150,7 +151,7 @@ export function NotesPage({ campaignId }: { campaignId: string }) {
               </li>
             ) : (
               <li key={n.id}>
-                <NoteCard campaignId={campaignId} note={n} onEdit={() => setEditing(n.id)} />
+                <NoteCard campaignId={campaignId} note={n} isGm={isGm} onEdit={() => setEditing(n.id)} />
               </li>
             ),
           )}
@@ -166,7 +167,17 @@ function visibilityBadge(t: T, n: NoteDto) {
   return t(`visibility.${n.visibility}`);
 }
 
-function NoteCard({ campaignId, note, onEdit }: { campaignId: string; note: NoteDto; onEdit: () => void }) {
+function NoteCard({
+  campaignId,
+  note,
+  isGm,
+  onEdit,
+}: {
+  campaignId: string;
+  note: NoteDto;
+  isGm: boolean;
+  onEdit: () => void;
+}) {
   const t = useT(notesMessages);
   const tc = useT(common);
   const locale = useLocale();
@@ -207,6 +218,13 @@ function NoteCard({ campaignId, note, onEdit }: { campaignId: string; note: Note
           </div>
         </div>
         {note.body ? <p className="mt-2 whitespace-pre-line text-sm">{note.body}</p> : null}
+        {isGm ? (
+          <ShowCardButton
+            className="mt-3"
+            campaignId={campaignId}
+            source={{ kind: 'note', noteId: note.id }}
+          />
+        ) : null}
         {note.canEdit || note.canDelete ? (
           <div className="mt-3 flex flex-wrap gap-2">
             {note.canEdit ? (

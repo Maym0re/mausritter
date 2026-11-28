@@ -1,5 +1,7 @@
 'use client';
 
+import { CardView } from '@/features/cards/card-view';
+import { useShownCard } from '@/features/cards/use-cards';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -31,6 +33,7 @@ export function PresentPage({ campaignId }: { campaignId: string }) {
   useCampaignEvents(campaignId);
   const [fullscreen, setFullscreen] = useState(false);
   const allPings = usePings(campaignId);
+  const shown = useShownCard(campaignId);
 
   const view = useMemo(() => {
     const m = mapQ.data;
@@ -82,7 +85,15 @@ export function PresentPage({ campaignId }: { campaignId: string }) {
       <p className="text-sm text-ink-muted">{t('presentHint')}</p>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="h-[70svh] min-h-80 overflow-hidden border border-rule-strong/70">
+        <div className="relative h-[70svh] min-h-80 overflow-hidden border border-rule-strong/70">
+          {shown.data ? (
+            <div
+              key={shown.data.id}
+              className="absolute left-3 top-3 z-10 max-h-[calc(100%-1.5rem)] w-[min(34rem,calc(100%-1.5rem))] overflow-y-auto border border-rule-strong/80 bg-paper-raised p-6 motion-safe:animate-[card-in_300ms_ease-out]"
+            >
+              <CardView card={shown.data} large />
+            </div>
+          ) : null}
           {view ? (
             <HexCanvas
               hexes={view.hexes}

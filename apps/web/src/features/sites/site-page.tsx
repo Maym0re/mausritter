@@ -1,5 +1,7 @@
 'use client';
 
+import { ShowCardButton } from '@/features/cards/show-card-button';
+import type { CardSourceInput } from '@mausritter/contracts';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -139,6 +141,8 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
             key={`${index}:${s.version}`}
             index={index}
             room={room}
+            showSource={{ kind: 'room', siteId, room: index }}
+            campaignId={campaignId}
             busy={reroll.isPending || update.isPending || removeRoom.isPending}
             onReroll={() => reroll.mutate({ ...ref, target: { kind: 'room', index } })}
             onHoard={(bonuses) => reroll.mutate({ ...ref, target: { kind: 'hoard', index, bonuses } })}
@@ -247,6 +251,8 @@ function Treasure({ item }: { item: TreasureFind }) {
 function RoomCard({
   index,
   room,
+  campaignId,
+  showSource,
   busy,
   onReroll,
   onHoard,
@@ -255,6 +261,8 @@ function RoomCard({
 }: {
   index: number;
   room: SiteRoom;
+  campaignId: string;
+  showSource: CardSourceInput;
   busy: boolean;
   onReroll: () => void;
   onHoard: (bonuses: number) => void;
@@ -284,7 +292,8 @@ function RoomCard({
           </select>
           {room.creature ? <Badge tone="warn">{t('creatureBadge')}</Badge> : null}
           {room.treasure ? <Badge tone="ok">{t('treasureBadge')}</Badge> : null}
-          <span className="ml-auto flex gap-1">
+          <span className="ml-auto flex flex-wrap items-center gap-1">
+            <ShowCardButton campaignId={campaignId} source={showSource} />
             <Button variant="ghost" className="px-2 py-1 text-xs" disabled={busy} onClick={onReroll}>
               {t('rerollRoom')}
             </Button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { CardPanel } from '@/features/cards/card-controls';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -116,7 +117,10 @@ export function TablePage({ campaignId }: { campaignId: string }) {
           <CreaturesCard campaignId={campaignId} QuickDamage={QuickDamage} />
           <PartyDashboard campaignId={campaignId} />
         </div>
-        <LogFeed campaignId={campaignId} isGm />
+        <div className="space-y-5">
+          <CardPanel campaignId={campaignId} isGm />
+          <LogFeed campaignId={campaignId} isGm />
+        </div>
       </div>
     </div>
   );

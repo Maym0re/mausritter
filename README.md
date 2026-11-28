@@ -16,6 +16,7 @@ Character sheets with slot inventory, a GM table, shared dice and hexcrawl maps 
 - Look and feel: light and dark themes (system default, remembered), the original illustrated landing scene with parallax, a character sheet laid out like the printed one, portraits, ribbon labels on the map, and a shared screen for a TV at the table ([docs/design](docs/design/README.md))
 - Languages: English and Russian (the whole interface, the campaign log and session recaps; SRD game text is still English); Russian game terms match the official Russian edition
 - Demo: “Try the demo” on the home page signs a visitor in to a throwaway account as the GM of a ready-made campaign (map, a mouse, factions, a table, a handout), deleted after 24 hours
+- Encounter cards: the GM shows the table a creature, a bestiary entry, a handout, a site room or their own card, with a line of their own. It pops up on players' screens and appears large on the shared screen
 - Tabletop: ping the map to show everyone a place, and mouse tokens that ride with the party token until a player or the GM drags them off to split the party
 - Presence: the page header shows who else is online in the campaign and where (table, map, a sheet…); commands retried after a dropped connection run only once
 - Factions (GM): the hexcrawl's major powers with resources and goals, started from the SRD examples or written from scratch; the between-session progress roll, the mice's help or interference, and a prompt for a new resource when a goal completes

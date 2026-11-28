@@ -40,6 +40,7 @@ All fonts are self-hosted by `next/font` (downloaded at build time, served from 
 
 - Thin borders, square-ish corners (2–4 px), no shadows or gradients. Inked boxes (`border-rule-strong/70`) where the printed sheet has boxes: scores, inventory slots, the sheet frame.
 - Badges are small square tags. Buttons: primary (accent), secondary (outlined), ghost, danger.
+- Modal dialogs use `Dialog` from `shared/ui` (the native `<dialog>`: focus is trapped and returned, Escape or a backdrop click closes it). They are for things the table must notice, such as the GM's encounter card. There are no floating or draggable windows.
 - Focus is always visible (2 px accent outline). `prefers-reduced-motion` turns off transitions and the parallax.
 
 ## The landing page

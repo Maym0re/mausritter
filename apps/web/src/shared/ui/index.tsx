@@ -123,3 +123,4 @@ export function PageTitle({ children, aside }: { children: ReactNode; aside?: Re
     </div>
   );
 }
+export { Dialog } from './dialog';

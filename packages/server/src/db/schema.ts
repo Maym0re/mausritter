@@ -393,6 +393,22 @@ export const mapObject = pgTable(
 );
 
 /**
+ * The encounter card the GM is showing the table (docs/design/tabletop.md): at most one per campaign.
+ * `content` is a snapshot (CardContent in contracts); `assetId` is the portrait it shows, which members may
+ * then load while the card is up.
+ */
+export const shownCard = pgTable('shown_card', {
+  campaignId: uuid('campaign_id')
+    .primaryKey()
+    .references(() => campaign.id, { onDelete: 'cascade' }),
+  id: uuid('id').notNull(),
+  content: jsonb('content').$type<Record<string, unknown>>().notNull(),
+  caption: text('caption'),
+  assetId: uuid('asset_id').references(() => asset.id, { onDelete: 'set null' }),
+  shownAt: ts('shown_at').notNull(),
+});
+
+/**
  * Where a mouse stands on the hex map when it has split off from the party (docs/design/tabletop.md).
  * No row means the mouse is with the party token. Positions are in hex units, like map objects.
  */
@@ -643,6 +659,7 @@ export const schema = {
   asset,
   mapObject,
   mapToken,
+  shownCard,
   adventureSite,
   customTable,
   gameSession,
