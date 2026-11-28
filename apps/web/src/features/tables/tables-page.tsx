@@ -61,7 +61,7 @@ export function TablesPage({ campaignId }: { campaignId: string }) {
   if (!isGm) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('tablesGmOnly')}</p>
+        <p className="font-heading text-xl">{t('tablesGmOnly')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
           {tc('backToCampaign')}
         </Link>
@@ -310,7 +310,7 @@ export function TablesQuickCard({ campaignId }: { campaignId: string }) {
   return (
     <Card>
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="font-display text-xl">{t('yourTables')}</h2>
+        <h2 className="font-heading text-xl">{t('yourTables')}</h2>
         <Link href={`/c/${campaignId}/tables`} className="text-xs text-accent underline">
           {t('manageTables')}
         </Link>

@@ -8,6 +8,12 @@ export const characterProcedures = {
   get: authed.character.get.handler(({ context, input, errors }) =>
     run(errors, () => service.getCharacter(asAuthed(context), input)),
   ),
+  setPortrait: authed.character.setPortrait.handler(({ context, input, errors }) =>
+    run(errors, () => service.setPortrait(asAuthed(context), input)),
+  ),
+  removePortrait: authed.character.removePortrait.handler(({ context, input, errors }) =>
+    run(errors, () => service.removePortrait(asAuthed(context), input)),
+  ),
   create: authed.character.create.handler(({ context, input, errors }) =>
     run(errors, () => service.createCharacter(asAuthed(context), input)),
   ),

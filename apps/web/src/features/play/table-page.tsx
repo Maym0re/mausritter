@@ -32,7 +32,7 @@ export function TablePage({ campaignId }: { campaignId: string }) {
   if (campaign.isError || campaign.data.role !== 'gm') {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('gmOnlyScreen')}</p>
+        <p className="font-heading text-xl">{t('gmOnlyScreen')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
           {tc('backToCampaign')}
         </Link>
@@ -92,12 +92,18 @@ export function TablePage({ campaignId }: { campaignId: string }) {
           className="align-middle text-sm font-normal text-accent underline"
         >
           {t('navSessions')}
+        </Link>{' '}
+        <Link
+          href={`/c/${campaignId}/present`}
+          className="align-middle text-sm font-normal text-accent underline"
+        >
+          {t('presentLink')}
         </Link>
       </PageTitle>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <Card>
-            <h2 className="mb-2 font-display text-xl">{tg('session')}</h2>
+            <h2 className="mb-2 font-heading text-xl">{tg('session')}</h2>
             <SessionControl campaignId={campaignId} compact />
           </Card>
           <ClockCard campaignId={campaignId} onPrompts={setPrompts} />
@@ -160,7 +166,7 @@ function ClockCard({
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl">{t('clock')}</h2>
+          <h2 className="font-heading text-xl">{t('clock')}</h2>
           <p className="mt-1 text-2xl">
             {tg('day', { day: c.day })} ·{' '}
             <span className="font-display">{tg('watchName', { name: tg(`watch.${c.watchName}`) })}</span>
@@ -219,7 +225,7 @@ function PromptsCard({
   return (
     <Card className="border-warn">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl">{t('reminders')}</h2>
+        <h2 className="font-heading text-xl">{t('reminders')}</h2>
         <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onDismiss}>
           {t('dismiss')}
         </Button>
@@ -355,7 +361,7 @@ function WeatherCard({ campaignId }: { campaignId: string }) {
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-xl">{tg('weather')}</h2>
+        <h2 className="font-heading text-xl">{tg('weather')}</h2>
         <select
           aria-label={tg('season')}
           value={state.data.season}
@@ -371,7 +377,7 @@ function WeatherCard({ campaignId }: { campaignId: string }) {
       </div>
       {w ? (
         <p className="mt-2">
-          <span className="font-display text-2xl">{w.text}</span>{' '}
+          <span className="font-heading text-2xl">{w.text}</span>{' '}
           {w.poor ? <Badge tone="warn">{t('poorForTravel')}</Badge> : null}
         </p>
       ) : (
@@ -400,7 +406,7 @@ function QuickRolls({ campaignId }: { campaignId: string }) {
   const tg = useT(game);
   return (
     <Card>
-      <h2 className="font-display text-xl">{t('quickRolls')}</h2>
+      <h2 className="font-heading text-xl">{t('quickRolls')}</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           variant="secondary"
@@ -461,7 +467,7 @@ function PartyDashboard({ campaignId }: { campaignId: string }) {
   const tg = useT(game);
   return (
     <Card>
-      <h2 className="mb-3 font-display text-xl">{tg('party')}</h2>
+      <h2 className="mb-3 font-heading text-xl">{tg('party')}</h2>
       {party.data?.every((m) => m.kind === 'npc') ? (
         <p className="text-sm text-ink-muted">{t('noMice')}</p>
       ) : null}
@@ -471,7 +477,7 @@ function PartyDashboard({ campaignId }: { campaignId: string }) {
           .map((m) => (
             <div key={m.id} className="rounded-[var(--radius-card)] border border-rule p-3">
               <div className="flex items-start justify-between gap-2">
-                <Link href={`/c/${campaignId}/m/${m.id}`} className="font-display text-lg hover:text-accent">
+                <Link href={`/c/${campaignId}/m/${m.id}`} className="font-heading text-lg hover:text-accent">
                   {m.name}
                 </Link>
                 <span className="text-xs text-ink-muted">{tg('levelShort', { level: m.level })}</span>
@@ -487,8 +493,8 @@ function PartyDashboard({ campaignId }: { campaignId: string }) {
                 {m.status !== 'active' ? <Badge tone="warn">{tg(`status.${m.status}`)}</Badge> : null}
                 {m.encumbered ? <Badge tone="warn">{tg('encumbered')}</Badge> : null}
                 {m.conditions.map((c, i) => (
-                  <Badge key={`${c}-${i}`} tone="warn">
-                    {c}
+                  <Badge key={`${c.key}-${i}`} tone="warn">
+                    {c.key === 'custom' ? (c.label ?? tg('condition.custom')) : tg(`condition.${c.key}`)}
                   </Badge>
                 ))}
               </div>

@@ -37,7 +37,7 @@ export function Blocks({
         switch (b.type) {
           case 'h':
             return b.level <= 3 ? (
-              <h3 key={i} className="pt-2 font-display text-xl">
+              <h3 key={i} className="pt-2 font-heading text-xl">
                 <Inline text={b.text} />
               </h3>
             ) : (

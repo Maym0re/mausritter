@@ -41,11 +41,14 @@ import {
   type CharacterSheetDto,
   type CharacterSummaryDto,
   type CampaignEvent,
+  PORTRAIT_LIMITS,
 } from '@mausritter/contracts';
 import type { AuthedCtx } from '../../context';
 import type { Db } from '../../db/client';
 import { fail } from '../../errors';
 import { findMember, appendLog } from '../campaigns/repo';
+import { deleteAsset, putAsset } from '../../assets/store';
+import { sniffImage } from '../../assets/image';
 import type { Member } from '../campaigns/policy';
 import { canCharacter } from './policy';
 import { layoutFor, toSheetDto, toSummaryDto } from './projections';
@@ -441,6 +444,7 @@ export async function deleteCharacter(ctx: AuthedCtx, ref: Ref): Promise<{ ok: t
     const row = (await repo.lockCharacter(tx, ref.campaignId, ref.characterId)) ?? fail('NOT_FOUND');
     if (!canCharacter.edit(member, row)) fail('FORBIDDEN');
     await repo.deleteCharacter(tx, row.id);
+    if (row.portraitAssetId) await deleteAsset(tx, row.portraitAssetId);
     await appendLog(tx, {
       campaignId: ref.campaignId,
       actorUserId: ctx.userId,
@@ -452,6 +456,70 @@ export async function deleteCharacter(ctx: AuthedCtx, ref: Ref): Promise<{ ok: t
   await notify(ctx, ref.campaignId, { type: 'characters.changed', campaignId: ref.campaignId });
   return { ok: true };
 }
+
+// ---------- Portraits (docs/design/portraits.md)
+
+/**
+ * Replaces (or, with `file: null`, removes) the portrait. Owner or GM, like any other edit. The bytes are checked
+ * here, never trusted from the client: PNG, JPEG or WebP by signature, size and dimensions within PORTRAIT_LIMITS.
+ * The previous image is deleted, so a character holds at most one portrait asset.
+ */
+async function changePortrait(ctx: AuthedCtx, ref: Ref, file: File | null): Promise<CharacterSheetDto> {
+  let bytes: Uint8Array | null = null;
+  let info: ReturnType<typeof sniffImage> = null;
+  if (file) {
+    bytes = new Uint8Array(await file.arrayBuffer());
+    info = sniffImage(bytes);
+    if (
+      !info ||
+      bytes.byteLength > PORTRAIT_LIMITS.bytes ||
+      Math.max(info.width, info.height) > PORTRAIT_LIMITS.maxSide
+    ) {
+      fail('PORTRAIT_RULE', { rule: 'BAD_IMAGE' });
+    }
+  }
+  const now = ctx.now();
+  const result = await ctx.db.transaction(async (tx) => {
+    const member = await requireMember(ctx, tx, ref.campaignId);
+    const row = (await repo.lockCharacter(tx, ref.campaignId, ref.characterId)) ?? fail('NOT_FOUND');
+    if (!canCharacter.view(member, row)) fail('NOT_FOUND');
+    if (!canCharacter.edit(member, row)) fail('FORBIDDEN');
+    const stored =
+      bytes && info
+        ? await putAsset(tx, {
+            campaignId: ref.campaignId,
+            uploaderUserId: ctx.userId,
+            contentType: info.contentType,
+            width: info.width,
+            height: info.height,
+            bytes,
+          })
+        : null;
+    const updated = await repo.updateCharacter(tx, row.id, {
+      portraitAssetId: stored?.id ?? null,
+      version: row.version + 1,
+      updatedAt: now,
+    });
+    if (row.portraitAssetId) await deleteAsset(tx, row.portraitAssetId);
+    return { updated, member };
+  });
+  await notify(
+    ctx,
+    ref.campaignId,
+    {
+      type: 'character.updated',
+      campaignId: ref.campaignId,
+      characterId: result.updated.id,
+      version: result.updated.version,
+    },
+    result.updated.kind === 'npc' ? 'gm' : 'all',
+  );
+  return sheetFor(ctx.db, result.updated, result.member);
+}
+
+export const setPortrait = (ctx: AuthedCtx, input: Ref & { file: File }) =>
+  changePortrait(ctx, input, input.file);
+export const removePortrait = (ctx: AuthedCtx, ref: Ref) => changePortrait(ctx, ref, null);
 
 // ---------- Magic (docs/rules/magic.md)
 

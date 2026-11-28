@@ -29,7 +29,7 @@ export function CampaignList() {
       <ErrorText>{list.isError ? errorMessage(list.error) : null}</ErrorText>
       {list.data && list.data.length === 0 && !creating ? (
         <Card className="text-center">
-          <p className="font-display text-xl">{t('noCampaigns')}</p>
+          <p className="font-heading text-xl">{t('noCampaigns')}</p>
           <p className="mt-1 text-sm text-ink-muted">{t('noCampaignsHint')}</p>
         </Card>
       ) : null}
@@ -41,7 +41,7 @@ export function CampaignList() {
               className="block h-full rounded-[var(--radius-card)] border border-rule bg-paper-raised p-5 hover:border-accent"
             >
               <div className="flex items-start justify-between gap-3">
-                <h2 className="font-display text-2xl">{c.name}</h2>
+                <h2 className="font-heading text-2xl">{c.name}</h2>
                 <Badge tone={c.role === 'gm' ? 'gm' : 'neutral'}>
                   {c.role === 'gm' ? tc('gm') : tc('player')}
                 </Badge>

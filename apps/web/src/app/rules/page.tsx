@@ -53,14 +53,14 @@ export default async function RulesIndex() {
           href="/rules/creatures"
           className="rounded-[var(--radius-card)] border border-rule bg-paper-raised p-4 shadow-[var(--shadow-card)] hover:border-accent"
         >
-          <h2 className="font-display text-xl">{t('creatures')}</h2>
+          <h2 className="font-heading text-xl">{t('creatures')}</h2>
           <p className="mt-1 text-sm text-ink-muted">{t('creaturesBlurb')}</p>
         </Link>
         <Link
           href="/rules/conditions"
           className="rounded-[var(--radius-card)] border border-rule bg-paper-raised p-4 shadow-[var(--shadow-card)] hover:border-accent"
         >
-          <h2 className="font-display text-xl">{t('conditions')}</h2>
+          <h2 className="font-heading text-xl">{t('conditions')}</h2>
           <p className="mt-1 text-sm text-ink-muted">{t('conditionsBlurb')}</p>
         </Link>
         {srd.REFERENCE_GROUPS.map((g) => (
@@ -68,7 +68,7 @@ export default async function RulesIndex() {
             key={g.id}
             className="rounded-[var(--radius-card)] border border-rule bg-paper-raised p-4 shadow-[var(--shadow-card)]"
           >
-            <h2 className="font-display text-xl">
+            <h2 className="font-heading text-xl">
               <Link href={`/rules/${g.id}`} className="hover:text-accent">
                 {g.title}
               </Link>

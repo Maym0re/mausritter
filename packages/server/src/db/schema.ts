@@ -242,6 +242,10 @@ export const character = pgTable(
     inventory: jsonb('inventory').$type<InventoryDocument>().notNull(),
     notes: text('notes').notNull().default(''),
     gmNotes: text('gm_notes').notNull().default(''),
+    /** The character's portrait (ADR 0012 asset store); removing the asset clears it. */
+    portraitAssetId: uuid('portrait_asset_id').references((): AnyPgColumn => asset.id, {
+      onDelete: 'set null',
+    }),
     version: integer('version').notNull().default(0),
     createdAt: ts('created_at').notNull().defaultNow(),
     updatedAt: ts('updated_at').notNull().defaultNow(),

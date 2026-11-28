@@ -1,23 +1,27 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Alegreya_SC, Alegreya_Sans, IM_Fell_English_SC } from 'next/font/google';
+import { cookies } from 'next/headers';
+import { Alegreya_SC, Alegreya_Sans, Pirata_One } from 'next/font/google';
 import { APP_NAME, APP_TAGLINE } from '@/lib/brand';
 import { Providers } from './providers';
 import { AccountMenu } from './account-menu';
 import { DemoBanner } from './demo-banner';
 import { LocaleSwitcher } from './locale-switcher';
 import { getLocale } from '@/i18n/server';
+import { ThemeSwitcher } from './theme-switcher';
+import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import './globals.css';
 
-const fell = IM_Fell_English_SC({ weight: '400', subsets: ['latin'], variable: '--font-fell' });
+/** Pirata One (SIL OFL), carried over from the legacy app: a free blackletter in the spirit of the Mausritter wordmark. */
+const pirata = Pirata_One({ weight: '400', subsets: ['latin'], variable: '--font-pirata' });
 const alegreya = Alegreya_Sans({
   weight: ['400', '500', '700'],
   subsets: ['latin', 'cyrillic'],
   variable: '--font-alegreya',
 });
-/** IM Fell has no Cyrillic; headings fall back to Alegreya SC glyph by glyph (ADR 0014). */
+/** Section headings, and the Cyrillic fallback for Pirata One, which has no Cyrillic (ADR 0014). */
 const alegreyaSc = Alegreya_SC({
-  weight: '400',
+  weight: ['500', '700'],
   subsets: ['latin', 'cyrillic'],
   variable: '--font-display-cyr',
 });
@@ -28,17 +32,25 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await getLocale();
+  const [locale, jar] = await Promise.all([getLocale(), cookies()]);
+  const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   return (
-    <html lang={locale} className={`${fell.variable} ${alegreya.variable} ${alegreyaSc.variable}`}>
-      <body className="flex min-h-dvh flex-col">
+    <html
+      lang={locale}
+      data-theme={theme === 'system' ? undefined : theme}
+      className={`${pirata.variable} ${alegreya.variable} ${alegreyaSc.variable}`}
+    >
+      <body className="flex min-h-dvh flex-col overflow-x-clip">
         <Providers locale={locale}>
           <header className="border-b border-rule bg-paper-raised/80 backdrop-blur">
             <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
               <Link href="/" className="font-display text-2xl text-ink hover:text-accent">
                 {APP_NAME}
               </Link>
-              <AccountMenu />
+              <div className="flex items-center gap-2">
+                <AccountMenu />
+                <ThemeSwitcher initial={theme} />
+              </div>
             </div>
           </header>
           <DemoBanner />

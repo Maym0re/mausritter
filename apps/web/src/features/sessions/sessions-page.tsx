@@ -104,7 +104,7 @@ export function SessionsPage({ campaignId }: { campaignId: string }) {
   if (campaign.isError || sessions.isError) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('couldNotLoad')}</p>
+        <p className="font-heading text-xl">{t('couldNotLoad')}</p>
         <p className="mt-1 text-sm text-ink-muted">{errorMessage(campaign.error ?? sessions.error)}</p>
       </Card>
     );
@@ -163,7 +163,7 @@ function SessionCard({
     <Card>
       <article aria-label={t('session', { number: s.number })} className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-2xl">
+          <h2 className="font-heading text-2xl">
             {t('session', { number: s.number })}
             {s.title ? `: ${s.title}` : ''}
           </h2>

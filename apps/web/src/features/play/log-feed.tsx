@@ -38,7 +38,7 @@ export function LogFeed({
   const locale = useLocale();
   return (
     <Card>
-      <h2 className="mb-3 font-display text-xl">{t('diceAndLog')}</h2>
+      <h2 className="mb-3 font-heading text-xl">{t('diceAndLog')}</h2>
       <RollBar campaignId={campaignId} isGm={isGm} />
       <ErrorText>{log.isError ? errorMessage(log.error) : null}</ErrorText>
       {log.data?.length === 0 ? <p className="mt-3 text-sm text-ink-muted">{t('nothingRolled')}</p> : null}
@@ -67,7 +67,7 @@ export function LogFeed({
               </span>
             </span>
             {e.result !== null ? (
-              <span className="font-display text-2xl tabular-nums">{e.result}</span>
+              <span className="font-heading text-2xl tabular-nums">{e.result}</span>
             ) : null}
           </li>
         ))}

@@ -6,9 +6,9 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const buttonStyles: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-on-accent hover:bg-accent-hover',
-  secondary: 'bg-paper-raised text-ink border border-rule hover:bg-paper-sunken',
+  secondary: 'bg-paper-raised text-ink border border-rule hover:border-ink-muted hover:bg-paper-sunken',
   ghost: 'text-ink-muted hover:text-ink hover:bg-paper-sunken',
-  danger: 'bg-paper-raised text-danger border border-rule hover:bg-paper-sunken',
+  danger: 'bg-paper-raised text-danger border border-rule hover:border-danger hover:bg-paper-sunken',
 };
 
 export function Button({
@@ -75,12 +75,7 @@ export function Field({
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <section
-      className={cx(
-        'rounded-[var(--radius-card)] border border-rule bg-paper-raised p-5 shadow-[var(--shadow-card)]',
-        className,
-      )}
-    >
+    <section className={cx('rounded-[var(--radius-card)] border border-rule bg-paper-raised p-5', className)}>
       {children}
     </section>
   );
@@ -102,7 +97,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-sm border px-1.5 py-px text-xs font-medium',
         tones[tone],
       )}
     >
@@ -123,7 +118,7 @@ export function ErrorText({ children }: { children: ReactNode }) {
 export function PageTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <h1 className="font-display text-3xl leading-tight">{children}</h1>
+      <h1 className="font-display text-4xl leading-tight tracking-tight">{children}</h1>
       {aside}
     </div>
   );

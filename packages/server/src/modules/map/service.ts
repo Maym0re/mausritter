@@ -27,7 +27,8 @@ import {
 } from '@mausritter/contracts';
 import type { AuthedCtx } from '../../context';
 import type { Db, Tx } from '../../db/client';
-import { asset, campaign, hex, hexMap, mapObject, settlement } from '../../db/schema';
+import { asset, campaign, character, hex, hexMap, mapObject, settlement } from '../../db/schema';
+import { canCharacter } from '../characters/policy';
 import { sniffImage } from '../../assets/image';
 import { assetUsage, deleteAsset, getAsset, putAsset } from '../../assets/store';
 import { fail } from '../../errors';
@@ -533,7 +534,8 @@ export async function addImage(
     fail('MAP_RULE', { rule: 'BAD_IMAGE' });
   }
   return gmChange(ctx, input.campaignId, async (tx, map) => {
-    const usage = await assetUsage(tx, input.campaignId);
+    // Only images placed on the map count towards the map quota (portraits have their own limits).
+    const usage = await assetUsage(tx, input.campaignId, map.id);
     if (
       usage.count >= MAP_QUOTAS.imagesPerCampaign ||
       usage.bytes + bytes.byteLength > MAP_QUOTAS.campaignImageBytes
@@ -625,9 +627,20 @@ export function deleteObject(ctx: AuthedCtx, input: { campaignId: string; object
  * For GET /api/assets: members only; players only get images placed on the map that they can see.
  * Throws NOT_FOUND otherwise, so a hidden image is indistinguishable from a missing one.
  */
+/**
+ * Serves a campaign asset to members who may see it: GMs always; players a map image visible to them on the map,
+ * or the portrait of a character they can see (docs/design/portraits.md). Anything else answers 404.
+ */
 export async function readMapAsset(ctx: AuthedCtx, campaignId: string, assetId: string) {
   const member = await requireMember(ctx, campaignId);
-  if (!can.editCampaign(member)) {
+  const [portraitOf] = await ctx.db
+    .select({ kind: character.kind })
+    .from(character)
+    .where(and(eq(character.campaignId, campaignId), eq(character.portraitAssetId, assetId)))
+    .limit(1);
+  if (portraitOf) {
+    if (!canCharacter.view(member, portraitOf)) fail('NOT_FOUND');
+  } else if (!can.editCampaign(member)) {
     const [map] = await ctx.db
       .select({ id: hexMap.id })
       .from(hexMap)

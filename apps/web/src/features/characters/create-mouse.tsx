@@ -119,7 +119,7 @@ function CreateMouseForm({
       </PageTitle>
 
       <Card>
-        <h2 className="font-display text-xl">{t('stepAttributes')}</h2>
+        <h2 className="font-heading text-xl">{t('stepAttributes')}</h2>
         <p className="mt-1 text-sm text-ink-muted">{t('attributesHint')}</p>
         <div className="mt-3 grid grid-cols-3 gap-3">
           {ATTRIBUTES.map((a) => (
@@ -149,13 +149,13 @@ function CreateMouseForm({
       </Card>
 
       <Card>
-        <h2 className="font-display text-xl">{t('stepBackground')}</h2>
+        <h2 className="font-heading text-xl">{t('stepBackground')}</h2>
         <p className="mt-2">
           <strong>
             {tg('hp')} {draft.hp}
           </strong>{' '}
           · <strong>{t('pipsCount', { count: draft.pips })}</strong> →{' '}
-          <span className="font-display text-xl">{draft.background.name}</span>
+          <span className="font-heading text-xl">{draft.background.name}</span>
         </p>
         <p className="text-sm text-ink-muted">
           {t('items', { a: draft.background.itemA, b: draft.background.itemB })}
@@ -191,7 +191,7 @@ function CreateMouseForm({
       </Card>
 
       <Card>
-        <h2 className="font-display text-xl">{t('stepWeapon')}</h2>
+        <h2 className="font-heading text-xl">{t('stepWeapon')}</h2>
         <p className="mt-1 text-sm text-ink-muted">{t('weaponHint')}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label={t('weaponClass')} htmlFor="weapon">
@@ -225,7 +225,7 @@ function CreateMouseForm({
       </Card>
 
       <Card>
-        <h2 className="font-display text-xl">{t('stepDetails')}</h2>
+        <h2 className="font-heading text-xl">{t('stepDetails')}</h2>
         <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
           <Detail label={tg('birthsign')} onReroll={() => setDraft(rerollDetail(draft, rng, 'birthsign'))}>
             {draft.birthsign.value.sign} — {draft.birthsign.value.disposition}

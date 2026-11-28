@@ -63,7 +63,7 @@ export function EmployerHirelingsCard({ sheet, campaignId, onSheet, onError, onM
   if (!sheet.canEdit && hired.length === 0 && sheet.hirelings.length === 0) return null;
   return (
     <Card>
-      <h2 className="font-display text-xl">{tg('hirelings')}</h2>
+      <h2 className="font-heading text-xl">{tg('hirelings')}</h2>
       {hired.length ? (
         <ul className="mt-2 divide-y divide-rule">
           {hired.map((h) => (
@@ -248,7 +248,7 @@ export function HirelingCard({ sheet, campaignId, onSheet, onError, onMessage }:
 
   return (
     <Card>
-      <h2 className="font-display text-xl">{tg('hireling')}</h2>
+      <h2 className="font-heading text-xl">{tg('hireling')}</h2>
       <p className="mt-1 text-sm">
         {info?.typeName ?? tg('hireling')} · {t('perDayLong', { wage: info?.wage ?? 0 })} ·{' '}
         {sheet.employer ? (

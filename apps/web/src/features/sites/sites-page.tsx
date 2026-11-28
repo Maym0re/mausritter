@@ -35,7 +35,7 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
   if (!isGm) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('gmOnly')}</p>
+        <p className="font-heading text-xl">{t('gmOnly')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
           {tc('backToCampaign')}
         </Link>
@@ -67,7 +67,7 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
             });
           }}
         >
-          <h2 className="font-display text-xl">{t('generateASite')}</h2>
+          <h2 className="font-heading text-xl">{t('generateASite')}</h2>
           <p className="text-sm text-ink-muted">{t('generateIntro')}</p>
           <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
             <Field label={t('name')} htmlFor="site-name">
@@ -137,7 +137,7 @@ export function SitesPage({ campaignId }: { campaignId: string }) {
                 href={`/c/${campaignId}/sites/${s.id}`}
                 className="block rounded-[var(--radius-card)] border border-rule bg-paper-raised p-4 hover:border-accent"
               >
-                <span className="font-display text-xl">{s.name}</span>
+                <span className="font-heading text-xl">{s.name}</span>
                 <span className="block text-sm text-ink-muted">
                   {s.construction} · {t('roomCount', { count: s.roomCount })}
                   {s.hex ? ` · ${s.hex.label}` : ''}

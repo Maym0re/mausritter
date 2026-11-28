@@ -32,7 +32,7 @@ export default async function ConditionsPage() {
       <div className="mt-8 space-y-8">
         {(Object.keys(srd.CONDITION_SOURCES) as Array<keyof typeof srd.CONDITION_SOURCES>).map((name) => (
           <section key={name} id={name.toLowerCase()} aria-labelledby={`${name}-title`}>
-            <h2 id={`${name}-title`} className="font-display text-2xl">
+            <h2 id={`${name}-title`} className="font-heading text-2xl">
               {name}
             </h2>
             <ul className="mt-2 space-y-3">

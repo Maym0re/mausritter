@@ -3,6 +3,18 @@ import { defineMessages } from '../core';
 /** The character sheet: scores, harm and healing, inventory grid, save prompts and the party card. */
 export const sheet = defineMessages(
   {
+    portraitAdd: 'Add a portrait',
+    portraitChange: 'Change portrait',
+    portraitRemove: 'Remove',
+    portraitRemoveConfirm: 'Remove this portrait?',
+    portraitAlt: 'Portrait of {name}',
+    portraitBad: 'That file can’t be used. Choose a PNG, JPEG or WebP picture.',
+    portraitTooBig: 'That picture is too large (25 MB at most).',
+    identity: 'Who they are',
+    zonePaws: 'Ready to use.',
+    zoneBody: 'Quick to ready.',
+    zonePack: 'Takes time to ready; in a fight it takes an action.',
+    zoneGrit: 'Ignored conditions go here.',
     // Rule violations and errors
     'rule.SLOT_OCCUPIED': 'That slot is taken.',
     'rule.INVALID_PAIR': 'A two-slot item needs two adjacent slots (or off paw + body for light armour).',
@@ -148,6 +160,18 @@ export const sheet = defineMessages(
   },
   {
     ru: {
+      portraitAdd: 'Добавить портрет',
+      portraitChange: 'Сменить портрет',
+      portraitRemove: 'Убрать',
+      portraitRemoveConfirm: 'Убрать этот портрет?',
+      portraitAlt: 'Портрет: {name}',
+      portraitBad: 'Этот файл не подходит. Выберите картинку PNG, JPEG или WebP.',
+      portraitTooBig: 'Картинка слишком большая (не больше 25 МБ).',
+      identity: 'Кто это',
+      zonePaws: 'Можно сразу использовать.',
+      zoneBody: 'Можно быстро подготовить.',
+      zonePack: 'Чтобы достать, нужно время; в бою — действие.',
+      zoneGrit: 'Сюда кладутся игнорируемые состояния.',
       'rule.SLOT_OCCUPIED': 'Эта ячейка занята.',
       'rule.INVALID_PAIR':
         'Предмету на две ячейки нужны две соседние ячейки (или вторая лапа + тело для лёгкой брони).',

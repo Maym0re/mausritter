@@ -13,6 +13,10 @@ import {
   ScoreSchema,
 } from '@mausritter/rules';
 import { CampaignIdSchema, UserIdSchema, errors } from './common';
+import { IMAGE_TYPES } from './map-constants';
+
+/** Portraits (docs/design/portraits.md): the browser crops and downscales; the server re-checks everything. */
+export const PORTRAIT_LIMITS = { bytes: 512 * 1024, maxSide: 1600 } as const;
 
 export const CharacterIdSchema = z.uuid();
 
@@ -50,6 +54,8 @@ export const CharacterSheetDto = z.object({
   notes: z.string(),
   /** Present only for GMs. */
   gmNotes: z.string().nullable(),
+  /** Served by /api/assets to members who can see the character. */
+  portraitUrl: z.string().nullable(),
   derived: z.object({
     encumbered: z.boolean(),
     requiredSlots: z.int(),
@@ -79,7 +85,9 @@ export const CharacterSummaryDto = z.object({
   hp: ScoreSchema,
   attributes: z.object({ str: ScoreSchema, dex: ScoreSchema, wil: ScoreSchema }),
   encumbered: z.boolean(),
-  conditions: z.array(z.string()),
+  /** Condition keys, so clients can name them in their language; `label` is set for custom conditions. */
+  conditions: z.array(z.object({ key: z.enum(CONDITION_KEYS), label: z.string().nullable() })),
+  portraitUrl: z.string().nullable(),
   version: z.int(),
 });
 export type CharacterSummaryDto = z.infer<typeof CharacterSummaryDto>;
@@ -203,6 +211,13 @@ export const CreateCreatureInput = z.strictObject({
     .optional(),
 });
 export const CharacterRefInput = z.strictObject(Ref);
+export const SetPortraitInput = z.strictObject({
+  ...Ref,
+  file: z
+    .file()
+    .max(PORTRAIT_LIMITS.bytes)
+    .mime([...IMAGE_TYPES]),
+});
 export const CampaignCharactersInput = z.strictObject({ campaignId: CampaignIdSchema });
 
 export const DamageResultDto = z.object({
@@ -270,9 +285,20 @@ const readErrors = { UNAUTHORIZED: errors.UNAUTHORIZED, NOT_FOUND: errors.NOT_FO
 const writeErrors = { ...readErrors, FORBIDDEN: errors.FORBIDDEN, RULE_VIOLATION } as const;
 const versionedErrors = { ...writeErrors, VERSION_CONFLICT: errors.VERSION_CONFLICT } as const;
 
+const PORTRAIT_RULE = {
+  status: 422,
+  message: 'That image can’t be used as a portrait',
+  data: z.object({ rule: z.enum(['BAD_IMAGE']) }),
+} as const;
+
 export const characterContract = {
   list: oc.errors(readErrors).input(CampaignCharactersInput).output(z.array(CharacterSummaryDto)),
   get: oc.errors(readErrors).input(CharacterRefInput).output(CharacterSheetDto),
+  setPortrait: oc
+    .errors({ ...writeErrors, PORTRAIT_RULE })
+    .input(SetPortraitInput)
+    .output(CharacterSheetDto),
+  removePortrait: oc.errors(writeErrors).input(CharacterRefInput).output(CharacterSheetDto),
   create: oc.errors(writeErrors).input(CreateCharacterInput).output(CharacterSheetDto),
   updateDetails: oc.errors(versionedErrors).input(UpdateCharacterDetailsInput).output(CharacterSheetDto),
   setStats: oc.errors(versionedErrors).input(SetCharacterStatsInput).output(CharacterSheetDto),

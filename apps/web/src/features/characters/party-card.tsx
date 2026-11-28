@@ -31,7 +31,7 @@ export function PartyCard({ campaignId }: { campaignId: string }) {
   return (
     <Card>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-display text-xl">{t('mice')}</h2>
+        <h2 className="font-heading text-xl">{t('mice')}</h2>
         <Link
           href={`/c/${campaignId}/new-mouse`}
           className="rounded-[var(--radius-card)] bg-accent px-3 py-1.5 text-sm text-on-accent hover:bg-accent-hover"
@@ -75,8 +75,8 @@ export function PartyCard({ campaignId }: { campaignId: string }) {
                 ) : null}
                 {m.encumbered ? <Badge tone="warn">{tg('encumbered')}</Badge> : null}
                 {m.conditions.map((c, i) => (
-                  <Badge key={`${c}-${i}`} tone="warn">
-                    {c}
+                  <Badge key={`${c.key}-${i}`} tone="warn">
+                    {c.key === 'custom' ? (c.label ?? tg('condition.custom')) : tg(`condition.${c.key}`)}
                   </Badge>
                 ))}
               </span>

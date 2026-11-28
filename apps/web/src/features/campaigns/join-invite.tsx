@@ -34,7 +34,7 @@ export function JoinInvite({ token }: { token: string }) {
         : null;
     return (
       <Card className="mx-auto max-w-md text-center">
-        <p className="font-display text-xl">{t('inviteInvalid')}</p>
+        <p className="font-heading text-xl">{t('inviteInvalid')}</p>
         <p className="mt-1 text-sm text-ink-muted">{reason ?? errorMessage(preview.error)}</p>
       </Card>
     );

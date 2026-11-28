@@ -22,6 +22,8 @@ export const AUTH_RATE_LIMITS = {
   customRules: {
     '/sign-in/email': { window: 60, max: 10 },
     '/sign-up/email': { window: 600, max: 12 },
+    // Reading the session is cheap and happens on every page load for everyone on a shared home network.
+    '/get-session': { window: 60, max: 600 },
   },
 } as const;
 

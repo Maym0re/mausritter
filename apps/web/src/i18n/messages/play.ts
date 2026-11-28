@@ -3,6 +3,14 @@ import { defineMessages } from '../core';
 /** The GM's table screen and the shared dice log. Game terms follow docs/i18n/glossary-ru.md. */
 export const play = defineMessages(
   {
+    presentTitle: 'Shared screen',
+    presentLink: 'Shared screen',
+    presentHint:
+      'What the players may see, for a TV or projector at the table. Hidden hexes, GM markers and hidden rolls never appear here.',
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Leave full screen',
+    backToTable: 'Back to the table',
+    recent: 'Recently',
     loadingTable: 'Loading table…',
     gmOnlyScreen: 'The table is the GM’s screen',
     table: 'Table',
@@ -68,6 +76,14 @@ export const play = defineMessages(
   },
   {
     ru: {
+      presentTitle: 'Общий экран',
+      presentLink: 'Общий экран',
+      presentHint:
+        'То, что можно видеть игрокам, — для телевизора или проектора за столом. Скрытые гексы, метки ведущего и скрытые броски здесь не появляются.',
+      fullscreen: 'Во весь экран',
+      exitFullscreen: 'Выйти из полноэкранного режима',
+      backToTable: 'Назад к столу',
+      recent: 'Недавно',
       loadingTable: 'Загрузка стола…',
       gmOnlyScreen: 'Стол — это экран ведущего',
       table: 'Стол',

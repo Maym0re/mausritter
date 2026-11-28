@@ -22,7 +22,7 @@ export function GeneratorsPage({ campaignId }: { campaignId: string }) {
   if (campaign.data?.role !== 'gm') {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('generatorsGmOnly')}</p>
+        <p className="font-heading text-xl">{t('generatorsGmOnly')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
           {tc('backToCampaign')}
         </Link>
@@ -93,7 +93,7 @@ function GeneratorCard({
   return (
     <Card>
       <section aria-label={title} className="space-y-2">
-        <h2 className="font-display text-xl">{title}</h2>
+        <h2 className="font-heading text-xl">{title}</h2>
         <p className="text-xs text-ink-muted">{help}</p>
         {children}
         <Button

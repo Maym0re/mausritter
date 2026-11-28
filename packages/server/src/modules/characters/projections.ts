@@ -15,14 +15,6 @@ import type { Member } from '../campaigns/policy';
 import { canCharacter } from './policy';
 import { rowToState, type CharacterRow } from './repo';
 
-const CONDITION_LABELS: Record<string, string> = {
-  exhausted: 'Exhausted',
-  frightened: 'Frightened',
-  hungry: 'Hungry',
-  injured: 'Injured',
-  drained: 'Drained',
-};
-
 /** Inventory layout by character kind: hirelings have 6 slots (HIRE-3), mice 10. */
 export function layoutFor(kind: string): SlotLayout {
   return kind === 'hireling' ? HIRELING_LAYOUT : MOUSE_LAYOUT;
@@ -54,6 +46,9 @@ export function derive(state: MouseState, kind = 'mouse') {
 }
 
 /** gmNotes only for GMs; canEdit for owner or GM. */
+export const portraitUrl = (row: Pick<CharacterRow, 'campaignId' | 'portraitAssetId'>) =>
+  row.portraitAssetId ? `/api/assets/${row.campaignId}/${row.portraitAssetId}` : null;
+
 export function toSheetDto(
   row: CharacterRow,
   ownerName: string | null,
@@ -81,6 +76,7 @@ export function toSheetDto(
     hirelings: row.hirelings,
     notes: row.notes,
     gmNotes: canCharacter.viewGmNotes(member) ? row.gmNotes : null,
+    portraitUrl: portraitUrl(row),
     derived: derive(state, row.kind),
     version: row.version,
     updatedAt: row.updatedAt.toISOString(),
@@ -108,8 +104,11 @@ export function toSummaryDto(
     attributes: state.attributes,
     encumbered: derive(state, row.kind).encumbered,
     conditions: state.inventory.entries.flatMap((e) =>
-      e.kind === 'condition' ? [e.label ?? CONDITION_LABELS[e.conditionKey] ?? e.conditionKey] : [],
+      e.kind === 'condition'
+        ? [{ key: e.conditionKey, label: e.conditionKey === 'custom' ? (e.label ?? null) : null }]
+        : [],
     ),
+    portraitUrl: portraitUrl(row),
     version: row.version,
   };
 }

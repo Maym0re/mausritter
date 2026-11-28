@@ -69,7 +69,7 @@ export default async function RulesGroup({ params }: { params: Promise<{ group: 
         <div className="max-w-3xl space-y-10">
           {sections.map((s) => (
             <section key={s.id} id={s.id} aria-labelledby={`${s.id}-title`} className="scroll-mt-4">
-              <h2 id={`${s.id}-title`} className="font-display text-2xl">
+              <h2 id={`${s.id}-title`} className="font-heading text-2xl">
                 <Inline text={s.title} />
               </h2>
               <p className="mb-3 text-xs text-ink-muted">{t('srdRef', { ref: s.source })}</p>

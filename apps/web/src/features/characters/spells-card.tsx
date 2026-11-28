@@ -76,7 +76,7 @@ export function SpellsCard({ sheet, campaignId, characterId, onSheet, onError, o
 
   return (
     <Card>
-      <h2 className="font-display text-xl">{tg('spells')}</h2>
+      <h2 className="font-heading text-xl">{tg('spells')}</h2>
       {spells.length === 0 ? (
         <p className="mt-1 text-sm text-ink-muted">{t('noSpells')}</p>
       ) : (
@@ -92,7 +92,7 @@ export function SpellsCard({ sheet, campaignId, characterId, onSheet, onError, o
                 aria-label={t('spellAria', { name: s.name })}
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-display text-lg">{s.name}</span>
+                  <span className="font-heading text-lg">{s.name}</span>
                   <Badge tone={inPaw ? 'ok' : 'neutral'}>{t(where(s))}</Badge>
                   <span
                     className="text-xs text-ink-muted"

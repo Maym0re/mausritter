@@ -71,42 +71,123 @@ const HexShape = memo(function HexShape({
         fillPatternRepeat="no-repeat"
         fillPatternOffset={image ? { x: image.width / 2, y: image.height / 2 } : undefined}
         fillPatternScale={image ? { x: (2 * SIZE) / image.width, y: HEX_HEIGHT / image.height } : undefined}
-        stroke="#2a2118"
+        stroke="#1c1b21"
         strokeWidth={1.5}
       />
-      {dim ? <Line points={CORNERS} closed fill="rgba(22,18,13,0.55)" /> : null}
+      {dim ? <Line points={CORNERS} closed fill="rgba(28,27,33,0.55)" /> : null}
     </Group>
   );
 });
 
-function Label({ hex, settlementName }: { hex: HexDto; settlementName: string | null }) {
+/** The legacy ribbon art (hex-title-left/middle/right.webp, 233 px tall), loaded once for every label. */
+const RIBBON = {
+  left: '/images/hexes/hex-title-left.webp',
+  middle: '/images/hexes/hex-title-middle.webp',
+  right: '/images/hexes/hex-title-right.webp',
+};
+type RibbonImages = { left: HTMLImageElement; middle: HTMLImageElement; right: HTMLImageElement };
+let ribbonPromise: Promise<RibbonImages> | null = null;
+function loadRibbon(): Promise<RibbonImages> {
+  const one = (src: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new window.Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  ribbonPromise ??= Promise.all([one(RIBBON.left), one(RIBBON.middle), one(RIBBON.right)]).then(
+    ([left, middle, right]) => ({ left, middle, right }),
+  );
+  return ribbonPromise;
+}
+
+/** The label font is the app's heading font (next/font gives it a generated family name, read from CSS). */
+function labelFont(): string {
+  if (typeof document === 'undefined') return 'serif';
+  return getComputedStyle(document.documentElement).getPropertyValue('--font-display-cyr').trim() || 'serif';
+}
+
+let measureCtx: CanvasRenderingContext2D | null = null;
+function textWidth(text: string, font: string): number {
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  if (!measureCtx) return text.length * 6.5;
+  measureCtx.font = font;
+  return measureCtx.measureText(text).width;
+}
+
+const LABEL_SIZE = 11;
+const RIBBON_H = HEX_HEIGHT * 0.42;
+/** Below this zoom level names would only add clutter, so they are hidden. */
+const LABEL_MIN_SCALE = 0.55;
+
+/**
+ * A named hex gets an illustrated ribbon: the caps keep their proportions, only the middle stretches to the text.
+ * Labels never listen for pointer events, so they don't get in the way of selecting or panning.
+ */
+function Label({
+  hex,
+  settlementName,
+  ribbon,
+  font,
+}: {
+  hex: HexDto;
+  settlementName: string | null;
+  ribbon: RibbonImages | null;
+  font: string;
+}) {
   const text = hexLabel(hex, settlementName);
   if (!text) return null;
   const { x, y } = axialToPixel(hex, SIZE);
-  const width = Math.min(SIZE * 2.1, Math.max(40, text.length * 6.4 + 12));
+  const shown = text.length > 22 ? `${text.slice(0, 21)}…` : text;
+  const tw = Math.ceil(textWidth(shown, `700 ${LABEL_SIZE}px ${font}`));
+  const scale = RIBBON_H / 233;
+  const capL = ribbon ? ribbon.left.width * scale : 18;
+  const capR = ribbon ? ribbon.right.width * scale : 18;
+  // The caps' inner edges carry part of the drawing, so the text may overlap them a little.
+  const middle = Math.max(tw - (capL + capR) * 0.35, 6);
+  const total = capL + middle + capR;
+  const left = -total / 2;
   return (
-    <Group x={x} y={y + SIZE * 0.52} listening={false}>
-      <Rect
-        x={-width / 2}
-        y={-9}
-        width={width}
-        height={18}
-        cornerRadius={4}
-        fill="#fffaf0"
-        stroke="#2a2118"
-        strokeWidth={1}
-        opacity={0.92}
-      />
+    <Group x={x} y={y + SIZE * 0.62} listening={false}>
+      {ribbon ? (
+        <>
+          <KonvaImage image={ribbon.left} x={left} y={-RIBBON_H / 2} width={capL + 0.5} height={RIBBON_H} />
+          <KonvaImage
+            image={ribbon.middle}
+            x={left + capL}
+            y={-RIBBON_H / 2}
+            width={middle}
+            height={RIBBON_H}
+          />
+          <KonvaImage
+            image={ribbon.right}
+            x={left + capL + middle - 0.5}
+            y={-RIBBON_H / 2}
+            width={capR}
+            height={RIBBON_H}
+          />
+        </>
+      ) : (
+        <Rect
+          x={-tw / 2 - 6}
+          y={-9}
+          width={tw + 12}
+          height={18}
+          fill="#fbfaf7"
+          stroke="#1c1b21"
+          strokeWidth={1}
+        />
+      )}
       <Text
-        text={text}
-        x={-width / 2}
-        y={-6}
-        width={width}
+        text={shown}
+        x={-tw / 2 - 2}
+        y={-LABEL_SIZE / 2 - 1}
+        width={tw + 4}
         align="center"
-        fontSize={11}
+        fontSize={LABEL_SIZE}
+        fontFamily={font}
         fontStyle="bold"
-        fill="#2a2118"
-        ellipsis
+        fill="#2a2620"
         wrap="none"
       />
     </Group>
@@ -176,14 +257,14 @@ function MapObjectShape({
         {image ? (
           <KonvaImage image={image} x={-w / 2} y={-h / 2} width={w} height={h} />
         ) : (
-          <Rect x={-w / 2} y={-h / 2} width={w} height={h} fill="rgba(255,250,240,0.4)" />
+          <Rect x={-w / 2} y={-h / 2} width={w} height={h} fill="rgba(251,250,247,0.4)" />
         )}
         <Rect
           x={-w / 2}
           y={-h / 2}
           width={w}
           height={h}
-          stroke={selected ? '#8c3b2a' : hiddenFromPlayers ? '#fffaf0' : undefined}
+          stroke={selected ? '#b0281d' : hiddenFromPlayers ? '#fbfaf7' : undefined}
           strokeWidth={selected ? 4 : 1.5}
           dash={hiddenFromPlayers ? [6, 4] : undefined}
         />
@@ -196,7 +277,7 @@ function MapObjectShape({
       <Circle
         radius={14}
         fill={style.colour}
-        stroke={selected ? '#fffaf0' : '#2a2118'}
+        stroke={selected ? '#fbfaf7' : '#1c1b21'}
         strokeWidth={selected ? 4 : 2}
         dash={hiddenFromPlayers ? [4, 3] : undefined}
       />
@@ -207,7 +288,7 @@ function MapObjectShape({
         width={28}
         align="center"
         fontSize={16}
-        fill="#fffaf0"
+        fill="#fbfaf7"
         listening={false}
       />
       {obj.label ? (
@@ -218,7 +299,7 @@ function MapObjectShape({
             width={Math.max(60, obj.label.length * 6.8 + 16)}
             height={16}
             cornerRadius={3}
-            fill="#2a2118"
+            fill="#1c1b21"
             opacity={0.85}
           />
           <Text
@@ -228,7 +309,7 @@ function MapObjectShape({
             width={Math.max(60, obj.label.length * 6.8 + 16)}
             align="center"
             fontSize={10}
-            fill="#fffaf0"
+            fill="#fbfaf7"
           />
         </Group>
       ) : null}
@@ -282,6 +363,20 @@ export function HexCanvas({
   const stageRef = useRef<Konva.Stage>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
+  const [ribbon, setRibbon] = useState<RibbonImages | null>(null);
+  const [font, setFont] = useState('serif');
+  useEffect(() => {
+    let alive = true;
+    // Wait for the web font so text measures and draws in it, then load the ribbon art.
+    void document.fonts.ready.then(() => alive && setFont(labelFont()));
+    loadRibbon().then(
+      (images) => alive && setRibbon(images),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [hover, setHover] = useState<string | null>(null);
   const brush = useRef<{ target: boolean; keys: Set<string> } | null>(null);
   const [brushView, setBrushView] = useState<{ target: boolean; keys: string[] } | null>(null);
@@ -487,12 +582,12 @@ export function HexCanvas({
                     <Line
                       points={CORNERS}
                       closed
-                      stroke="#8c3b2a"
+                      stroke="#b0281d"
                       strokeWidth={hot ? 3 : 1.5}
                       dash={[6, 5]}
                       fill={hot ? 'rgba(140,59,42,0.15)' : undefined}
                     />
-                    <Text text="+" x={-8} y={-11} width={16} align="center" fontSize={22} fill="#8c3b2a" />
+                    <Text text="+" x={-8} y={-11} width={16} align="center" fontSize={22} fill="#b0281d" />
                   </Group>
                 );
               })}
@@ -507,29 +602,33 @@ export function HexCanvas({
                     y={y}
                     points={CORNERS}
                     closed
-                    fill={brushView?.target ? 'rgba(255,250,240,0.35)' : 'rgba(22,18,13,0.45)'}
+                    fill={brushView?.target ? 'rgba(251,250,247,0.35)' : 'rgba(28,27,33,0.45)'}
                   />
                 );
               })}
               {hover && byKey.has(hover) && hover !== selectedKey
                 ? (() => {
                     const { x, y } = axialToPixel(byKey.get(hover)!, SIZE);
-                    return <Line x={x} y={y} points={CORNERS} closed stroke="#fffaf0" strokeWidth={2} />;
+                    return <Line x={x} y={y} points={CORNERS} closed stroke="#fbfaf7" strokeWidth={2} />;
                   })()
                 : null}
               {selectedKey && byKey.has(selectedKey)
                 ? (() => {
                     const { x, y } = axialToPixel(byKey.get(selectedKey)!, SIZE);
-                    return <Line x={x} y={y} points={CORNERS} closed stroke="#8c3b2a" strokeWidth={4} />;
+                    return <Line x={x} y={y} points={CORNERS} closed stroke="#b0281d" strokeWidth={4} />;
                   })()
                 : null}
-              {hexes.map((h) => (
-                <Label
-                  key={`label-${hexKey(h)}`}
-                  hex={h}
-                  settlementName={h.settlementId ? (settlementNames.get(h.settlementId) ?? null) : null}
-                />
-              ))}
+              {view.scale >= LABEL_MIN_SCALE
+                ? hexes.map((h) => (
+                    <Label
+                      key={`label-${hexKey(h)}`}
+                      hex={h}
+                      settlementName={h.settlementId ? (settlementNames.get(h.settlementId) ?? null) : null}
+                      ribbon={ribbon}
+                      font={font}
+                    />
+                  ))
+                : null}
             </Layer>
             <Layer>
               {/* Images under markers, whatever order they were added in. */}
@@ -560,8 +659,8 @@ export function HexCanvas({
                       y={y - SIZE * 0.72}
                       text="▲▲"
                       fontSize={10}
-                      fill="#fffaf0"
-                      stroke="#2a2118"
+                      fill="#fbfaf7"
+                      stroke="#1c1b21"
                       strokeWidth={0.4}
                     />
                   );
@@ -572,7 +671,7 @@ export function HexCanvas({
                     const { x, y } = axialToPixel(h, SIZE);
                     return [x, y];
                   })}
-                  stroke="#8c3b2a"
+                  stroke="#b0281d"
                   strokeWidth={4}
                   dash={[10, 6]}
                   lineCap="round"
@@ -585,7 +684,7 @@ export function HexCanvas({
                     const { x, y } = axialToPixel(party, SIZE);
                     return (
                       <Group x={x} y={y - SIZE * 0.15}>
-                        <Circle radius={17} fill="#fffaf0" stroke="#4f6b3a" strokeWidth={4} />
+                        <Circle radius={17} fill="#fbfaf7" stroke="#4f6b3a" strokeWidth={4} />
                         <Text text="🐭" x={-12} y={-11} width={24} align="center" fontSize={18} />
                       </Group>
                     );

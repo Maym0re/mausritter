@@ -53,7 +53,7 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
   if (site.isError) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('couldNotOpen')}</p>
+        <p className="font-heading text-xl">{t('couldNotOpen')}</p>
         <p className="mt-1 text-sm text-ink-muted">{errorMessage(site.error)}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}/sites`}>
           {t('allSites')}
@@ -94,7 +94,7 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
-          <h2 className="font-display text-xl">{t('theme')}</h2>
+          <h2 className="font-heading text-xl">{t('theme')}</h2>
           <dl className="mt-2 divide-y divide-rule">
             {THEME.map((part) => (
               <div key={part} className="flex items-start justify-between gap-3 py-2">
@@ -129,7 +129,7 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
 
       <section aria-label={t('rooms')} className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-2xl">{t('rooms')}</h2>
+          <h2 className="font-heading text-2xl">{t('rooms')}</h2>
           <Button variant="secondary" busy={addRoom.isPending} onClick={() => addRoom.mutate(ref)}>
             {t('addRoom')}
           </Button>
@@ -180,7 +180,7 @@ function EncounterTable({
   const dirty = rows.some((r, i) => r !== site.document.encounters[i]);
   return (
     <Card>
-      <h2 className="font-display text-xl">{t('encounters')}</h2>
+      <h2 className="font-heading text-xl">{t('encounters')}</h2>
       <form
         className="mt-2 space-y-1.5"
         aria-label={t('encounterTable')}
@@ -269,7 +269,7 @@ function RoomCard({
     <Card>
       <article aria-label={t('room', { n: index + 1 })} className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-display text-xl">{t('room', { n: index + 1 })}</h3>
+          <h3 className="font-heading text-xl">{t('room', { n: index + 1 })}</h3>
           <select
             aria-label={t('roomType', { n: index + 1 })}
             value={room.type}

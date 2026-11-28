@@ -58,7 +58,7 @@ export function NotesPage({ campaignId }: { campaignId: string }) {
   if (campaign.isError || notes.isError) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('couldNotLoad')}</p>
+        <p className="font-heading text-xl">{t('couldNotLoad')}</p>
         <p className="mt-1 text-sm text-ink-muted">{errorMessage(campaign.error ?? notes.error)}</p>
       </Card>
     );
@@ -179,7 +179,7 @@ function NoteCard({ campaignId, note, onEdit }: { campaignId: string; note: Note
       <article aria-label={note.title}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="font-display text-xl leading-tight">{note.title}</h2>
+            <h2 className="font-heading text-xl leading-tight">{note.title}</h2>
             <p className="text-xs text-ink-muted">
               {note.isYours ? t('you') : (note.author.displayName ?? t('formerMember'))} ·{' '}
               {new Date(note.updatedAt).toLocaleString(locale, {

@@ -1,48 +1,90 @@
 @import 'tailwindcss';
 
 /* Design tokens (docs/rebuild/09 §3). Utilities: bg-paper, text-ink, border-rule, bg-accent, font-display… */
+/*
+ * Design tokens (docs/design/README.md). Colours come from the landing artwork: ink-black trees, snow-white
+ * paper, dusk violet sky, cream foliage, ember of the campfire. Light is the default; dark is a night version
+ * of the same scene, not an inversion. A theme is chosen by `data-theme` on <html> (set on the server from the
+ * `burrow-theme` cookie, so there is no flash), or follows the system when the attribute is absent.
+ */
 @theme {
-  --color-paper: #f6f0e1;
-  --color-paper-raised: #fffaf0;
-  --color-paper-sunken: #ece3cf;
-  --color-ink: #2a2118;
-  --color-ink-muted: #6b5d4b;
-  --color-rule: #d8ccb4;
-  --color-accent: #8c3b2a;
-  --color-accent-hover: #74301f;
-  --color-on-accent: #fffaf0;
-  --color-moss: #4f6b3a;
-  --color-dusk: #3d4a63;
-  --color-warn: #a86a12;
-  --color-danger: #a3261b;
+  --color-paper: #fbfaf7;
+  --color-paper-raised: #ffffff;
+  --color-paper-sunken: #f2f0ea;
+  --color-ink: #1c1b21;
+  --color-ink-muted: #5c5966;
+  --color-rule: #e1ded6;
+  --color-rule-strong: #1c1b21;
+  --color-accent: #3d3860;
+  --color-accent-hover: #2b2746;
+  --color-on-accent: #ffffff;
+  --color-cream: #f3dcbd;
+  --color-moss: #3b6a3c;
+  --color-dusk: #5b5689;
+  --color-warn: #8f5600;
+  --color-danger: #b0281d;
 
-  --font-display: var(--font-fell), var(--font-display-cyr), 'Iowan Old Style', Georgia, serif;
+  --font-display: var(--font-pirata), var(--font-display-cyr), 'Iowan Old Style', Georgia, serif;
+  --font-heading: var(--font-display-cyr), var(--font-alegreya), system-ui, sans-serif;
   --font-sans: var(--font-alegreya), system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --radius-card: 6px;
-  --shadow-card: 0 1px 0 var(--color-rule), 0 2px 6px rgb(0 0 0 / 0.08);
+  --radius-card: 4px;
+  --shadow-card: none;
+}
+
+/* Night: the same scene after dark (both blocks hold the same values; keep them in sync). */
+:root[data-theme='dark'] {
+  --color-paper: #15141b;
+  --color-paper-raised: #1d1c25;
+  --color-paper-sunken: #101016;
+  --color-ink: #eeeae2;
+  --color-ink-muted: #aaa6b5;
+  --color-rule: #34313f;
+  --color-rule-strong: #eeeae2;
+  --color-accent: #f0d3ab;
+  --color-accent-hover: #f7e3c8;
+  --color-on-accent: #1c1b21;
+  --color-cream: #f0d3ab;
+  --color-moss: #9cc58b;
+  --color-dusk: #b9b4e3;
+  --color-warn: #e8b660;
+  --color-danger: #f28b7f;
+  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --color-paper: #1d1913;
-    --color-paper-raised: #27211a;
-    --color-paper-sunken: #16120d;
-    --color-ink: #efe6d2;
-    --color-ink-muted: #b9aa90;
-    --color-rule: #3f362a;
-    --color-accent: #d0705a;
-    --color-accent-hover: #e08470;
-    --color-on-accent: #1d1913;
-    --color-moss: #93b37a;
-    --color-dusk: #9fb0d0;
-    --color-warn: #e0a64a;
-    --color-danger: #ef7d70;
+  :root:not([data-theme='light']) {
+    --color-paper: #15141b;
+    --color-paper-raised: #1d1c25;
+    --color-paper-sunken: #101016;
+    --color-ink: #eeeae2;
+    --color-ink-muted: #aaa6b5;
+    --color-rule: #34313f;
+    --color-rule-strong: #eeeae2;
+    --color-accent: #f0d3ab;
+    --color-accent-hover: #f7e3c8;
+    --color-on-accent: #1c1b21;
+    --color-cream: #f0d3ab;
+    --color-moss: #9cc58b;
+    --color-dusk: #b9b4e3;
+    --color-warn: #e8b660;
+    --color-danger: #f28b7f;
+    color-scheme: dark;
   }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 html {
   color-scheme: light dark;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 body {
@@ -62,4 +104,22 @@ body {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/*
+ * Illustrated ribbon label (legacy art: hex-title-left/middle/right). The caps keep their proportions; the
+ * middle piece stretches to the text. Used under named hexes on the map and in the landing preview.
+ */
+.ribbon {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 0.2em 1.6em 0.35em;
+  color: #2a2620;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  line-height: 1.2;
+  background:
+    url('/images/hexes/hex-title-left.webp') left center / auto 100% no-repeat,
+    url('/images/hexes/hex-title-right.webp') right center / auto 100% no-repeat,
+    url('/images/hexes/hex-title-middle.webp') center / calc(100% - 2.4em) 100% no-repeat;
 }

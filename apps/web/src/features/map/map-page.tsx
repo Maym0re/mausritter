@@ -91,7 +91,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
   if (map.isError || campaign.isError) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('couldNotLoad')}</p>
+        <p className="font-heading text-xl">{t('couldNotLoad')}</p>
         <p className="mt-1 text-sm text-ink-muted">{errorMessage(map.error ?? campaign.error)}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
           {tc('backToCampaign')}
@@ -392,7 +392,7 @@ function EmptyMap({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
   if (!isGm) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('blankTitle')}</p>
+        <p className="font-heading text-xl">{t('blankTitle')}</p>
         <p className="mt-1 text-sm text-ink-muted">{t('blankHint')}</p>
       </Card>
     );
@@ -400,7 +400,7 @@ function EmptyMap({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
   return (
     <Card className="max-w-xl space-y-4">
       <div>
-        <h2 className="font-display text-2xl">{t('drawTitle')}</h2>
+        <h2 className="font-heading text-2xl">{t('drawTitle')}</h2>
         <p className="mt-1 text-sm text-ink-muted">{t('drawIntro')}</p>
       </div>
       <form
@@ -585,7 +585,7 @@ function Inspector({
       <Card className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="font-display text-2xl leading-tight">{title}</h2>
+            <h2 className="font-heading text-2xl leading-tight">{title}</h2>
             <p className="text-xs text-ink-muted">
               {t('hexSubtitle', { terrain: terrainName, q: hex.q, r: hex.r })}
             </p>
@@ -838,7 +838,7 @@ function SettlementCard({
   return (
     <Card className="space-y-3">
       <div>
-        <h3 className="font-display text-xl leading-tight">{settlement.name}</h3>
+        <h3 className="font-heading text-xl leading-tight">{settlement.name}</h3>
         <p className="text-xs text-ink-muted">
           {settlement.sizeLabel} · {settlement.governance}
         </p>
@@ -943,7 +943,7 @@ function HexNotes({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
   return (
     <Card className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg">{t('notesHere')}</h3>
+        <h3 className="font-heading text-lg">{t('notesHere')}</h3>
         <Link
           href={`/c/${campaignId}/notes?new=1&hex=${hex.q},${hex.r}`}
           className="text-xs text-accent underline"
@@ -1026,7 +1026,7 @@ function ObjectInspector({
   if (!isGm) {
     return (
       <Card>
-        <h2 className="font-display text-xl">{obj.label ?? title}</h2>
+        <h2 className="font-heading text-xl">{obj.label ?? title}</h2>
         {obj.label ? <p className="text-xs text-ink-muted">{title}</p> : null}
         <Button variant="ghost" className="mt-2 px-2 py-1 text-xs" onClick={onClose}>
           {t('close')}
@@ -1037,7 +1037,7 @@ function ObjectInspector({
   return (
     <Card className="space-y-3">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="font-display text-xl">{title}</h2>
+        <h2 className="font-heading text-xl">{title}</h2>
         {obj.visibility === 'all' ? <Badge tone="ok">{t('shown')}</Badge> : <Badge>{t('gmOnly')}</Badge>}
       </div>
       <form
@@ -1142,7 +1142,7 @@ function HexSites({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
   return (
     <Card className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg">{t('sitesHere')}</h3>
+        <h3 className="font-heading text-lg">{t('sitesHere')}</h3>
         <Link href={`/c/${campaignId}/sites?hex=${hex.q},${hex.r}`} className="text-xs text-accent underline">
           {t('newSiteHere')}
         </Link>

@@ -28,6 +28,7 @@ import { SpellsCard } from './spells-card';
 import { EmployerHirelingsCard, HirelingCard, layoutForKind } from './hirelings';
 import { CreaturePanel } from './creatures';
 import { LiveStatus } from '@/features/campaigns/presence';
+import { Portrait } from './portrait';
 import { useT } from '@/i18n/client';
 import type { Translator } from '@/i18n/core';
 import { common as commonMessages } from '@/i18n/messages/common';
@@ -155,7 +156,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
   if (query.isError) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('mouseNotFound')}</p>
+        <p className="font-heading text-xl">{t('mouseNotFound')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
           {tc('backToCampaign')}
         </Link>
@@ -166,46 +167,23 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
   const s = sheet.state;
   const canEdit = sheet.canEdit;
 
+  const identity: Array<[string, string | null]> =
+    sheet.kind === 'mouse'
+      ? [
+          [tg('background'), sheet.background],
+          [
+            tg('birthsign'),
+            sheet.birthsign
+              ? `${sheet.birthsign}${sheet.disposition ? ` (${sheet.disposition})` : ''}`
+              : null,
+          ],
+          [tg('coat'), sheet.coat],
+          [tg('physicalDetail'), sheet.physicalDetail],
+        ]
+      : [];
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link href={`/c/${campaignId}`} className="text-sm text-ink-muted hover:text-ink">
-            {t('backCampaign')}
-          </Link>
-          <h1 className="font-display text-4xl leading-tight">{sheet.name}</h1>
-          {sheet.kind === 'npc' ? (
-            <p className="text-sm text-ink-muted">
-              {t('creatureLine', { kind: sheet.creature?.kind ?? '' })}
-            </p>
-          ) : sheet.kind === 'hireling' ? (
-            <p className="text-sm text-ink-muted">
-              {t('hirelingLine', {
-                level: s.level,
-                type: sheet.hireling?.typeName.toLowerCase() ?? t('hirelingLower'),
-              })}
-              {sheet.employer ? t('hiredBy', { name: sheet.employer.name }) : ''}
-            </p>
-          ) : (
-            <p className="text-sm text-ink-muted">
-              {t('mouseLine', { level: s.level, background: sheet.background ?? t('mouseLower') })} ·{' '}
-              {sheet.birthsign ?? '—'}
-              {sheet.disposition ? ` (${sheet.disposition})` : ''} · {sheet.coat ?? ''}
-              {sheet.physicalDetail ? ` · ${sheet.physicalDetail}` : ''}
-            </p>
-          )}
-          <p className="text-xs text-ink-muted">
-            {t('playedBy', { name: sheet.owner.displayName ?? t('theGm') })}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {s.status !== 'active' ? <Badge tone="warn">{tg(`status.${s.status}`)}</Badge> : null}
-          {sheet.derived.encumbered ? <Badge tone="warn">{tg('encumbered')}</Badge> : null}
-          {sheet.derived.levelUpAvailable ? <Badge tone="ok">{t('levelUpAvailable')}</Badge> : null}
-          <LiveStatus campaignId={campaignId} where="sheet" live={live} />
-        </div>
-      </div>
-
       {message ? (
         <div
           role="status"
@@ -232,12 +210,87 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
         </p>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <div className="space-y-5">
+      {/* The sheet itself, arranged like the printed Mausritter character sheet. */}
+      <article aria-label={sheet.name} className="border border-rule-strong/80 bg-paper-raised">
+        <header className="flex flex-col-reverse gap-5 border-b border-rule p-4 sm:flex-row sm:items-start sm:justify-between md:p-6">
+          <div className="min-w-0 flex-1 space-y-3">
+            <Link href={`/c/${campaignId}`} className="text-sm text-ink-muted hover:text-ink">
+              {t('backCampaign')}
+            </Link>
+            <h1 className="font-display text-5xl leading-none">{sheet.name}</h1>
+            {sheet.kind === 'npc' ? (
+              <p className="text-sm text-ink-muted">
+                {t('creatureLine', { kind: sheet.creature?.kind ?? '' })}
+              </p>
+            ) : sheet.kind === 'hireling' ? (
+              <p className="text-sm text-ink-muted">
+                {t('hirelingLine', {
+                  level: s.level,
+                  type: sheet.hireling?.typeName.toLowerCase() ?? t('hirelingLower'),
+                })}
+                {sheet.employer ? t('hiredBy', { name: sheet.employer.name }) : ''}
+              </p>
+            ) : (
+              <dl aria-label={t('identity')} className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+                {identity.map(([label, value]) => (
+                  <div key={label} className="flex items-baseline gap-2 border-b border-rule pb-1">
+                    <dt className="shrink-0 font-heading text-xs font-bold tracking-wide text-ink-muted">
+                      {label}
+                    </dt>
+                    <dd className="min-w-0 truncate" title={value ?? undefined}>
+                      {value ?? '—'}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+              <span>{t('playedBy', { name: sheet.owner.displayName ?? t('theGm') })}</span>
+              {s.status !== 'active' ? <Badge tone="warn">{tg(`status.${s.status}`)}</Badge> : null}
+              {sheet.derived.encumbered ? <Badge tone="warn">{tg('encumbered')}</Badge> : null}
+              {sheet.derived.levelUpAvailable ? <Badge tone="ok">{t('levelUpAvailable')}</Badge> : null}
+              <LiveStatus campaignId={campaignId} where="sheet" live={live} />
+            </div>
+          </div>
+          <Portrait sheet={sheet} onSaved={apply} />
+        </header>
+
+        <div className="border-b border-rule p-4 md:p-6">
           <Scores sheet={sheet} onSaved={apply} onError={onError} />
+        </div>
+
+        <section aria-label={tg('inventory')} className="p-4 md:p-6">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-heading text-xl font-bold">{tg('inventory')}</h2>
+            <span className="text-xs text-ink-muted">
+              {t('slotsAndArmour', {
+                required: sheet.derived.requiredSlots,
+                capacity: sheet.derived.capacity,
+                armour: sheet.derived.armour,
+              })}
+            </span>
+          </div>
+          <InventoryGrid
+            layout={layoutForKind(sheet.kind)}
+            inventory={s.inventory}
+            level={s.level}
+            canEdit={canEdit}
+            onMove={(entryId, to) => move.mutate({ ...ref, entryId, to })}
+            onUsage={(entryId, delta) => delta !== 0 && usage.mutate({ ...ref, entryId, delta })}
+            onRemove={(entryId) => remove.mutate({ ...ref, entryId })}
+            onRejected={setMessage}
+          />
+          {canEdit ? (
+            <AddEntry busy={add.isPending} onAdd={(entry, slots) => add.mutate({ ...ref, entry, slots })} />
+          ) : null}
+        </section>
+      </article>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="space-y-5">
           {canEdit ? (
             <Card>
-              <h2 className="font-display text-xl">{t('harmAndHealing')}</h2>
+              <h2 className="font-heading text-xl">{t('harmAndHealing')}</h2>
               <DamageForm
                 armour={sheet.derived.armour}
                 busy={damage.isPending}
@@ -294,33 +347,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
             />
           )}
         </div>
-
         <div className="space-y-5">
-          <Card>
-            <div className="mb-3 flex items-baseline justify-between gap-2">
-              <h2 className="font-display text-xl">{tg('inventory')}</h2>
-              <span className="text-xs text-ink-muted">
-                {t('slotsAndArmour', {
-                  required: sheet.derived.requiredSlots,
-                  capacity: sheet.derived.capacity,
-                  armour: sheet.derived.armour,
-                })}
-              </span>
-            </div>
-            <InventoryGrid
-              layout={layoutForKind(sheet.kind)}
-              inventory={s.inventory}
-              level={s.level}
-              canEdit={canEdit}
-              onMove={(entryId, to) => move.mutate({ ...ref, entryId, to })}
-              onUsage={(entryId, delta) => delta !== 0 && usage.mutate({ ...ref, entryId, delta })}
-              onRemove={(entryId) => remove.mutate({ ...ref, entryId })}
-              onRejected={setMessage}
-            />
-            {canEdit ? (
-              <AddEntry busy={add.isPending} onAdd={(entry, slots) => add.mutate({ ...ref, entry, slots })} />
-            ) : null}
-          </Card>
           <Notes sheet={sheet} onSaved={apply} onError={onError} />
           {canEdit ? (
             <div className="flex justify-end">
@@ -398,9 +425,9 @@ function Scores({
 
   if (editing) {
     return (
-      <Card>
+      <section>
         <form onSubmit={submit} className="space-y-3 text-sm">
-          <h2 className="font-display text-xl">{t('editScores')}</h2>
+          <h2 className="font-heading text-xl">{t('editScores')}</h2>
           {[...ATTRIBUTES, 'hp' as const].map((k) => {
             const score = k === 'hp' ? s.hp : s.attributes[k];
             return (
@@ -430,60 +457,67 @@ function Scores({
             </Button>
           </div>
         </form>
-      </Card>
+      </section>
     );
   }
 
   return (
-    <Card>
+    <section>
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl">{t('scores')}</h2>
+        <h2 className="font-heading text-xl font-bold">{t('scores')}</h2>
         {sheet.canEdit ? (
           <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing(true)}>
             {t('edit')}
           </Button>
         ) : null}
       </div>
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        {ATTRIBUTES.map((a) => (
-          <div key={a} className="space-y-1">
-            <ScoreBox label={tg(a)} current={s.attributes[a].current} max={s.attributes[a].max} />
-            {sheet.canEdit ? (
-              <Button
-                variant="ghost"
-                className="w-full px-1 py-0.5 text-xs"
-                busy={saveRoll.isPending && saveRoll.variables?.attribute === a}
-                onClick={() =>
-                  saveRoll.mutate({
-                    campaignId: sheet.campaignId,
-                    characterId: sheet.id,
-                    attribute: a,
-                    mode: sheet.derived.encumbered ? 'disadvantage' : 'normal',
-                  })
-                }
-              >
-                {sheet.derived.encumbered ? t('saveRollDisadvantage') : t('saveRoll')}
-              </Button>
-            ) : null}
-          </div>
-        ))}
+      <div className="mt-3 grid gap-4 md:grid-cols-[3fr_2fr]">
+        <div className="grid grid-cols-3 gap-2">
+          {ATTRIBUTES.map((a) => (
+            <div key={a} className="space-y-1">
+              <ScoreBox label={tg(`${a}Long`)} current={s.attributes[a].current} max={s.attributes[a].max} />
+              {sheet.canEdit ? (
+                <Button
+                  variant="secondary"
+                  className="w-full px-1 py-1 text-xs"
+                  busy={saveRoll.isPending && saveRoll.variables?.attribute === a}
+                  onClick={() =>
+                    saveRoll.mutate({
+                      campaignId: sheet.campaignId,
+                      characterId: sheet.id,
+                      attribute: a,
+                      mode: sheet.derived.encumbered ? 'disadvantage' : 'normal',
+                    })
+                  }
+                >
+                  {sheet.derived.encumbered ? t('saveRollDisadvantage') : t('saveRoll')}
+                </Button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <ScoreBox label={tg('hp')} current={s.hp.current} max={s.hp.max} />
+          <ScoreBox label={t('pipsLabel')} current={s.pips} />
+          <ScoreBox
+            label={tg('level')}
+            current={s.level}
+            hint={sheet.derived.gritCapacity ? `${tg('grit')} ${sheet.derived.gritCapacity}` : undefined}
+          />
+          <ScoreBox
+            label={tg('xp')}
+            current={s.xp}
+            hint={sheet.derived.nextLevelXp ? t('nextLevelXp', { xp: sheet.derived.nextLevelXp }) : undefined}
+          />
+        </div>
       </div>
       {saveRoll.data ? (
-        <p className={`mt-2 text-sm ${saveRoll.data.success ? 'text-moss' : 'text-danger'}`} role="status">
+        <p className={`mt-3 text-sm ${saveRoll.data.success ? 'text-moss' : 'text-danger'}`} role="status">
           {saveRoll.data.title}: {saveRoll.data.detail}
         </p>
       ) : null}
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        <ScoreBox label={tg('hp')} current={s.hp.current} max={s.hp.max} />
-        <ScoreBox label={t('pipsLabel')} current={s.pips} />
-        <ScoreBox
-          label={tg('xp')}
-          current={s.xp}
-          hint={sheet.derived.nextLevelXp ? t('nextLevelXp', { xp: sheet.derived.nextLevelXp }) : undefined}
-        />
-      </div>
       <p className="mt-2 text-xs text-ink-muted">{t('savesHint')}</p>
-    </Card>
+    </section>
   );
 }
 
@@ -500,13 +534,13 @@ function ScoreBox({
 }) {
   const low = max !== undefined && current < max;
   return (
-    <div className="rounded-[var(--radius-card)] border border-rule p-2 text-center">
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">{label}</div>
-      <div className={`font-display text-2xl tabular-nums ${low ? 'text-danger' : ''}`}>
+    <div className="border border-rule-strong/70 px-2 py-1.5 text-center">
+      <div className="truncate font-heading text-xs font-bold tracking-wide text-ink-muted">{label}</div>
+      <div className={`text-3xl font-medium leading-tight tabular-nums ${low ? 'text-danger' : ''}`}>
         {current}
-        {max !== undefined ? <span className="text-base text-ink-muted">/{max}</span> : null}
+        {max !== undefined ? <span className="text-base font-normal text-ink-muted">/{max}</span> : null}
       </div>
-      {hint ? <div className="text-[10px] text-ink-muted">{hint}</div> : null}
+      {hint ? <div className="truncate text-[11px] text-ink-muted">{hint}</div> : null}
     </div>
   );
 }

@@ -63,7 +63,7 @@ export function TravelCard({ campaignId, map, hex }: { campaignId: string; map: 
 
   return (
     <Card className="space-y-2">
-      <h3 className="font-display text-lg">{t('partyAndTravel')}</h3>
+      <h3 className="font-heading text-lg">{t('partyAndTravel')}</h3>
       {!party ? (
         <>
           <p className="text-sm text-ink-muted">{t('partyNotOnMap')}</p>

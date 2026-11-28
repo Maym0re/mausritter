@@ -19,7 +19,7 @@ export async function CreatureCard({
       className="scroll-mt-4 rounded-[var(--radius-card)] border border-rule bg-paper-raised p-4 shadow-[var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-baseline gap-2">
-        <h2 className="font-display text-2xl">{creature.name}</h2>
+        <h2 className="font-heading text-2xl">{creature.name}</h2>
         {creature.warband ? <Badge tone="warn">{t('warbandScale')}</Badge> : null}
       </div>
       <p className="mt-1 font-semibold tabular-nums">

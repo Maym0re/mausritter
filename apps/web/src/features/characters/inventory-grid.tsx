@@ -94,6 +94,8 @@ export function InventoryGrid({
   const ctx = useMemo<InventoryContext>(() => ({ layout, level }), [layout, level]);
   const packSlots = layout.slots.filter((s) => s.startsWith('pack'));
   const [selected, setSelected] = useState<string | null>(null);
+  // While an item is dragged, the slots it can go to are highlighted (and the others dimmed).
+  const [dragging, setDragging] = useState<string | null>(null);
   const sensors = useSensors(
     // Mouse drags start after a small move; touch drags need a short press, so swipes still scroll the page.
     // (PointerSensor would also capture touch and turn every swipe that starts on an item into a drag.)
@@ -107,7 +109,17 @@ export function InventoryGrid({
   const grit = availableGritSlots(level);
   const selectedEntry = inventory.entries.find((e) => e.id === selected) ?? null;
 
+  const draggedEntry = inventory.entries.find((e) => e.id === dragging) ?? null;
+  const targets = useMemo(
+    () =>
+      draggedEntry
+        ? new Set(validPlacements(inventory, draggedEntry, ctx).flatMap((p) => p as string[]))
+        : null,
+    [draggedEntry, inventory, ctx],
+  );
+
   function onDragEnd({ active, over }: DragEndEvent) {
+    setDragging(null);
     if (!over || !canEdit) return;
     const entry = inventory.entries.find((e) => e.id === active.id);
     if (!entry) return;
@@ -120,37 +132,49 @@ export function InventoryGrid({
     if (target.join() !== entry.slots.join()) onMove(entry.id, target);
   }
 
-  const slotProps = { occupant, canEdit, selected, onSelect: setSelected, onUsage };
+  const slotProps = { occupant, canEdit, selected, onSelect: setSelected, onUsage, targets };
   return (
-    <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-      <div className="space-y-3">
-        <Row label={tg('paws')}>
-          <div className="grid grid-cols-2 gap-2">
-            <Slot id="mainPaw" {...slotProps} />
-            <Slot id="offPaw" {...slotProps} />
+    <DndContext
+      sensors={sensors}
+      onDragStart={({ active }) => setDragging(String(active.id))}
+      onDragCancel={() => setDragging(null)}
+      onDragEnd={onDragEnd}
+    >
+      <div className="space-y-4">
+        {/* Laid out like the printed sheet: paws, body, then the pack, each with how quickly its items come to hand. */}
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-[1fr_1fr_3fr]">
+          <Zone label={tg('paws')} hint={t('zonePaws')}>
+            <div className="grid grid-rows-2 gap-1.5">
+              <Slot id="mainPaw" {...slotProps} />
+              <Slot id="offPaw" {...slotProps} />
+            </div>
+          </Zone>
+          <Zone label={tg('body')} hint={t('zoneBody')}>
+            <div className="grid grid-rows-2 gap-1.5">
+              <Slot id="body1" {...slotProps} />
+              <Slot id="body2" {...slotProps} />
+            </div>
+          </Zone>
+          <div className="col-span-2 md:col-span-1">
+            <Zone label={tg('pack')} hint={t('zonePack')}>
+              <div
+                className={`grid grid-rows-2 gap-1.5 ${packSlots.length > 2 ? 'grid-flow-col grid-cols-3' : 'grid-cols-1'}`}
+              >
+                {packSlots.map((s) => (
+                  <Slot key={s} id={s} {...slotProps} />
+                ))}
+              </div>
+            </Zone>
           </div>
-        </Row>
-        <Row label={tg('body')}>
-          <div className="grid grid-cols-2 gap-2">
-            <Slot id="body1" {...slotProps} />
-            <Slot id="body2" {...slotProps} />
-          </div>
-        </Row>
-        <Row label={tg('pack')}>
-          <div className={`grid gap-2 ${packSlots.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {packSlots.map((s) => (
-              <Slot key={s} id={s} {...slotProps} />
-            ))}
-          </div>
-        </Row>
+        </div>
         {grit.length > 0 ? (
-          <Row label={tg('grit')}>
-            <div className="grid grid-cols-3 gap-2">
+          <Zone label={tg('grit')} hint={t('zoneGrit')}>
+            <div className="grid grid-cols-3 gap-1.5 md:grid-cols-5">
               {GRIT_SLOT_IDS.slice(0, grit.length).map((s) => (
                 <Slot key={s} id={s} {...slotProps} />
               ))}
             </div>
-          </Row>
+          </Zone>
         ) : null}
         <CarriedArea entries={carried} {...slotProps} />
       </div>
@@ -178,11 +202,12 @@ export function InventoryGrid({
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Zone({ label, hint, children }: { label: string; hint: string; children: React.ReactNode }) {
   return (
-    <div>
-      <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</div>
+    <div className="flex flex-col">
+      <div className="mb-1 font-heading text-sm font-bold tracking-wide">{label}</div>
       {children}
+      <div className="mt-1 text-[11px] leading-snug text-ink-muted">{hint}</div>
     </div>
   );
 }
@@ -194,9 +219,11 @@ type SlotProps = {
   selected: string | null;
   onSelect: (id: string | null) => void;
   onUsage: (entryId: string, delta: number) => void;
+  /** Slots the dragged item may go to; null when nothing is being dragged. */
+  targets: Set<string> | null;
 };
 
-function Slot({ id, occupant, canEdit, selected, onSelect, onUsage }: SlotProps) {
+function Slot({ id, occupant, canEdit, selected, onSelect, onUsage, targets }: SlotProps) {
   const t = useT(sheet);
   const tg = useT(game);
   const { setNodeRef, isOver } = useDroppable({ id, disabled: !canEdit });
@@ -210,8 +237,14 @@ function Slot({ id, occupant, canEdit, selected, onSelect, onUsage }: SlotProps)
           ? t('slotFilled', { slot: slotLabel(id, tg), entry: entryLabel(entry, tg) })
           : t('slotEmpty', { slot: slotLabel(id, tg) })
       }
-      className={`min-h-[var(--slot-size,5.5rem)] rounded-[var(--radius-card)] border border-dashed p-1 transition-colors ${
-        isOver ? 'border-accent bg-paper-sunken' : 'border-rule'
+      className={`min-h-[var(--slot-size,5.5rem)] rounded-[2px] border p-1 transition-colors ${
+        isOver
+          ? 'border-accent bg-cream/40 ring-2 ring-accent'
+          : targets
+            ? targets.has(id)
+              ? 'border-accent border-dashed bg-cream/20'
+              : 'border-rule opacity-50'
+            : 'border-rule-strong/70'
       }`}
     >
       {entry ? (
@@ -243,6 +276,7 @@ function Slot({ id, occupant, canEdit, selected, onSelect, onUsage }: SlotProps)
 
 function CarriedArea({
   entries,
+  targets,
   ...rest
 }: Omit<SlotProps, 'id' | 'occupant'> & { entries: InventoryEntry[] }) {
   const t = useT(sheet);
@@ -250,7 +284,7 @@ function CarriedArea({
   return (
     <div
       ref={setNodeRef}
-      className={`rounded-[var(--radius-card)] border border-dashed p-2 ${isOver ? 'border-accent bg-paper-sunken' : 'border-rule'}`}
+      className={`rounded-[2px] border border-dashed p-2 transition-colors ${isOver ? 'border-accent bg-cream/40' : targets ? 'border-accent' : 'border-rule'}`}
     >
       <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
         {t('carriedWithoutSlot')}
@@ -303,11 +337,11 @@ function EntryCard({
       {...listeners}
       {...attributes}
       onClick={() => onSelect(selected ? null : entry.id)}
-      className={`relative h-full cursor-pointer select-none rounded border bg-paper-raised p-1.5 text-left text-xs shadow-sm ${
-        isCondition ? 'border-danger/60' : 'border-rule'
-      } ${selected ? 'ring-2 ring-accent' : ''} ${isDragging ? 'z-10 opacity-80 shadow-lg' : ''}`}
+      className={`relative h-full cursor-grab touch-manipulation select-none rounded-[2px] border bg-paper p-1.5 text-left text-xs transition-shadow active:cursor-grabbing ${
+        isCondition ? 'border-danger/70' : 'border-rule'
+      } ${selected ? 'ring-2 ring-accent' : 'hover:border-ink-muted'} ${isDragging ? 'z-10 shadow-lg ring-2 ring-accent' : ''}`}
     >
-      <div className={`font-medium leading-tight ${isCondition ? 'text-danger' : ''}`}>
+      <div className={`text-sm font-medium leading-tight ${isCondition ? 'text-danger' : ''}`}>
         {entryLabel(entry, tg)}
       </div>
       {entry.kind === 'item' ? (
@@ -412,7 +446,7 @@ function EntryActions({
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="font-display text-lg">{entryLabel(entry, tg)}</div>
+          <div className="font-heading text-lg">{entryLabel(entry, tg)}</div>
           {entry.kind === 'item' ? (
             <div className="text-xs text-ink-muted">
               {t(`category.${entry.category}`)} · {entry.size === 2 ? t('twoSlots') : t('oneSlot')}

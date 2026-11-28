@@ -739,3 +739,30 @@ test('(t) i18n: switch the interface to Russian and back; the choice is remember
   await expect(gm.getByRole('button', { name: 'Try the demo' })).toBeVisible();
   await expect(gm.locator('html')).toHaveAttribute('lang', 'en');
 });
+
+test('(u) look and feel: theme switch is remembered; the player adds and removes a portrait; the shared screen shows only public things', async () => {
+  // Theme: System → Light → Dark, applied at once and rendered by the server on reload (no flash).
+  await player.goto(`/c/${campaignId}/m/${characterId}`);
+  const themeButton = player.getByRole('button', { name: /^Theme: / });
+  await themeButton.click();
+  await expect(player.locator('html')).toHaveAttribute('data-theme', 'light');
+  await themeButton.click();
+  await expect(player.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await player.reload();
+  await expect(player.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  // Portrait: any picture is cropped and re-encoded in the browser, then shown on the sheet.
+  await player.getByLabel('Add a portrait').setInputFiles('public/images/hexes/hex-forest.webp');
+  const img = player.getByRole('img', { name: 'Portrait of Bramble' });
+  await expect(img).toBeVisible();
+  expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(480);
+  player.once('dialog', (d) => void d.accept());
+  await player.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(img).toHaveCount(0);
+
+  // Shared screen: the players' view of the map, the party and public rolls.
+  await gm.goto(`/c/${campaignId}/table`);
+  await gm.getByRole('link', { name: 'Shared screen' }).click();
+  await expect(gm.getByRole('region', { name: 'Party' })).toContainText('Bramble');
+  await expect(gm.getByText('GM only')).toHaveCount(0);
+});

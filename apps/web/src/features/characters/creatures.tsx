@@ -53,7 +53,7 @@ export function CreaturePanel({ sheet, campaignId }: { sheet: CharacterSheetDto;
   return (
     <Card>
       <div className="flex flex-wrap items-baseline gap-2">
-        <h2 className="font-display text-xl">{c.kind}</h2>
+        <h2 className="font-heading text-xl">{c.kind}</h2>
         {c.warband ? <Badge tone="warn">{t('warbandScale')}</Badge> : null}
         {c.key ? (
           <Link href={`/rules/creatures#${c.key}`} className="text-xs text-accent underline">
@@ -137,7 +137,7 @@ export function CreaturesCard({
   return (
     <Card>
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="font-display text-xl">{tg('creatures')}</h2>
+        <h2 className="font-heading text-xl">{tg('creatures')}</h2>
         <Link href="/rules/creatures" className="text-xs text-accent underline">
           {t('bestiary')}
         </Link>
@@ -151,7 +151,7 @@ export function CreaturesCard({
               className="rounded-[var(--radius-card)] border border-rule p-3"
             >
               <div className="flex items-start justify-between gap-2">
-                <Link href={`/c/${campaignId}/m/${m.id}`} className="font-display text-lg hover:text-accent">
+                <Link href={`/c/${campaignId}/m/${m.id}`} className="font-heading text-lg hover:text-accent">
                   {m.name}
                 </Link>
                 {m.status !== 'active' ? <Badge tone="warn">{tg(`status.${m.status}`)}</Badge> : null}

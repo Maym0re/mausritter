@@ -55,7 +55,7 @@ export function FactionsPage({ campaignId }: { campaignId: string }) {
   if (!isGm) {
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{t('factionsGmOnly')}</p>
+        <p className="font-heading text-xl">{t('factionsGmOnly')}</p>
         <Link className="mt-3 inline-block text-accent underline" href={`/c/${campaignId}`}>
           {tc('backToCampaign')}
         </Link>
@@ -216,7 +216,7 @@ function FactionCard({
     <Card>
       <article aria-label={faction.name} className="space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-2xl">
+          <h2 className="font-heading text-2xl">
             {faction.name}{' '}
             {faction.canFieldWarband ? (
               <span title={t('canFieldWarbandHint')}>

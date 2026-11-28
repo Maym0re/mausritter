@@ -37,7 +37,7 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
     const notFound = isDefinedError(campaign.error) && campaign.error.code === 'NOT_FOUND';
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">{notFound ? t('campaignNotFound') : t('couldNotLoad')}</p>
+        <p className="font-heading text-xl">{notFound ? t('campaignNotFound') : t('couldNotLoad')}</p>
         <p className="mt-1 text-sm text-ink-muted">
           {notFound ? t('notFoundHint') : errorMessage(campaign.error)}
         </p>
@@ -153,7 +153,7 @@ function Members({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
   );
   return (
     <Card>
-      <h2 className="mb-3 font-display text-xl">{t('table')}</h2>
+      <h2 className="mb-3 font-heading text-xl">{t('table')}</h2>
       {members.isPending ? <p className="text-sm text-ink-muted">{tc('loading')}</p> : null}
       <ErrorText>
         {members.isError ? errorMessage(members.error) : remove.isError ? errorMessage(remove.error) : null}
@@ -221,7 +221,7 @@ function Invites({ campaignId }: { campaignId: string }) {
   return (
     <Card>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-display text-xl">{t('invites')}</h2>
+        <h2 className="font-heading text-xl">{t('invites')}</h2>
         <Button variant="secondary" busy={create.isPending} onClick={() => create.mutate({ campaignId })}>
           {t('newInvite')}
         </Button>
@@ -340,7 +340,7 @@ function Settings({ campaign }: { campaign: CampaignDto }) {
 
   return (
     <Card>
-      <h2 className="mb-3 font-display text-xl">{t('settings')}</h2>
+      <h2 className="mb-3 font-heading text-xl">{t('settings')}</h2>
       <form key={campaign.version} onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
         <Field label={t('name')} htmlFor="settings-name">
           <Input id="settings-name" name="name" required maxLength={80} defaultValue={campaign.name} />

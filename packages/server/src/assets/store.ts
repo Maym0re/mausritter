@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, count, eq, sum } from 'drizzle-orm';
 import type { Db, Tx } from '../db/client';
-import { asset } from '../db/schema';
+import { asset, mapObject } from '../db/schema';
 
 type Conn = Db | Tx;
 
@@ -68,11 +68,16 @@ export async function deleteAsset(tx: Tx, id: string) {
   await tx.delete(asset).where(eq(asset.id, id));
 }
 
-/** Count and total size of a campaign's stored assets, for quotas. */
-export async function assetUsage(conn: Conn, campaignId: string): Promise<{ count: number; bytes: number }> {
+/** Count and total size of the images placed on a campaign's map, for the map quota. */
+export async function assetUsage(
+  conn: Conn,
+  campaignId: string,
+  mapId: string,
+): Promise<{ count: number; bytes: number }> {
   const [row] = await conn
     .select({ count: count(), bytes: sum(asset.byteSize) })
     .from(asset)
+    .innerJoin(mapObject, and(eq(mapObject.assetId, asset.id), eq(mapObject.mapId, mapId)))
     .where(eq(asset.campaignId, campaignId));
   return { count: row?.count ?? 0, bytes: Number(row?.bytes ?? 0) };
 }
