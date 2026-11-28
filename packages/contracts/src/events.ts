@@ -16,6 +16,7 @@ export const CampaignEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('notes.changed'), campaignId: CampaignIdSchema }),
   z.object({ type: z.literal('sites.changed'), campaignId: CampaignIdSchema }),
   z.object({ type: z.literal('tables.changed'), campaignId: CampaignIdSchema }),
+  z.object({ type: z.literal('sessions.changed'), campaignId: CampaignIdSchema }),
   z.object({ type: z.literal('log.appended'), campaignId: CampaignIdSchema, id: z.int() }),
   z.object({
     type: z.literal('character.updated'),

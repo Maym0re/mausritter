@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt } from 'drizzle-orm';
 import type { LogEntryDto } from '@mausritter/contracts';
 import type { Db, Tx } from '../../db/client';
 import { campaignLog, character, user } from '../../db/schema';
@@ -31,6 +31,8 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'map.generated': 'table',
   'map.revealed': 'table',
   'map.imported': 'table',
+  'session.started': 'table',
+  'session.ended': 'table',
   'note.shared': 'table',
   'site.encounter': 'encounter',
   'table.roll': 'roll',
@@ -224,6 +226,13 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
         detail: num(p.xp) ? `+${num(p.xp)} XP` : 'no XP (not above the daily wage)',
         tone: 'good',
       };
+    case 'session.started':
+      return {
+        ...base,
+        title: `Session ${num(p.number) ?? '?'} begins${str(p.title) ? `: ${str(p.title)}` : ''}`,
+      };
+    case 'session.ended':
+      return { ...base, title: `Session ${num(p.number) ?? '?'} ends` };
     case 'map.imported':
       return {
         ...base,
@@ -326,4 +335,44 @@ export async function getLogEntry(db: Conn, id: number): Promise<LogEntryDto | n
     .limit(1);
   const r = rows[0];
   return r ? describe(r.row, r.actorName, null) : null;
+}
+
+/** Public log entries strictly between two log ids, oldest first, with display titles (for session recaps). */
+export async function listPublicLogBetween(
+  db: Conn,
+  campaignId: string,
+  afterId: number,
+  beforeId: number,
+): Promise<Array<{ type: string; payload: Record<string, unknown>; title: string }>> {
+  const rows = await db
+    .select({ row: campaignLog, actorName: user.name })
+    .from(campaignLog)
+    .leftJoin(user, eq(user.id, campaignLog.actorUserId))
+    .where(
+      and(
+        eq(campaignLog.campaignId, campaignId),
+        eq(campaignLog.visibility, 'all'),
+        gt(campaignLog.id, afterId),
+        lt(campaignLog.id, beforeId),
+      ),
+    )
+    .orderBy(asc(campaignLog.id));
+  const ids = [
+    ...new Set(
+      rows.map((r) => (r.row.payload as P).characterId).filter((v): v is string => typeof v === 'string'),
+    ),
+  ];
+  const names = new Map<string, string>();
+  if (ids.length) {
+    for (const c of await db
+      .select({ id: character.id, name: character.name })
+      .from(character)
+      .where(inArray(character.id, ids)))
+      names.set(c.id, c.name);
+  }
+  return rows.map((r) => ({
+    type: r.row.type,
+    payload: r.row.payload as Record<string, unknown>,
+    title: describe(r.row, r.actorName, names.get(String((r.row.payload as P).characterId)) ?? null).title,
+  }));
 }

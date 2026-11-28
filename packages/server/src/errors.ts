@@ -15,7 +15,8 @@ export type AppErrorCode =
   | 'NOTE_RULE'
   | 'SITE_RULE'
   | 'TABLE_RULE'
-  | 'TRAVEL_RULE';
+  | 'TRAVEL_RULE'
+  | 'SESSION_RULE';
 
 export class AppError extends Error {
   constructor(

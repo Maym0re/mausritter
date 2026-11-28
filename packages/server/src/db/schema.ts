@@ -14,6 +14,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -439,6 +440,37 @@ export const customTable = pgTable(
   ],
 );
 
+// ---------- Game sessions (docs/rules/sessions.md)
+
+/** A numbered play session: the log entries and game time it covered, and a recap the GM can share. */
+export const gameSession = pgTable(
+  'game_session',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull(),
+    title: text('title').notNull().default(''),
+    startedAt: ts('started_at').notNull(),
+    endedAt: ts('ended_at'),
+    /** Log ids of the "session started" and "session ended" entries; the recap covers what lies between. */
+    startLogId: bigint('start_log_id', { mode: 'number' }).notNull(),
+    endLogId: bigint('end_log_id', { mode: 'number' }),
+    /** The clock (elapsed Turns) at start and end, for the game time a session covered. */
+    startTurns: integer('start_turns').notNull(),
+    endTurns: integer('end_turns'),
+    recap: text('recap').notNull().default(''),
+    shared: boolean('shared').notNull().default(false),
+    version: integer('version').notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex('game_session_number_idx').on(t.campaignId, t.number),
+    check('game_session_title_length', sql`char_length(${t.title}) <= 120`),
+    check('game_session_recap_length', sql`char_length(${t.recap}) <= 20000`),
+  ],
+);
+
 // ---------- Notes and handouts (docs/rules/notes.md)
 
 export const NOTE_VISIBILITIES = ['private', 'gm', 'members', 'party'] as const;
@@ -505,5 +537,6 @@ export const schema = {
   mapObject,
   adventureSite,
   customTable,
+  gameSession,
 };
 export type Schema = typeof schema;
