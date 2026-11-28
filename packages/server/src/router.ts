@@ -11,6 +11,7 @@ import { tablesProcedures } from './modules/tables/procedures';
 import { generatorsProcedures } from './modules/generators/procedures';
 import { sessionsProcedures } from './modules/sessions/procedures';
 import { presenceProcedures } from './modules/presence/procedures';
+import { factionsProcedures } from './modules/factions/procedures';
 
 const meProcedures = {
   get: authed.me.get.handler(async ({ context, errors }) => {
@@ -37,6 +38,7 @@ export const router = pub.router({
   generators: generatorsProcedures,
   sessions: sessionsProcedures,
   presence: presenceProcedures,
+  factions: factionsProcedures,
 });
 
 export type Router = typeof router;

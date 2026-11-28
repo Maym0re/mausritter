@@ -36,6 +36,8 @@ const SHOWN: Record<string, LogEntryDto['kind']> = {
   'note.shared': 'table',
   'site.encounter': 'encounter',
   'table.roll': 'roll',
+  'faction.progress': 'roll',
+  'faction.interference': 'table',
   generator: 'table',
   travel: 'clock',
   forage: 'clock',
@@ -247,6 +249,39 @@ export function describe(row: LogRow, actorName: string | null, characterName: s
         result: num(p.roll),
         detail: str(p.entry),
       };
+    case 'faction.progress': {
+      const marks = num(p.marks) ?? 0;
+      const goal = str(p.goalName) ?? 'its goal';
+      return {
+        ...base,
+        title: `${str(p.factionName) ?? 'A faction'} works towards “${goal}”`,
+        result: num(p.total),
+        tone: marks > 0 ? 'good' : 'neutral',
+        detail: [
+          `d6 ${num(p.roll) ?? '?'} +${num(p.bonus) ?? 0} −${num(p.penalty) ?? 0}`,
+          marks > 0
+            ? `${marks} progress (${num(p.progress) ?? '?'}/${num(p.goalMarks) ?? '?'})`
+            : 'no progress',
+          p.completed === true ? 'goal complete: add a new resource' : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
+    case 'faction.interference': {
+      const amount = num(p.amount) ?? 0;
+      return {
+        ...base,
+        title: `The mice ${amount > 0 ? 'help' : 'set back'} ${str(p.factionName) ?? 'a faction'}: “${str(p.goalName) ?? 'a goal'}”`,
+        detail: [
+          `${amount > 0 ? '+' : '−'}${Math.abs(amount)} progress (${num(p.progress) ?? '?'}/${num(p.goalMarks) ?? '?'})`,
+          str(p.note),
+          p.completed === true ? 'goal complete: add a new resource' : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      };
+    }
     case 'table.roll':
       return {
         ...base,

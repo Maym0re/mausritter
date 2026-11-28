@@ -471,6 +471,31 @@ export const gameSession = pgTable(
   ],
 );
 
+// ---------- Factions (docs/rules/factions.md), GM only
+
+export const faction = pgTable(
+  'faction',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaign.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    notes: text('notes').notNull().default(''),
+    /** [{ id, name }] in order. */
+    resources: jsonb('resources').$type<{ id: string; name: string }[]>().notNull().default([]),
+    /** [{ id, name, marks, progress }] in order; the first goal that is not complete is the current one. */
+    goals: jsonb('goals')
+      .$type<{ id: string; name: string; marks: number; progress: number }[]>()
+      .notNull()
+      .default([]),
+    version: integer('version').notNull().default(0),
+    createdAt: ts('created_at').notNull(),
+    updatedAt: ts('updated_at').notNull(),
+  },
+  (t) => [index('faction_campaign_idx').on(t.campaignId)],
+);
+
 // ---------- Presence and command receipts (docs/rebuild/08)
 
 /** Who is at the table: refreshed by a heartbeat; "online" means seen recently. Works across server instances. */
@@ -576,5 +601,6 @@ export const schema = {
   gameSession,
   presence,
   commandReceipt,
+  faction,
 };
 export type Schema = typeof schema;
