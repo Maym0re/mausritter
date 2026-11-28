@@ -1,5 +1,6 @@
 'use client';
 
+import { places } from '@/i18n/messages/places';
 import { CardPanel } from '@/features/cards/card-controls';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -23,6 +24,7 @@ import { common } from '@/i18n/messages/common';
 export function CampaignPage({ campaignId }: { campaignId: string }) {
   const t = useT(campaigns);
   const tc = useT(common);
+  const tp = useT(places);
   const router = useRouter();
   const ref = { input: { campaignId } };
   const campaign = useQuery(orpc.campaign.get.queryOptions(ref));
@@ -80,6 +82,12 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
           className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
         >
           {isGm ? t('hexcrawlMap') : t('openMap')}
+        </Link>
+        <Link
+          href={`/c/${campaignId}/places`}
+          className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
+        >
+          {tp('places')}
         </Link>
         <Link
           href={`/c/${campaignId}/notes`}

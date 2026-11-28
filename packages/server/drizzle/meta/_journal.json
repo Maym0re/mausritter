@@ -134,6 +134,13 @@
       "when": 1795889566107,
       "tag": "0018_shown_card",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795892679957,
+      "tag": "0019_site_locations",
+      "breakpoints": true
     }
   ]
 }

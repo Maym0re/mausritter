@@ -59,15 +59,42 @@ Any card can carry a line for the table ("It watches you from the rafters."). Sh
 - **Permissions:** only GMs show and hide cards. A GM can show only what they can read, so another member's private note stays private, and only things from the same campaign. Members read the current card through `cards.shown`; `card.changed` tells screens to refetch it.
 - **Storage:** one `shown_card` row per campaign: content as JSON, the caption, and the portrait asset with `on delete set null`.
 
+## Implemented: location maps for adventure sites ("Places")
+
+- **Adding a map:** a GM uploads a picture on an adventure site's page: a drawn map, a photo of a hand-drawn one, or anything else. It is shrunk in the browser and checked on the server, like map images (PNG, JPEG or WebP, 2 MB, 4096 px).
+- **The place page** (`/c/{id}/places/{site}`) shows the picture with:
+  - room pins, drawn as numbered circles: dashed while hidden, solid once revealed;
+  - mouse tokens: portrait or initial.
+- **What the GM does there:**
+  - pin a room ("Place room 2 on the map", then click), drag it, or nudge it with the arrow keys;
+  - remove a pin;
+  - reveal a room;
+  - tick "Players can open this map";
+  - replace the picture (the pins stay), or remove the map.
+- **What players see:** shared maps only, listed under **Places** on the campaign page.
+  - Only revealed rooms that are pinned, by number. Never a room's type (a "Trap" pin would give it away), and nothing else from the site's prep.
+  - The picture itself is served to players only while the map is shared.
+- **Mice:**
+  - Every living mouse can stand on a place's map: drag a token from the "Mice" list onto the picture, or use "Put {name} on the map".
+  - Dragging it off the picture, or "Take {name} off the map", removes it.
+  - Players move their own mice, and only on a shared map; the GM moves any mouse.
+  - Positions are fractions of the picture, so they survive a replaced image of another size.
+- **Shared screen:** a "Show" picker switches between the hex map and any shared place. It draws exactly the players' view.
+- **Realtime:** `location.changed` goes to everyone while the map is shared (or was a moment ago), otherwise to GMs only.
+- **Storage:** two tables.
+  - `site_location`: the image, `shared`, and the pins as JSON aligned with the site's rooms. Removing a room removes its pin and keeps the others on their rooms. The image is deleted with the map or the site.
+  - `site_token`: one row per mouse on a place's map.
+- **Built with plain HTML rather than the canvas:** pins and tokens are real buttons (focusable, named, nudged with the arrow keys). A single image with a few dozen markers doesn't need Konva.
+
 ## Recommended next steps (in order of value per effort)
 
-| Idea                                                                                                                     | How it fits                                                                 | Effort |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ------ |
-| **Location maps for adventure sites.** An uploaded image per site, with room markers and mouse tokens; GM reveals rooms. | The same canvas and object model with an image background instead of hexes. | M      |
-| **Subtle animation.** The party token walks along the route on travel; revealed hexes fade in.                           | Canvas-only, honours reduced motion.                                        | S      |
+| Idea                                                                                              | How it fits                                                                                                | Effort |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------ |
+| **Subtle animation.** The party token walks along the route on travel; revealed hexes fade in.    | Canvas-only, honours reduced motion.                                                                       | S      |
+| **Pings and fog on location maps.** Ping a spot in a place; hide unexplored parts of the picture. | Pings reuse `map.ping` with a site id; fog is a GM-painted mask over the picture, revealed with the rooms. | S–M    |
 
 Not recommended: grids with measured movement, initiative trackers with turn timers, dynamic lighting, character sheets embedded in the canvas. Mausritter's rules don't need them, and they bring Roll20's complexity.
 
 ## Technical notes
 
-Pings showed the pattern for realtime events that carry data: one event type on the same SSE channel, validated on the client, with no state on the server. Encounter cards ended up needing only a notification (`card.changed`) and a snapshot row. Location maps can reuse the token model (a position per mouse) and the object model on an image background.
+Pings showed the pattern for realtime events that carry data: one event type on the same SSE channel, validated on the client, with no state on the server. Encounter cards ended up needing only a notification (`card.changed`) and a snapshot row.

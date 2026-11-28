@@ -454,6 +454,43 @@ export const adventureSite = pgTable(
   ],
 );
 
+/** A room's place on a location map, in fractions of the image (0–1), and whether players may see it. */
+export type LocationPin = { x: number; y: number; revealed: boolean };
+
+/**
+ * The location map of an adventure site (docs/design/tabletop.md): one uploaded image, room pins aligned with
+ * the site document's rooms (null = not placed), and whether players may open it.
+ */
+export const siteLocation = pgTable('site_location', {
+  siteId: uuid('site_id')
+    .primaryKey()
+    .references(() => adventureSite.id, { onDelete: 'cascade' }),
+  assetId: uuid('asset_id')
+    .notNull()
+    .references(() => asset.id, { onDelete: 'cascade' }),
+  shared: boolean('shared').notNull().default(false),
+  pins: jsonb('pins').$type<Array<LocationPin | null>>().notNull().default([]),
+  version: integer('version').notNull().default(0),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** Where a mouse stands on a site's location map (fractions of the image). No row: not on that map. */
+export const siteToken = pgTable(
+  'site_token',
+  {
+    siteId: uuid('site_id')
+      .notNull()
+      .references(() => adventureSite.id, { onDelete: 'cascade' }),
+    characterId: uuid('character_id')
+      .notNull()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    x: doublePrecision('x').notNull(),
+    y: doublePrecision('y').notNull(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.siteId, t.characterId] })],
+);
+
 // ---------- Custom roll tables (docs/rules/tables.md)
 
 /** A GM's own roll table: one entry per face of a single die (TABLE-1). */
@@ -661,6 +698,8 @@ export const schema = {
   mapToken,
   shownCard,
   adventureSite,
+  siteLocation,
+  siteToken,
   customTable,
   gameSession,
   presence,

@@ -1,7 +1,26 @@
 import { asAuthed, authed, run } from '../../orpc';
 import * as service from './service';
+import * as location from './location';
 
 export const sitesProcedures = {
+  locations: authed.sites.locations.handler(({ context, input, errors }) =>
+    run(errors, () => location.listLocations(asAuthed(context), input)),
+  ),
+  location: authed.sites.location.handler(({ context, input, errors }) =>
+    run(errors, () => location.getLocation(asAuthed(context), input)),
+  ),
+  setLocationImage: authed.sites.setLocationImage.handler(({ context, input, errors }) =>
+    run(errors, () => location.setLocationImage(asAuthed(context), input)),
+  ),
+  removeLocation: authed.sites.removeLocation.handler(({ context, input, errors }) =>
+    run(errors, () => location.removeLocation(asAuthed(context), input)),
+  ),
+  updateLocation: authed.sites.updateLocation.handler(({ context, input, errors }) =>
+    run(errors, () => location.updateLocation(asAuthed(context), input)),
+  ),
+  moveLocationToken: authed.sites.moveLocationToken.handler(({ context, input, errors }) =>
+    run(errors, () => location.moveLocationToken(asAuthed(context), input)),
+  ),
   list: authed.sites.list.handler(({ context, input, errors }) =>
     run(errors, () => service.listSites(asAuthed(context), input)),
   ),

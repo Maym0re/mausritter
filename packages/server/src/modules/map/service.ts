@@ -41,6 +41,7 @@ import {
 } from '../../db/schema';
 import { portraitUrl } from '../characters/projections';
 import { isShownAsset } from '../cards/service';
+import { isSharedLocationAsset } from '../sites/location';
 import { canCharacter } from '../characters/policy';
 import { sniffImage } from '../../assets/image';
 import { assetUsage, deleteAsset, getAsset, putAsset } from '../../assets/store';
@@ -706,7 +707,7 @@ export async function readMapAsset(ctx: AuthedCtx, campaignId: string, assetId: 
     // A creature's portrait is GM prep, until the GM shows its card to the table.
     if (!canCharacter.view(member, portraitOf) && !(await isShownAsset(ctx.db, campaignId, assetId)))
       fail('NOT_FOUND');
-  } else if (!can.editCampaign(member)) {
+  } else if (!can.editCampaign(member) && !(await isSharedLocationAsset(ctx.db, campaignId, assetId))) {
     const [map] = await ctx.db
       .select({ id: hexMap.id })
       .from(hexMap)

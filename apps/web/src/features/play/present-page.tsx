@@ -2,6 +2,8 @@
 
 import { CardView } from '@/features/cards/card-view';
 import { useShownCard } from '@/features/cards/use-cards';
+import { LocationMap } from '@/features/sites/location-map';
+import { places } from '@/i18n/messages/places';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -34,6 +36,12 @@ export function PresentPage({ campaignId }: { campaignId: string }) {
   const [fullscreen, setFullscreen] = useState(false);
   const allPings = usePings(campaignId);
   const shown = useShownCard(campaignId);
+  const tp = useT(places);
+  const locations = useQuery(orpc.sites.locations.queryOptions(ref));
+  // Only maps players may open; a GM's unshared maps never reach the shared screen.
+  const sharedPlaces = (locations.data ?? []).filter((l) => l.shared);
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const place = sharedPlaces.find((l) => l.siteId === placeId) ?? null;
 
   const view = useMemo(() => {
     const m = mapQ.data;
@@ -82,7 +90,26 @@ export function PresentPage({ campaignId }: { campaignId: string }) {
           </Link>
         </div>
       </div>
-      <p className="text-sm text-ink-muted">{t('presentHint')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-ink-muted">{t('presentHint')}</p>
+        {sharedPlaces.length ? (
+          <label className="flex items-center gap-2 text-sm">
+            {tp('view')}
+            <select
+              className="rounded-[var(--radius-card)] border border-rule bg-paper-raised px-2 py-1"
+              value={place?.siteId ?? ''}
+              onChange={(e) => setPlaceId(e.target.value || null)}
+            >
+              <option value="">{tp('hexMap')}</option>
+              {sharedPlaces.map((l) => (
+                <option key={l.siteId} value={l.siteId}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="relative h-[70svh] min-h-80 overflow-hidden border border-rule-strong/70">
@@ -94,7 +121,13 @@ export function PresentPage({ campaignId }: { campaignId: string }) {
               <CardView card={shown.data} large />
             </div>
           ) : null}
-          {view ? (
+          {place ? (
+            <div className="flex h-full items-center justify-center overflow-auto bg-paper-sunken">
+              <div className="w-full max-w-[calc(70svh*1.4)]">
+                <LocationMap campaignId={campaignId} siteId={place.siteId} audience="players" />
+              </div>
+            </div>
+          ) : view ? (
             <HexCanvas
               hexes={view.hexes}
               settlementNames={view.names}

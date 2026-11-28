@@ -188,6 +188,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-065 | P2 ✅ | Factions with goal progress tracks | S | B-052 |
 | B-066 | P2 ✅ | Tabletop: map pings and mouse tokens (split the party on the hex map) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-032, B-061 |
 | B-067 | P2 ✅ | Encounter cards: the GM shows a creature, bestiary entry, note, site room or custom card to the table (shared screen, players' pop-up) — [docs/design/tabletop.md](../design/tabletop.md) | S | B-052, B-054, B-062 |
+| B-068 | P2 ✅ | Location maps for adventure sites: an uploaded map, room pins revealed one by one, mice moved by their players, a view on the shared screen — [docs/design/tabletop.md](../design/tabletop.md) | M | B-054, B-066 |
 | B-080 | P3 | Warbands (scale flag, battle rules, upkeep) | M | B-051 |
 | B-081 | P3 | Constructions calculator | S | — |
 | B-082 | P3 | Offline read-only PWA for sheets | M | B-027 |

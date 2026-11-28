@@ -22,6 +22,7 @@ import type { Db, Tx } from '../../db/client';
 import { adventureSite, hex, hexMap, settlement } from '../../db/schema';
 import { fail } from '../../errors';
 import { appendLog, findMember } from '../campaigns/repo';
+import { dropLocationImages, dropRoomPin } from './location';
 
 type Conn = Db | Tx;
 type SiteRow = typeof adventureSite.$inferSelect;
@@ -267,9 +268,10 @@ export function addRoom(ctx: AuthedCtx, input: Ref) {
 }
 
 export function removeRoom(ctx: AuthedCtx, input: Ref & { index: number }) {
-  return change(ctx, input, undefined, async (_row, doc) => {
+  return change(ctx, input, undefined, async (row, doc, tx) => {
     roomAt(doc, input.index);
     if (doc.rooms.length <= 1) fail('SITE_RULE', { rule: 'LAST_ROOM' });
+    await dropRoomPin(tx, row.id, input.index);
     return { document: { ...doc, rooms: doc.rooms.filter((_, i) => i !== input.index) } };
   });
 }
@@ -296,6 +298,12 @@ export async function rollEncounter(ctx: AuthedCtx, input: Ref) {
 export async function deleteSite(ctx: AuthedCtx, input: Ref) {
   await ctx.db.transaction(async (tx) => {
     await requireGm(ctx, tx, input.campaignId);
+    const [site] = await tx
+      .select({ id: adventureSite.id })
+      .from(adventureSite)
+      .where(and(eq(adventureSite.id, input.siteId), eq(adventureSite.campaignId, input.campaignId)))
+      .limit(1);
+    if (site) await dropLocationImages(tx, [site.id]);
     const deleted = await tx
       .delete(adventureSite)
       .where(and(eq(adventureSite.id, input.siteId), eq(adventureSite.campaignId, input.campaignId)))

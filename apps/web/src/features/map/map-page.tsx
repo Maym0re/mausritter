@@ -10,6 +10,7 @@ import type { HexDto, MapDto, MapObjectDto, MapTokenDto, SettlementDto } from '@
 import { MAP_QUOTAS, MARKER_ICONS, TERRAIN_LIST } from '@mausritter/contracts';
 import { axialToPixel, hexKey, pixelToAxial, planRoute, type Axial } from '@mausritter/rules';
 import { orpc } from '@/lib/orpc';
+import { shrinkImage } from '@/lib/images';
 import { authClient } from '@/lib/auth-client';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from '@/shared/ui';
@@ -21,8 +22,8 @@ import { TravelCard } from './travel-card';
 import { emitPing, usePings } from './pings';
 import { download, exportMapFile, fileSafe, importMapFile } from './map-file';
 import { LiveStatus } from '@/features/campaigns/presence';
-import { activeLocale, useT } from '@/i18n/client';
-import { translator, type Translator } from '@/i18n/core';
+import { useT } from '@/i18n/client';
+import type { Translator } from '@/i18n/core';
 import { common } from '@/i18n/messages/common';
 import { game } from '@/i18n/messages/game';
 import { map as mapMessages } from '@/i18n/messages/map';
@@ -1142,26 +1143,6 @@ function HexNotes({ campaignId, hex }: { campaignId: string; hex: HexDto }) {
       )}
     </Card>
   );
-}
-
-/**
- * Downscale to at most 2048 px on the long side and re-encode as WebP before upload (ADR 0012). The server
- * still checks the bytes and the size.
- */
-async function shrinkImage(file: File): Promise<File> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  for (const quality of [0.85, 0.7, 0.5]) {
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
-    if (blob && blob.size <= MAP_QUOTAS.imageBytes)
-      return new File([blob], 'map-image.webp', { type: 'image/webp' });
-  }
-  throw new Error(translator(mapMessages, activeLocale())('imageTooLarge'));
 }
 
 function ObjectInspector({

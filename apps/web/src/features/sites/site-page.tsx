@@ -1,5 +1,6 @@
 'use client';
 
+import { LocationCard } from './location-card';
 import { ShowCardButton } from '@/features/cards/show-card-button';
 import type { CardSourceInput } from '@mausritter/contracts';
 import Link from 'next/link';
@@ -93,6 +94,7 @@ export function SitePage({ campaignId, siteId }: { campaignId: string; siteId: s
         </PageTitle>
       </div>
       <ErrorText>{error ? siteError(t, error) : null}</ErrorText>
+      <LocationCard campaignId={campaignId} siteId={siteId} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>

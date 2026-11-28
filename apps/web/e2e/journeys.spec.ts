@@ -837,3 +837,44 @@ test('(w) encounter cards: the GM shows a card; it pops up for the player, sits 
   await gm.getByRole('button', { name: 'Take it off the table' }).click();
   await expect(player.getByRole('article', { name: 'Shown to the table' })).toHaveCount(0);
 });
+
+test('(x) location maps: the GM maps a site, reveals a room and shares it; the player sees only that and moves their mouse', async () => {
+  const site = await rpc<{ id: string }>(gm, 'sites/generate', {
+    campaignId,
+    name: 'The Old Mill',
+    rooms: 3,
+  });
+  await gm.goto(`/c/${campaignId}/sites/${site.id}`);
+  await gm.getByLabel('Upload a location map image').setInputFiles('public/images/hexes/hex-forest.webp');
+  await gm.getByRole('link', { name: 'Open the location map' }).click();
+
+  // Pin room 1 in the middle of the picture, reveal it, and share the map.
+  await gm.getByRole('button', { name: 'Place room 1 on the map' }).click();
+  const picture = gm.getByRole('group', { name: 'Map of The Old Mill' });
+  const box = (await picture.boundingBox())!;
+  await gm.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await gm.getByRole('checkbox', { name: 'Room 1 revealed to players' }).check();
+  await gm.getByRole('checkbox', { name: 'Players can open this map' }).check();
+  await expect(gm.getByRole('checkbox', { name: 'Players can open this map' })).toBeChecked();
+
+  // The player finds it under Places: room 1 by number only, no other rooms, no room types.
+  await player.goto(`/c/${campaignId}`);
+  await player.getByRole('link', { name: 'Places' }).click();
+  await player.getByRole('link', { name: 'The Old Mill' }).click();
+  const seen = player.getByRole('group', { name: 'Map of The Old Mill' });
+  await expect(seen.getByRole('img', { name: 'Room 1', exact: true })).toBeVisible();
+  await expect(seen.getByRole('img', { name: /^Room [23]/ })).toHaveCount(0);
+  await expect(player.getByRole('checkbox', { name: 'Players can open this map' })).toHaveCount(0);
+
+  await player.getByRole('button', { name: 'Put Bramble on the map' }).click();
+  await expect(player.getByRole('button', { name: 'Take Bramble off the map' })).toBeVisible();
+  // The GM's map follows live.
+  await expect(gm.getByRole('button', { name: 'Take Bramble off the map' })).toBeVisible();
+
+  // The shared screen can show the place instead of the hex map.
+  await gm.goto(`/c/${campaignId}/present`);
+  await gm.getByRole('combobox', { name: 'Show' }).selectOption({ label: 'The Old Mill' });
+  await expect(
+    gm.getByRole('group', { name: 'Map of The Old Mill' }).getByRole('img', { name: 'Room 1', exact: true }),
+  ).toBeVisible();
+});

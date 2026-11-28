@@ -2,6 +2,7 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { MAX_SITE_ROOMS, ROOM_TYPES_LIST, SiteDocumentSchema, THEME_PARTS } from './sites-constants';
 import { CampaignIdSchema, errors } from './common';
+import { IMAGE_TYPES, MAP_QUOTAS } from './map-constants';
 
 /** Adventure sites (B-054): GM-only prep documents generated from the SRD tables. */
 
@@ -91,10 +92,88 @@ export const RoomIndexInput = z.strictObject({
     .max(MAX_SITE_ROOMS - 1),
 });
 
+// ---------- Location maps (docs/design/tabletop.md)
+
+/** A point on a location map, as fractions of the image's width and height. */
+const Fraction = z.number().min(0).max(1);
+const Point = z.strictObject({ x: Fraction, y: Fraction });
+
+export const LocationSummaryDto = z.object({ siteId: z.uuid(), name: z.string(), shared: z.boolean() });
+export type LocationSummaryDto = z.infer<typeof LocationSummaryDto>;
+
+/**
+ * A site's location map, projected by role. Players only get a shared map, only revealed rooms that are placed,
+ * and never a room's type (a "trap" pin would give it away); they see room numbers.
+ */
+export const LocationDto = z.object({
+  siteId: z.uuid(),
+  name: z.string(),
+  imageUrl: z.string(),
+  /** Height divided by width, so the map keeps its shape before the image loads. */
+  aspect: z.number(),
+  shared: z.boolean(),
+  rooms: z.array(
+    z.object({
+      index: z.int(),
+      type: z.enum(ROOM_TYPES_LIST).nullable(),
+      pin: z.object({ x: z.number(), y: z.number() }).nullable(),
+      revealed: z.boolean(),
+    }),
+  ),
+  tokens: z.array(
+    z.object({
+      characterId: z.uuid(),
+      name: z.string(),
+      portraitUrl: z.string().nullable(),
+      position: z.object({ x: z.number(), y: z.number() }).nullable(),
+      canMove: z.boolean(),
+    }),
+  ),
+  version: z.int(),
+});
+export type LocationDto = z.infer<typeof LocationDto>;
+
+export const LocationListInput = z.strictObject({ campaignId: CampaignIdSchema });
+export const SetLocationImageInput = z.strictObject({
+  ...SiteRef,
+  file: z
+    .file()
+    .max(MAP_QUOTAS.imageBytes)
+    .mime([...IMAGE_TYPES]),
+});
+export const UpdateLocationInput = z.strictObject({
+  ...SiteRef,
+  shared: z.boolean().optional(),
+  room: z
+    .strictObject({
+      index: z
+        .int()
+        .min(0)
+        .max(MAX_SITE_ROOMS - 1),
+      pin: Point.nullable().optional(),
+      revealed: z.boolean().optional(),
+    })
+    .optional(),
+});
+export const MoveLocationTokenInput = z.strictObject({
+  ...SiteRef,
+  characterId: z.uuid(),
+  position: Point.nullable(),
+});
+
 const SITE_RULE = {
   status: 422,
   message: 'That change to the site is not possible',
-  data: z.object({ rule: z.enum(['TOO_MANY_ROOMS', 'ROOM_NOT_FOUND', 'LINK_NOT_FOUND', 'LAST_ROOM']) }),
+  data: z.object({
+    rule: z.enum([
+      'TOO_MANY_ROOMS',
+      'ROOM_NOT_FOUND',
+      'LINK_NOT_FOUND',
+      'LAST_ROOM',
+      'BAD_IMAGE',
+      'NO_LOCATION',
+    ]),
+  }),
 } as const;
 const gm = {
   UNAUTHORIZED: errors.UNAUTHORIZED,
@@ -103,7 +182,23 @@ const gm = {
 } as const;
 const write = { ...gm, SITE_RULE } as const;
 
+const read = { UNAUTHORIZED: errors.UNAUTHORIZED, NOT_FOUND: errors.NOT_FOUND } as const;
+
 export const sitesContract = {
+  /** Location maps a member may open: GMs every site with a map, players the shared ones. */
+  locations: oc.errors(read).input(LocationListInput).output(z.array(LocationSummaryDto)),
+  location: oc.errors(read).input(SiteRefInput).output(LocationDto),
+  setLocationImage: oc.errors(write).input(SetLocationImageInput).output(LocationDto),
+  removeLocation: oc
+    .errors(write)
+    .input(SiteRefInput)
+    .output(z.object({ ok: z.literal(true) })),
+  updateLocation: oc.errors(write).input(UpdateLocationInput).output(LocationDto),
+  /** A mouse's player or a GM; players only on a shared map. */
+  moveLocationToken: oc
+    .errors({ ...write })
+    .input(MoveLocationTokenInput)
+    .output(LocationDto),
   list: oc.errors(gm).input(ListSitesInput).output(z.array(SiteSummaryDto)),
   get: oc.errors(gm).input(SiteRefInput).output(SiteDto),
   generate: oc.errors(write).input(GenerateSiteInput).output(SiteDto),
