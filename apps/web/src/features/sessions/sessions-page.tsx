@@ -9,6 +9,7 @@ import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Input, PageTitle, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
+import { LiveStatus } from '@/features/campaigns/presence';
 
 function sessionError(error: unknown) {
   if (error instanceof ORPCError && error.code === 'SESSION_RULE') {
@@ -94,7 +95,7 @@ export function SessionControl({ campaignId, compact = false }: { campaignId: st
 export function SessionsPage({ campaignId }: { campaignId: string }) {
   const campaign = useQuery(orpc.campaign.get.queryOptions({ input: { campaignId } }));
   const sessions = useQuery(orpc.sessions.list.queryOptions({ input: { campaignId } }));
-  useCampaignEvents(campaignId);
+  const { live } = useCampaignEvents(campaignId);
   if (campaign.isPending || sessions.isPending) return <p className="text-ink-muted">Loading sessions…</p>;
   if (campaign.isError || sessions.isError) {
     return (
@@ -107,7 +108,7 @@ export function SessionsPage({ campaignId }: { campaignId: string }) {
   const isGm = campaign.data.role === 'gm';
   return (
     <div className="space-y-5">
-      <PageTitle>
+      <PageTitle aside={<LiveStatus campaignId={campaignId} where="sessions" live={live} />}>
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}

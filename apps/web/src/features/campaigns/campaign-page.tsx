@@ -14,6 +14,7 @@ import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } fro
 import { useCampaignEvents } from './use-campaign-events';
 import { PartyCard } from '@/features/characters/party-card';
 import { LogFeed } from '@/features/play/log-feed';
+import { LiveStatus } from './presence';
 
 export function CampaignPage({ campaignId }: { campaignId: string }) {
   const router = useRouter();
@@ -50,10 +51,12 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
     <div className="space-y-6">
       <PageTitle
         aside={
-          <span className="flex items-center gap-2 text-xs text-ink-muted" aria-live="polite">
-            <span className={`h-2 w-2 rounded-full ${live ? 'bg-moss' : 'bg-warn'}`} aria-hidden />
-            {live ? 'Live' : 'Reconnecting… (refreshing every 15 s)'}
-          </span>
+          <LiveStatus
+            campaignId={campaignId}
+            where="campaign"
+            live={live}
+            offlineText="Reconnecting… (refreshing every 15 s)"
+          />
         }
       >
         {c.name} <Badge tone={isGm ? 'gm' : 'neutral'}>{isGm ? 'GM' : 'Player'}</Badge>
@@ -126,6 +129,9 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
 function Members({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
   const queryClient = useQueryClient();
   const members = useQuery(orpc.campaign.members.queryOptions({ input: { campaignId } }));
+  // Shares the cache that the header's heartbeat keeps fresh (presence.tsx).
+  const online = useQuery(orpc.presence.list.queryOptions({ input: { campaignId } }));
+  const onlineIds = new Set(online.data?.map((p) => p.userId));
   const remove = useMutation(
     orpc.campaign.removeMember.mutationOptions({
       onSuccess: () =>
@@ -139,11 +145,17 @@ function Members({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
       <ErrorText>
         {members.isError ? errorMessage(members.error) : remove.isError ? errorMessage(remove.error) : null}
       </ErrorText>
-      <ul className="divide-y divide-rule">
+      <ul aria-label="Members" className="divide-y divide-rule">
         {members.data?.map((m) => (
           <li key={m.userId} className="flex items-center justify-between gap-3 py-2">
-            <span>
-              {m.displayName}
+            <span className="flex items-center gap-2">
+              <span
+                className={`h-2 w-2 rounded-full ${onlineIds.has(m.userId) ? 'bg-moss' : 'bg-rule'}`}
+                title={onlineIds.has(m.userId) ? 'Online' : 'Offline'}
+                aria-hidden
+              />
+              <span className="sr-only">{onlineIds.has(m.userId) ? 'online:' : 'offline:'}</span>
+              <span>{m.displayName}</span>
               {m.isYou ? <span className="text-ink-muted"> (you)</span> : null}
             </span>
             <span className="flex items-center gap-2">

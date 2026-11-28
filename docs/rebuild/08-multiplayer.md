@@ -60,14 +60,14 @@ Rules:
 4. **Ordering and resume:** stream history covers short disconnects. After a longer gap, or on `visibilitychange` back to visible, the client invalidates every campaign query (`resync`). `campaign_log.id` stays the canonical order for the log UI.
 5. **Publish after commit**, outside the DB transaction. If publishing fails, log it and continue: the data is safe, and clients converge on the next focus refetch.
 6. **Abstraction:** `packages/server` depends on `interface RealtimePublisher { publish(channel, event): Promise<void> }`. Swapping Upstash for Ably, Pusher or an in-process bus (if you self-host) touches one adapter and the client hook.
-7. **Presence (P2):** "who is online" via the realtime provider's features or a heartbeat key in Redis with TTL.
+7. **Presence (P2, done in B-061):** every open campaign page sends `presence.heartbeat { campaignId, where }` every 30 s while visible (and right away when it becomes visible again). The `presence` table keeps one row per member; "online" means a heartbeat within the last 75 s, so it works across serverless instances without a broker. `presence.changed` goes out on the campaign channel only when someone arrives or moves to another page, not on every beat. Members only; the DTO carries display names and roles, never emails.
 
 ## 4. Consistency model
 
 * **Server-authoritative state.** Clients never send "the new state of X"; they send commands. The server applies them to the latest row inside a transaction (see [04 §6](04-domain-model.md#6-concurrency)).
 * **Optimistic UI** for the acting user's own commands (TanStack Query `onMutate`), computed with the same `rules` functions, then reconciled with the server response. Rollback plus message on error.
 * **Version check** only where blind overwrite would lose someone's text (notes, multi-field forms): `VERSION_CONFLICT` → refetch and highlight.
-* **Idempotency** for retries over flaky mobile connections: commands carry a client-generated `commandId`; the server returns the original result for a duplicate within ~10 minutes. P2: the MVP can tolerate rare duplicates.
+* **Idempotency** for retries over flaky mobile connections (done in B-061): every RPC call carries a fresh `x-command-id` (uuid). If the connection drops before the response arrives, the client sends the call once more with the same id. An oRPC middleware on every signed-in procedure stores the result of a successful command in `command_receipt` (id, user, procedure path, output) and replays it for the same id, user and procedure instead of running the command again. Reads are never stored, failed commands are not stored (a retry runs again), and receipts older than a day are purged opportunistically.
 * **Dice:** authoritative shared rolls happen on the server with crypto RNG. "Rolled physical dice" entries are logged as manual. The log is append-only; the GM can hide (not delete) entries.
 
 ## 5. Failure and recovery behaviour

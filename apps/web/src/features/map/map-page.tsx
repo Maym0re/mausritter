@@ -18,6 +18,7 @@ import { TERRAIN_STYLE, hexLabel } from './terrain';
 import { MARKER_STYLE } from './markers';
 import { TravelCard } from './travel-card';
 import { download, exportMapFile, fileSafe, importMapFile } from './map-file';
+import { LiveStatus } from '@/features/campaigns/presence';
 
 type MarkerIcon = (typeof MARKER_ICONS)[number];
 
@@ -101,14 +102,7 @@ export function MapPage({ campaignId }: { campaignId: string }) {
 
   return (
     <div className="space-y-4">
-      <PageTitle
-        aside={
-          <span className="flex items-center gap-2 text-xs text-ink-muted">
-            <span className={`h-2 w-2 rounded-full ${live ? 'bg-moss' : 'bg-warn'}`} aria-hidden />
-            {live ? 'Live' : 'Reconnecting…'}
-          </span>
-        }
-      >
+      <PageTitle aside={<LiveStatus campaignId={campaignId} where="map" live={live} />}>
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}

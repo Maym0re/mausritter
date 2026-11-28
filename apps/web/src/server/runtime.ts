@@ -56,5 +56,13 @@ export async function createContext(request: Request): Promise<Ctx> {
     userId: await getSessionUserId(request.headers),
     realtime: runtime.realtime,
     now: () => new Date(),
+    commandId: commandIdFrom(request.headers),
   };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The client sends a fresh id per call and reuses it on a retry (src/lib/orpc.ts). Anything else is ignored. */
+function commandIdFrom(headers: Headers): string | null {
+  const value = headers.get('x-command-id');
+  return value && UUID.test(value) ? value.toLowerCase() : null;
 }

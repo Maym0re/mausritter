@@ -13,6 +13,7 @@ import { LogFeed } from './log-feed';
 import { TablesQuickCard } from '@/features/tables/tables-page';
 import { CreaturesCard } from '@/features/characters/creatures';
 import { SessionControl } from '@/features/sessions/sessions-page';
+import { LiveStatus } from '@/features/campaigns/presence';
 
 /** The GM's session screen (docs/rebuild/09 §5.2): clock + reminders, weather, quick rolls, party, log. */
 export function TablePage({ campaignId }: { campaignId: string }) {
@@ -34,14 +35,7 @@ export function TablePage({ campaignId }: { campaignId: string }) {
 
   return (
     <div className="space-y-5">
-      <PageTitle
-        aside={
-          <span className="flex items-center gap-2 text-xs text-ink-muted">
-            <span className={`h-2 w-2 rounded-full ${live ? 'bg-moss' : 'bg-warn'}`} aria-hidden />
-            {live ? 'Live' : 'Reconnecting…'}
-          </span>
-        }
-      >
+      <PageTitle aside={<LiveStatus campaignId={campaignId} where="table" live={live} />}>
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}

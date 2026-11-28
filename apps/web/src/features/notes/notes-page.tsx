@@ -10,6 +10,7 @@ import { orpc } from '@/lib/orpc';
 import { errorMessage } from '@/lib/errors';
 import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from '@/shared/ui';
 import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
+import { LiveStatus } from '@/features/campaigns/presence';
 
 type Link = { type: 'hex'; q: number; r: number } | { type: 'settlement'; settlementId: string } | null;
 type Draft = { title: string; body: string; visibility: NoteVisibility; memberIds: string[]; link: Link };
@@ -71,14 +72,7 @@ export function NotesPage({ campaignId }: { campaignId: string }) {
 
   return (
     <div className="space-y-5">
-      <PageTitle
-        aside={
-          <span className="flex items-center gap-2 text-xs text-ink-muted">
-            <span className={`h-2 w-2 rounded-full ${live ? 'bg-moss' : 'bg-warn'}`} aria-hidden />
-            {live ? 'Live' : 'Reconnecting…'}
-          </span>
-        }
-      >
+      <PageTitle aside={<LiveStatus campaignId={campaignId} where="notes" live={live} />}>
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}

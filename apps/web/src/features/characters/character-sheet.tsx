@@ -27,6 +27,7 @@ import { SavePrompt } from './save-prompt';
 import { SpellsCard } from './spells-card';
 import { EmployerHirelingsCard, HirelingCard, layoutForKind } from './hirelings';
 import { CreaturePanel } from './creatures';
+import { LiveStatus } from '@/features/campaigns/presence';
 
 const ATTR: Record<Attribute, string> = { str: 'STR', dex: 'DEX', wil: 'WIL' };
 
@@ -182,10 +183,7 @@ export function CharacterSheet({ campaignId, characterId }: { campaignId: string
           {s.status !== 'active' ? <Badge tone="warn">{s.status}</Badge> : null}
           {sheet.derived.encumbered ? <Badge tone="warn">encumbered</Badge> : null}
           {sheet.derived.levelUpAvailable ? <Badge tone="ok">level up available</Badge> : null}
-          <span className="flex items-center gap-1 text-xs text-ink-muted" aria-live="polite">
-            <span className={`h-2 w-2 rounded-full ${live ? 'bg-moss' : 'bg-warn'}`} aria-hidden />
-            {live ? 'Live' : 'Reconnecting…'}
-          </span>
+          <LiveStatus campaignId={campaignId} where="sheet" live={live} />
         </div>
       </div>
 

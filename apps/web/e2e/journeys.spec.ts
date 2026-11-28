@@ -74,7 +74,7 @@ test('(a) GM creates a campaign, invites a player who joins and makes a mouse', 
   await expect(player).toHaveURL(new RegExp(`/c/${campaignId}$`));
 
   // The GM's member list updates live.
-  await expect(gm.getByText('Pip', { exact: true })).toBeVisible();
+  await expect(gm.getByRole('list', { name: 'Members' }).getByText('Pip', { exact: true })).toBeVisible();
 
   await player.getByRole('link', { name: 'Make a mouse' }).click();
   await player.getByLabel('Name', { exact: true }).fill('Bramble');
@@ -610,4 +610,32 @@ test('(p) sessions: start and end a session; the recap draft is shared with play
 
   await card.getByRole('button', { name: 'Share with players' }).click();
   await expect(player.getByText(/The party travels to/).first()).toBeVisible();
+});
+
+test('(q) presence: the GM and the player see each other online and where; a retried command runs once', async () => {
+  await gm.goto(`/c/${campaignId}/table`);
+  await player.goto(`/c/${campaignId}/map`);
+  const gmSees = gm.getByRole('list', { name: 'Online now' });
+  await expect(gmSees.getByRole('listitem').filter({ hasText: 'Pip' })).toContainText('on the map');
+  const playerSees = player.getByRole('list', { name: 'Online now' });
+  await expect(playerSees.getByRole('listitem').filter({ hasText: 'Gemma' })).toContainText('at the table');
+
+  // Moving to another page is announced live.
+  await player.goto(`/c/${campaignId}/m/${characterId}`);
+  await expect(gmSees.getByRole('listitem').filter({ hasText: 'Pip' })).toContainText('on a sheet');
+
+  // A command sent twice with the same x-command-id (a retry after a lost response) applies once.
+  const ref = { campaignId, characterId };
+  type Sheet = { state: { hp: { current: number }; attributes: { str: { current: number } } } };
+  const total = (s: Sheet) => s.state.hp.current + s.state.attributes.str.current;
+  const before = await rpc<Sheet>(gm, 'character/get', ref);
+  const commandId = crypto.randomUUID();
+  const send = () =>
+    gm.request.post('/rpc/character/applyDamage', {
+      data: { json: { ...ref, amount: 1, useArmour: false } },
+      headers: { 'x-command-id': commandId },
+    });
+  expect((await send()).ok()).toBe(true);
+  expect((await send()).ok()).toBe(true);
+  expect(total(await rpc<Sheet>(gm, 'character/get', ref))).toBe(total(before) - 1);
 });
