@@ -80,6 +80,12 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
         >
           Notes and handouts
         </Link>
+        <Link
+          href={`/c/${campaignId}/sessions`}
+          className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
+        >
+          Sessions
+        </Link>
         {isGm ? (
           <Link
             href={`/c/${campaignId}/sites`}

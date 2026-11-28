@@ -183,7 +183,7 @@ Warbands, constructions, banking ledger, offline read-only PWA, per-player visib
 | B-060 | P2 ✅ | Map export/import (JSON v1) + PNG export | S | B-032 |
 | B-061 | P2 | Presence + idempotent commands (`commandId`) | S | B-010 |
 | B-062 | P2 ✅ | Bestiary (SRD creatures) + quick NPC/creature sheets | M | B-027 |
-| B-063 | P2 | Game sessions (numbered) + recap generated from the log | S | B-029 |
+| B-063 | P2 ✅ | Game sessions (numbered) + recap generated from the log | S | B-029 |
 | B-064 | P2 | No-login demo sandbox (local in-browser repository behind the same hooks) | S | Phase 5 |
 | B-065 | P2 | Factions with goal progress tracks | S | B-052 |
 | B-080 | P3 | Warbands (scale flag, battle rules, upkeep) | M | B-051 |

@@ -588,3 +588,26 @@ test('(o) bestiary: the public creature list, and GM-only creature sheets with a
   const log = await rpc<Array<{ title: string }>>(player, 'play/log', { campaignId });
   expect(log.some((e) => e.title.includes('Snake'))).toBe(false);
 });
+
+test('(p) sessions: start and end a session; the recap draft is shared with players when the GM chooses', async () => {
+  await gm.goto(`/c/${campaignId}/table`);
+  const start = gm.getByRole('form', { name: 'Start a session' });
+  await start.getByLabel('Title (optional)').fill('The long road');
+  await start.getByRole('button', { name: /^Start session \d+$/ }).click();
+  await expect(gm.getByText('in progress')).toBeVisible();
+
+  await rpc(gm, 'play/travel', { campaignId, to: { q: 2, r: 0 } });
+  await gm.getByRole('button', { name: /^End session \d+$/ }).click();
+  await expect(gm.getByRole('button', { name: /^Start session \d+$/ })).toBeVisible();
+
+  await gm.goto(`/c/${campaignId}/sessions`);
+  const card = gm.getByRole('article', { name: /^Session \d+$/ }).first();
+  await expect(card.getByRole('heading')).toContainText('The long road');
+  await expect(card.getByRole('textbox', { name: /recap$/ })).toHaveValue(/Travel\n- The party travels to/);
+
+  await player.goto(`/c/${campaignId}/sessions`);
+  await expect(player.getByText('The GM hasn’t shared a recap yet.').first()).toBeVisible();
+
+  await card.getByRole('button', { name: 'Share with players' }).click();
+  await expect(player.getByText(/The party travels to/).first()).toBeVisible();
+});

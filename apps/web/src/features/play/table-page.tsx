@@ -12,6 +12,7 @@ import { useCampaignEvents } from '@/features/campaigns/use-campaign-events';
 import { LogFeed } from './log-feed';
 import { TablesQuickCard } from '@/features/tables/tables-page';
 import { CreaturesCard } from '@/features/characters/creatures';
+import { SessionControl } from '@/features/sessions/sessions-page';
 
 /** The GM's session screen (docs/rebuild/09 §5.2): clock + reminders, weather, quick rolls, party, log. */
 export function TablePage({ campaignId }: { campaignId: string }) {
@@ -74,10 +75,20 @@ export function TablePage({ campaignId }: { campaignId: string }) {
           className="align-middle text-sm font-normal text-accent underline"
         >
           Generators
+        </Link>{' '}
+        <Link
+          href={`/c/${campaignId}/sessions`}
+          className="align-middle text-sm font-normal text-accent underline"
+        >
+          Sessions
         </Link>
       </PageTitle>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-5">
+          <Card>
+            <h2 className="mb-2 font-display text-xl">Session</h2>
+            <SessionControl campaignId={campaignId} compact />
+          </Card>
           <ClockCard campaignId={campaignId} onPrompts={setPrompts} />
           {prompts.length > 0 ? (
             <PromptsCard campaignId={campaignId} prompts={prompts} onDismiss={() => setPrompts([])} />
