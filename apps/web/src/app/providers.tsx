@@ -4,6 +4,8 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { useState } from 'react';
 import { ORPCError } from '@orpc/client';
 import { isUnauthorized } from '@/lib/errors';
+import { I18nProvider } from '@/i18n/client';
+import type { Locale } from '@/i18n/core';
 
 const isTransient = (error: unknown) => (error instanceof ORPCError ? error.status >= 500 : true);
 
@@ -15,7 +17,7 @@ function onAuthError(error: unknown) {
   window.location.assign(`/login?next=${encodeURIComponent(pathname + search)}`);
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ locale, children }: { locale: Locale; children: React.ReactNode }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -31,5 +33,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
         },
       }),
   );
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <I18nProvider locale={locale}>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </I18nProvider>
+  );
 }

@@ -20,6 +20,7 @@ export default defineConfig({
           passWithNoTests: true,
         },
       },
+      { test: { name: 'web-unit', root: './apps/web', include: ['test/**/*.test.ts'] } },
       {
         test: {
           name: 'server-integration',

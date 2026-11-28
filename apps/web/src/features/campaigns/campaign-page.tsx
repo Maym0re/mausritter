@@ -15,8 +15,13 @@ import { useCampaignEvents } from './use-campaign-events';
 import { PartyCard } from '@/features/characters/party-card';
 import { LogFeed } from '@/features/play/log-feed';
 import { LiveStatus } from './presence';
+import { useLocale, useT } from '@/i18n/client';
+import { campaigns } from '@/i18n/messages/campaigns';
+import { common } from '@/i18n/messages/common';
 
 export function CampaignPage({ campaignId }: { campaignId: string }) {
+  const t = useT(campaigns);
+  const tc = useT(common);
   const router = useRouter();
   const ref = { input: { campaignId } };
   const campaign = useQuery(orpc.campaign.get.queryOptions(ref));
@@ -27,19 +32,17 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
     if (title) document.title = `${title} · ${APP_NAME}`;
   }, [title]);
 
-  if (campaign.isPending) return <p className="text-ink-muted">Loading campaign…</p>;
+  if (campaign.isPending) return <p className="text-ink-muted">{t('loadingCampaign')}</p>;
   if (campaign.isError) {
     const notFound = isDefinedError(campaign.error) && campaign.error.code === 'NOT_FOUND';
     return (
       <Card className="text-center">
-        <p className="font-display text-xl">
-          {notFound ? 'Campaign not found' : 'Could not load the campaign'}
-        </p>
+        <p className="font-display text-xl">{notFound ? t('campaignNotFound') : t('couldNotLoad')}</p>
         <p className="mt-1 text-sm text-ink-muted">
-          {notFound ? 'It may have been deleted, or you are not a member.' : errorMessage(campaign.error)}
+          {notFound ? t('notFoundHint') : errorMessage(campaign.error)}
         </p>
         <Link className="mt-4 inline-block text-accent underline" href="/campaigns">
-          Back to your campaigns
+          {tc('backToCampaigns')}
         </Link>
       </Card>
     );
@@ -55,11 +58,11 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
             campaignId={campaignId}
             where="campaign"
             live={live}
-            offlineText="Reconnecting… (refreshing every 15 s)"
+            offlineText={tc('reconnectingPolling')}
           />
         }
       >
-        {c.name} <Badge tone={isGm ? 'gm' : 'neutral'}>{isGm ? 'GM' : 'Player'}</Badge>
+        {c.name} <Badge tone={isGm ? 'gm' : 'neutral'}>{isGm ? tc('gm') : tc('player')}</Badge>
       </PageTitle>
       {c.description ? <p className="-mt-4 whitespace-pre-line text-ink-muted">{c.description}</p> : null}
       <div className="flex flex-wrap gap-2">
@@ -68,33 +71,33 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
             href={`/c/${campaignId}/table`}
             className="inline-flex rounded-[var(--radius-card)] bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover"
           >
-            Open the table (clock, weather, rolls)
+            {t('openTable')}
           </Link>
         ) : null}
         <Link
           href={`/c/${campaignId}/map`}
           className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
         >
-          {isGm ? 'Hexcrawl map' : 'Open the map'}
+          {isGm ? t('hexcrawlMap') : t('openMap')}
         </Link>
         <Link
           href={`/c/${campaignId}/notes`}
           className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
         >
-          Notes and handouts
+          {t('notes')}
         </Link>
         <Link
           href={`/c/${campaignId}/sessions`}
           className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
         >
-          Sessions
+          {t('sessions')}
         </Link>
         {isGm ? (
           <Link
             href={`/c/${campaignId}/sites`}
             className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
           >
-            Adventure sites
+            {t('sites')}
           </Link>
         ) : null}
         {isGm ? (
@@ -102,7 +105,7 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
             href={`/c/${campaignId}/tables`}
             className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
           >
-            Roll tables
+            {t('tables')}
           </Link>
         ) : null}
         {isGm ? (
@@ -110,7 +113,7 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
             href={`/c/${campaignId}/factions`}
             className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
           >
-            Factions
+            {t('factions')}
           </Link>
         ) : null}
         {isGm ? (
@@ -118,7 +121,7 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
             href={`/c/${campaignId}/generators`}
             className="inline-flex rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-2 font-medium text-ink hover:bg-paper-sunken"
           >
-            Generators
+            {t('generators')}
           </Link>
         ) : null}
       </div>
@@ -135,6 +138,8 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
 }
 
 function Members({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
+  const t = useT(campaigns);
+  const tc = useT(common);
   const queryClient = useQueryClient();
   const members = useQuery(orpc.campaign.members.queryOptions({ input: { campaignId } }));
   // Shares the cache that the header's heartbeat keeps fresh (presence.tsx).
@@ -148,37 +153,39 @@ function Members({ campaignId, isGm }: { campaignId: string; isGm: boolean }) {
   );
   return (
     <Card>
-      <h2 className="mb-3 font-display text-xl">Table</h2>
-      {members.isPending ? <p className="text-sm text-ink-muted">Loading…</p> : null}
+      <h2 className="mb-3 font-display text-xl">{t('table')}</h2>
+      {members.isPending ? <p className="text-sm text-ink-muted">{tc('loading')}</p> : null}
       <ErrorText>
         {members.isError ? errorMessage(members.error) : remove.isError ? errorMessage(remove.error) : null}
       </ErrorText>
-      <ul aria-label="Members" className="divide-y divide-rule">
+      <ul aria-label={t('membersLabel')} className="divide-y divide-rule">
         {members.data?.map((m) => (
           <li key={m.userId} className="flex items-center justify-between gap-3 py-2">
             <span className="flex items-center gap-2">
               <span
                 className={`h-2 w-2 rounded-full ${onlineIds.has(m.userId) ? 'bg-moss' : 'bg-rule'}`}
-                title={onlineIds.has(m.userId) ? 'Online' : 'Offline'}
+                title={onlineIds.has(m.userId) ? tc('online') : tc('offline')}
                 aria-hidden
               />
-              <span className="sr-only">{onlineIds.has(m.userId) ? 'online:' : 'offline:'}</span>
+              <span className="sr-only">{onlineIds.has(m.userId) ? t('onlineSr') : t('offlineSr')}</span>
               <span>{m.displayName}</span>
-              {m.isYou ? <span className="text-ink-muted"> (you)</span> : null}
+              {m.isYou ? <span className="text-ink-muted"> {tc('you')}</span> : null}
             </span>
             <span className="flex items-center gap-2">
-              <Badge tone={m.role === 'gm' ? 'gm' : 'neutral'}>{m.role === 'gm' ? 'GM' : 'Player'}</Badge>
+              <Badge tone={m.role === 'gm' ? 'gm' : 'neutral'}>
+                {m.role === 'gm' ? tc('gm') : tc('player')}
+              </Badge>
               {isGm && !m.isYou ? (
                 <Button
                   variant="ghost"
                   className="px-2 py-1 text-xs"
                   busy={remove.isPending && remove.variables?.userId === m.userId}
                   onClick={() => {
-                    if (confirm(`Remove ${m.displayName} from the campaign?`))
+                    if (confirm(t('removeConfirm', { name: m.displayName })))
                       remove.mutate({ campaignId, userId: m.userId });
                   }}
                 >
-                  Remove
+                  {tc('remove')}
                 </Button>
               ) : null}
             </span>
@@ -194,6 +201,8 @@ function inviteUrl(token: string) {
 }
 
 function Invites({ campaignId }: { campaignId: string }) {
+  const t = useT(campaigns);
+  const tc = useT(common);
   const queryClient = useQueryClient();
   const ref = { input: { campaignId } };
   const invites = useQuery(orpc.invite.list.queryOptions(ref));
@@ -212,22 +221,19 @@ function Invites({ campaignId }: { campaignId: string }) {
   return (
     <Card>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-display text-xl">Invites</h2>
+        <h2 className="font-display text-xl">{t('invites')}</h2>
         <Button variant="secondary" busy={create.isPending} onClick={() => create.mutate({ campaignId })}>
-          New invite link
+          {t('newInvite')}
         </Button>
       </div>
       {fresh ? (
         <div className="mb-4 space-y-2 rounded-[var(--radius-card)] border border-moss p-3">
-          <p className="text-sm">
-            Share this link with your players. It is shown only once, expires in 7 days, and can be revoked
-            below.
-          </p>
+          <p className="text-sm">{t('inviteShare')}</p>
           <div className="flex gap-2">
             <Input
               readOnly
               value={fresh.url}
-              aria-label="Invite link"
+              aria-label={t('inviteLink')}
               onFocus={(e) => e.currentTarget.select()}
             />
             <Button
@@ -237,7 +243,7 @@ function Invites({ campaignId }: { campaignId: string }) {
                 setFresh({ ...fresh, copied: true });
               }}
             >
-              {fresh.copied ? 'Copied' : 'Copy'}
+              {fresh.copied ? tc('copied') : tc('copy')}
             </Button>
           </div>
         </div>
@@ -245,7 +251,7 @@ function Invites({ campaignId }: { campaignId: string }) {
       <ErrorText>
         {create.isError ? errorMessage(create.error) : revoke.isError ? errorMessage(revoke.error) : null}
       </ErrorText>
-      {invites.data?.length === 0 ? <p className="text-sm text-ink-muted">No invites yet.</p> : null}
+      {invites.data?.length === 0 ? <p className="text-sm text-ink-muted">{t('noInvites')}</p> : null}
       <ul className="divide-y divide-rule text-sm">
         {invites.data?.map((i) => (
           <li key={i.id} className="flex items-center justify-between gap-3 py-2">
@@ -257,7 +263,7 @@ function Invites({ campaignId }: { campaignId: string }) {
                 busy={revoke.isPending && revoke.variables?.inviteId === i.id}
                 onClick={() => revoke.mutate({ campaignId, inviteId: i.id })}
               >
-                Revoke
+                {t('revoke')}
               </Button>
             ) : null}
           </li>
@@ -268,20 +274,27 @@ function Invites({ campaignId }: { campaignId: string }) {
 }
 
 function InviteSummary({ invite }: { invite: InviteDto }) {
+  const t = useT(campaigns);
+  const tc = useT(common);
+  const locale = useLocale();
   const tone = invite.status === 'active' ? 'ok' : 'neutral';
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <Badge tone={tone}>{invite.status}</Badge>
+      <Badge tone={tone}>{t(`status.${invite.status}`)}</Badge>
       <span className="text-ink-muted">
-        {invite.role === 'gm' ? 'co-GM' : 'player'} · used {invite.uses}
-        {invite.maxUses ? `/${invite.maxUses}` : ''} · expires{' '}
-        {new Date(invite.expiresAt).toLocaleDateString()}
+        {t('inviteLine', {
+          role: invite.role === 'gm' ? tc('coGm') : tc('playerLower'),
+          uses: invite.maxUses ? `${invite.uses}/${invite.maxUses}` : invite.uses,
+          date: new Date(invite.expiresAt).toLocaleDateString(locale),
+        })}
       </span>
     </span>
   );
 }
 
 function Settings({ campaign }: { campaign: CampaignDto }) {
+  const t = useT(campaigns);
+  const tc = useT(common);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [message, setMessage] = useState<string | null>(null);
@@ -290,16 +303,14 @@ function Settings({ campaign }: { campaign: CampaignDto }) {
       onSuccess: (updated) => {
         queryClient.setQueryData(orpc.campaign.get.queryKey({ input: { campaignId: updated.id } }), updated);
         void queryClient.invalidateQueries({ queryKey: orpc.campaign.list.key() });
-        setMessage('Saved.');
+        setMessage(tc('saved'));
       },
       onError: (error) => {
         if (isDefinedError(error) && error.code === 'VERSION_CONFLICT') {
           void queryClient.invalidateQueries({
             queryKey: orpc.campaign.get.key({ input: { campaignId: campaign.id } }),
           });
-          setMessage(
-            'Someone else saved changes first. The latest version is loaded; please review and save again.',
-          );
+          setMessage(tc('versionConflict'));
         }
       },
     }),
@@ -329,12 +340,12 @@ function Settings({ campaign }: { campaign: CampaignDto }) {
 
   return (
     <Card>
-      <h2 className="mb-3 font-display text-xl">Campaign settings</h2>
+      <h2 className="mb-3 font-display text-xl">{t('settings')}</h2>
       <form key={campaign.version} onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" htmlFor="settings-name">
+        <Field label={t('name')} htmlFor="settings-name">
           <Input id="settings-name" name="name" required maxLength={80} defaultValue={campaign.name} />
         </Field>
-        <Field label="Season" htmlFor="settings-season">
+        <Field label={t('season')} htmlFor="settings-season">
           <select
             id="settings-season"
             name="season"
@@ -343,13 +354,13 @@ function Settings({ campaign }: { campaign: CampaignDto }) {
           >
             {SEASONS.map((s) => (
               <option key={s} value={s}>
-                {s[0]!.toUpperCase() + s.slice(1)}
+                {tc(s)}
               </option>
             ))}
           </select>
         </Field>
         <div className="sm:col-span-2">
-          <Field label="Description" htmlFor="settings-description">
+          <Field label={t('description')} htmlFor="settings-description">
             <Textarea
               id="settings-description"
               name="description"
@@ -360,7 +371,7 @@ function Settings({ campaign }: { campaign: CampaignDto }) {
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <Button type="submit" busy={update.isPending}>
-            Save
+            {tc('save')}
           </Button>
           {message ? (
             <span className="text-sm text-ink-muted" role="status">
@@ -378,11 +389,11 @@ function Settings({ campaign }: { campaign: CampaignDto }) {
             className="ml-auto"
             busy={remove.isPending}
             onClick={() => {
-              if (confirm(`Delete “${campaign.name}” for everyone? This cannot be undone.`))
+              if (confirm(t('deleteConfirm', { name: campaign.name })))
                 remove.mutate({ campaignId: campaign.id });
             }}
           >
-            Delete campaign
+            {t('deleteCampaign')}
           </Button>
         </div>
       </form>
@@ -391,6 +402,7 @@ function Settings({ campaign }: { campaign: CampaignDto }) {
 }
 
 function LeaveCampaign({ campaignId }: { campaignId: string }) {
+  const t = useT(campaigns);
   const router = useRouter();
   const queryClient = useQueryClient();
   const leave = useMutation(
@@ -406,9 +418,9 @@ function LeaveCampaign({ campaignId }: { campaignId: string }) {
       <Button
         variant="danger"
         busy={leave.isPending}
-        onClick={() => confirm('Leave this campaign?') && leave.mutate({ campaignId })}
+        onClick={() => confirm(t('leaveConfirm')) && leave.mutate({ campaignId })}
       >
-        Leave campaign
+        {t('leaveCampaign')}
       </Button>
       <ErrorText>{leave.isError ? errorMessage(leave.error) : null}</ErrorText>
     </div>

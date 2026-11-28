@@ -716,3 +716,26 @@ test('(s) demo: a visitor without an account starts the demo and is the GM of a 
   expect(forged.status()).toBe(403);
   await context.close();
 });
+
+test('(t) i18n: switch the interface to Russian and back; the choice is remembered', async () => {
+  await gm.goto('/campaigns');
+  await gm.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'Русский' }).click();
+  await expect(gm.getByRole('heading', { level: 1 })).toHaveText('Мои кампании');
+  await expect(gm.locator('html')).toHaveAttribute('lang', 'ru');
+  await expect(gm.getByRole('button', { name: 'Новая кампания' })).toBeVisible();
+  // Licence notices stay in English.
+  await expect(
+    gm.getByText('is an independent production and is not affiliated with Losing Games'),
+  ).toBeVisible();
+
+  await gm.goto(`/c/${campaignId}`);
+  await expect(gm.getByRole('list', { name: 'Участники' })).toBeVisible();
+  await expect(gm.getByRole('link', { name: 'Карта гексов' })).toBeVisible();
+  await expect(gm.getByRole('heading', { name: 'Настройки кампании' })).toBeVisible();
+
+  await gm.goto('/');
+  await expect(gm.getByRole('button', { name: 'Попробовать демо' })).toBeVisible();
+  await gm.getByRole('group', { name: 'Язык' }).getByRole('button', { name: 'English' }).click();
+  await expect(gm.getByRole('button', { name: 'Try the demo' })).toBeVisible();
+  await expect(gm.locator('html')).toHaveAttribute('lang', 'en');
+});

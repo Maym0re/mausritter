@@ -4,18 +4,20 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PRESENCE_HEARTBEAT_SECONDS, type PresenceDto } from '@mausritter/contracts';
 import { client, orpc } from '@/lib/orpc';
+import { useT } from '@/i18n/client';
+import { common } from '@/i18n/messages/common';
 
 type Place = PresenceDto['where'];
 
-const PLACE_LABEL: Record<Place, string> = {
-  campaign: 'on the campaign page',
-  table: 'at the table',
-  map: 'on the map',
-  sheet: 'on a sheet',
-  notes: 'in notes',
-  sessions: 'in sessions',
-  other: 'elsewhere',
-};
+const PLACE_KEY = {
+  campaign: 'placeCampaign',
+  table: 'placeTable',
+  map: 'placeMap',
+  sheet: 'placeSheet',
+  notes: 'placeNotes',
+  sessions: 'placeSessions',
+  other: 'placeOther',
+} as const satisfies Record<Place, keyof typeof common.en>;
 
 /**
  * Says "I am here" every 30 seconds while the page is visible (and right away when it becomes visible again),
@@ -60,37 +62,38 @@ export function LiveStatus({
   campaignId,
   where,
   live,
-  offlineText = 'Reconnecting…',
+  offlineText,
 }: {
   campaignId: string;
   where: Place;
   live: boolean;
   offlineText?: string;
 }) {
+  const t = useT(common);
   const online = usePresence(campaignId, where);
   const me = useQuery(orpc.me.get.queryOptions());
   const others = online.filter((p) => p.userId !== me.data?.userId);
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
       {others.length > 0 ? (
-        <ul aria-label="Online now" className="flex flex-wrap items-center gap-x-2">
+        <ul aria-label={t('onlineNow')} className="flex flex-wrap items-center gap-x-2">
           {others.map((p) => (
             <li
               key={p.userId}
-              title={`${p.displayName} is ${PLACE_LABEL[p.where]}`}
+              title={t('isAt', { name: p.displayName, place: t(PLACE_KEY[p.where]) })}
               className="flex items-center gap-1"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-moss" aria-hidden />
               <span className="text-ink">{p.displayName}</span>
-              {p.role === 'gm' ? <span className="text-dusk">GM</span> : null}
-              <span>· {PLACE_LABEL[p.where]}</span>
+              {p.role === 'gm' ? <span className="text-dusk">{t('gm')}</span> : null}
+              <span>· {t(PLACE_KEY[p.where])}</span>
             </li>
           ))}
         </ul>
       ) : null}
       <span className="flex items-center gap-2" aria-live="polite">
         <span className={`h-2 w-2 rounded-full ${live ? 'bg-moss' : 'bg-warn'}`} aria-hidden />
-        {live ? 'Live' : offlineText}
+        {live ? t('live') : (offlineText ?? t('reconnecting'))}
       </span>
     </span>
   );

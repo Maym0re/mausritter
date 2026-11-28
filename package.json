@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --parallel typecheck",
-    "test": "vitest run --project rules --project contracts --project server-unit",
+    "test": "vitest run --project rules --project contracts --project server-unit --project web-unit",
     "test:integration": "vitest run --project server-integration",
     "test:all": "vitest run",
     "db:generate": "pnpm --filter @mausritter/server db:generate",

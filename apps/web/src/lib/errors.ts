@@ -1,4 +1,7 @@
 import { ORPCError } from '@orpc/client';
+import { activeLocale } from '@/i18n/client';
+import { translator } from '@/i18n/core';
+import { errors } from '@/i18n/messages/errors';
 
 const NETWORK = /failed to fetch|load failed|networkerror|network request failed/i;
 
@@ -12,16 +15,20 @@ export function isUnauthorized(error: unknown): boolean {
  * transport failures and undeclared server errors get a plain explanation instead of a stack-ish string.
  */
 export function errorMessage(error: unknown): string {
+  const locale = activeLocale();
+  const t = translator(errors, locale);
   if (error instanceof ORPCError) {
+    // Contract messages are English; other languages translate the common codes and fall back to them.
+    if (locale !== 'en' && error.code in errors.en) return t(error.code as keyof typeof errors.en);
     if (error.defined && error.message) return error.message;
-    if (error.status === 401) return 'Your session has ended. Please sign in again.';
-    if (error.status === 429) return 'Too many requests. Wait a moment and try again.';
-    if (error.status >= 500) return 'The server had a problem. Please try again in a moment.';
+    if (error.status === 401) return t('sessionEnded');
+    if (error.status === 429) return t('tooMany');
+    if (error.status >= 500) return t('server');
     if (error.message) return error.message;
   }
   if (error instanceof Error) {
-    if (NETWORK.test(error.message)) return 'Can’t reach the server. Check your connection and try again.';
+    if (NETWORK.test(error.message)) return t('network');
     if (error.message) return error.message;
   }
-  return 'Something went wrong. Please try again.';
+  return t('generic');
 }

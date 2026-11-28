@@ -16,7 +16,7 @@
   --color-warn: #a86a12;
   --color-danger: #a3261b;
 
-  --font-display: var(--font-fell), 'Iowan Old Style', Georgia, serif;
+  --font-display: var(--font-fell), var(--font-display-cyr), 'Iowan Old Style', Georgia, serif;
   --font-sans: var(--font-alegreya), system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --radius-card: 6px;
