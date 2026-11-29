@@ -28,8 +28,8 @@ Findings from the multi-session playtest (see [README](README.md)). Every confir
 | PT-011 | —   | hypothesis      | Faction rolls missing from the GM's log                                              | Not a bug (they are there; probe mistake)     |
 | PT-012 | P2  | missing feature | A custom condition (a curse) can't say what it does or how to clear it               | Fixed, verified (integration, replay)         |
 | PT-013 | P3  | bug             | Every page load logs a 404 for the missing favicon                                   | Fixed, verified (no console errors in replay) |
-| PT-014 | P2  | usability       | Poor-weather STR saves are announced in the log, but nobody is prompted to roll them | Open: proposal                                |
-| PT-015 | P2  | usability       | GM tools are a row of buttons on the campaign page only; switching costs a page each | Open: proposal                                |
+| PT-014 | P2  | usability       | Poor-weather STR saves are announced in the log, but nobody is prompted to roll them | Fixed, verified (E2E ab)                      |
+| PT-015 | P2  | usability       | GM tools are a row of buttons on the campaign page only; switching costs a page each | Fixed, verified (E2E ab)                      |
 | PT-016 | P3  | usability       | Creatures made during prep show as "in play" on the table at once                    | Open: proposal                                |
 | PT-017 | P3  | usability       | A recap repeats its own header, and names unnamed hexes "hex 1,-1"                   | Open                                          |
 | PT-018 | P2  | missing feature | Factions have no relationships, territory or links to places and NPCs                | Open: proposal                                |
@@ -125,17 +125,26 @@ Chrome requests `/favicon.ico` on every load and the app had none. Added `apps/w
 
 A console 404 appeared once per session in the runs made before the icon. The final replay, on a freshly built server, logged no console errors at all.
 
-### PT-014: poor-weather saves aren't prompted (P2, open)
+### PT-014: poor-weather saves aren't prompted (P2, fixed after the playtest)
 
-Travel in poor weather logs "1 STR save each or Exhausted", but nothing asks each player to roll.
+Travel in poor weather logged "1 STR save each or Exhausted", but nothing asked anyone to roll, and in session 2 nobody added Exhausted.
 
-**Proposal:** on travel in poor weather, show the GM a one-line checklist of mice with a "STR save" button each, or post a prompt to each player's sheet. Small, and it removes a GM memory task.
+- **Fix:** the travel result now holds a "Poor-weather saves" checklist (`apps/web/src/features/map/poor-weather-saves.tsx`).
+  - It lists every mouse and hireling that isn't dead, including carried ones, with its STR and one row of saves per Watch travelled.
+  - Each save is rolled by the server into the shared log ("poor weather"), with disadvantage when the mouse is encumbered, as on the sheet. A roll made at the table can be recorded instead.
+  - A failure offers "Add Exhausted"; nothing is added on its own.
+- **Tests:** E2E (ab) makes the weather poor, travels, rolls one save on the server, records a table failure and adds Exhausted.
 
-### PT-015: GM navigation (P2, open)
+### PT-015: GM navigation (P2, fixed after the playtest)
 
-The GM tools (table, map, places, notes, sessions, sites, tables, factions, generators) are buttons on the campaign page, plus a partial link row on the table page. During sessions Alex averaged about 2 page transitions per flow, and most of those were going back to reach the next tool.
+The GM tools (table, map, places, notes, sessions, sites, tables, factions, generators) were buttons on the campaign page, plus a partial link row on the table page. During sessions Alex averaged about 2 page transitions per flow, and most of those were going back to reach the next tool.
 
-**Proposal:** a compact, persistent campaign navigation bar on every campaign page: no new screens, just one shared component.
+- **Fix:** one navigation bar on every campaign page (`apps/web/src/features/campaigns/campaign-nav.tsx`, mounted in the campaign layout).
+  - It replaces the campaign page's button row and the table page's link row.
+  - The current page is marked (`aria-current`); players see only Campaign, Map, Places, Notes and Sessions.
+  - It is hidden on the shared screen, which faces the table, and scrolls sideways on phones.
+- **Tests:** E2E (ab) walks Campaign → Table → Factions → Shared screen from the bar and checks a player's bar has no GM links. The other journeys now reach tools through it.
+- **After:** any tool to any other is 1 interaction and 1 transition, instead of 2 of each.
 
 ### PT-016: prep creatures appear "in play" (P3, open)
 

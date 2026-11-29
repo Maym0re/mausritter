@@ -739,7 +739,9 @@ test('(t) i18n: switch the interface to Russian and back; the choice is remember
 
   await gm.goto(`/c/${campaignId}`);
   await expect(gm.getByRole('list', { name: 'Участники' })).toBeVisible();
-  await expect(gm.getByRole('link', { name: 'Карта гексов' })).toBeVisible();
+  await expect(
+    gm.getByRole('navigation', { name: 'Кампания' }).getByRole('link', { name: 'Карта' }),
+  ).toBeVisible();
   await expect(gm.getByRole('heading', { name: 'Настройки кампании' })).toBeVisible();
 
   await gm.goto('/');
@@ -979,4 +981,81 @@ test('(aa) playtest fixes: roll a weapon’s damage from the item, and hand an i
     },
   );
   expect(sheet.state.inventory.entries.some((e) => e.name === 'Bee-sting dagger')).toBe(true);
+});
+
+test('(ab) campaign navigation on every page, and poor-weather saves after travel', async () => {
+  // PT-015: one bar of links on every campaign page; players see only their tools.
+  await gm.goto(`/c/${campaignId}`);
+  const nav = gm.getByRole('navigation', { name: 'Campaign' });
+  await expect(nav.getByRole('link', { name: 'Campaign' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: 'Table', exact: true }).click();
+  await expect(gm).toHaveURL(new RegExp(`/c/${campaignId}/table$`));
+  await nav.getByRole('link', { name: 'Factions' }).click();
+  await expect(gm).toHaveURL(new RegExp(`/c/${campaignId}/factions$`));
+  await expect(nav.getByRole('link', { name: 'Factions' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: 'Shared screen' }).click();
+  await expect(gm.getByRole('navigation', { name: 'Campaign' })).toHaveCount(0);
+
+  await player.goto(`/c/${campaignId}/m/${characterId}`);
+  const playerNav = player.getByRole('navigation', { name: 'Campaign' });
+  await expect(playerNav.getByRole('link', { name: 'Places' })).toBeVisible();
+  for (const gmOnly of ['Table', 'Sites', 'Factions', 'Generators', 'Shared screen'])
+    await expect(playerNav.getByRole('link', { name: gmOnly, exact: true })).toHaveCount(0);
+
+  // PT-014: winter weather is poor on 2–8 of 2d6; the GM re-rolls today's weather until it is (test setup).
+  const before = await rpc<{ version: number }>(gm, 'campaign/get', { campaignId });
+  await rpc(gm, 'campaign/update', { campaignId, expectedVersion: before.version, season: 'winter' });
+  let poor = false;
+  for (let i = 0; i < 25 && !poor; i++) {
+    const rolled = await rpc<{ state: { weather: { poor: boolean } | null } }>(gm, 'play/rollWeather', {
+      campaignId,
+    });
+    poor = rolled.state.weather?.poor ?? false;
+  }
+  expect(poor).toBe(true);
+
+  // Travel one hex: the travel result lists every living mouse with its STR saves.
+  const now = await rpc<{ party: { q: number; r: number }; hexes: Array<{ q: number; r: number }> }>(
+    gm,
+    'map/get',
+    { campaignId },
+  );
+  const next = now.hexes.find(
+    (h) =>
+      (h.q !== now.party.q || h.r !== now.party.r) &&
+      [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+        [1, -1],
+        [-1, 1],
+      ].some(([dq, dr]) => h.q === now.party.q + dq! && h.r === now.party.r + dr!),
+  )!;
+  await gm.goto(`/c/${campaignId}/map?hex=${next.q},${next.r}`);
+  await gm.getByRole('button', { name: /^Travel here/ }).click();
+  const saves = gm.getByRole('region', { name: 'Poor-weather saves' });
+  await expect(saves).toBeVisible();
+
+  // Bramble's save is rolled by the server and lands in the shared log.
+  await saves.getByRole('button', { name: 'Bramble: STR save' }).click();
+  await expect(saves.getByText(/passed|failed/).first()).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await rpc<Array<{ title: string; detail: string | null }>>(player, 'play/log', { campaignId })).some(
+        (e) => e.title.includes('Bramble') && `${e.title} ${e.detail ?? ''}`.includes('poor weather'),
+      ),
+    )
+    .toBe(true);
+
+  // The torchbearer failed with real dice: the GM adds Exhausted in one click.
+  await saves.getByRole('button', { name: 'Torchbearer: failed at the table' }).click();
+  await saves.getByRole('button', { name: 'Torchbearer: add Exhausted' }).click();
+  await expect(saves.getByText('Exhausted added')).toBeVisible();
+  const party = await rpc<Array<{ name: string; conditions: Array<{ key: string }> }>>(gm, 'character/list', {
+    campaignId,
+  });
+  expect(party.find((c) => c.name === 'Torchbearer')!.conditions.some((c) => c.key === 'exhausted')).toBe(
+    true,
+  );
 });

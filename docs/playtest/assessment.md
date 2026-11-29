@@ -33,7 +33,7 @@ The scores and quotes below are structured judgements from simulated personas. T
    - XP edits (12 interactions for 3 sheets);
    - faction rolls (6 for 3 factions).
 
-   The GM still has to remember things the log announces but nobody acts on (poor-weather saves, PT-014). A failed save now offers its condition (PT-007).
+   A failed save now offers its condition (PT-007), and travel in poor weather lists the STR saves each mouse owes (PT-014, fixed after the playtest).
 
 6. **Are regional maps and local sites sufficiently connected?**
    Yes for the GM: hex → site → location map is one link each, and back. Players reach a place through Places. Missing: a link from the player's hex panel to the shared location map of a site on that hex. The places list works but is one step removed.
@@ -48,16 +48,14 @@ The scores and quotes below are structured judgements from simulated personas. T
    Nothing got in the way. The fogged-copy design for location maps is heavy machinery, but it's the only way fog really hides things, and it costs the GM nothing. Pings went unused by most of the table outside the shared screen.
 
 10. **Which important workflows are still missing?**
-    - poor-weather saves prompted (PT-014);
     - custom spells (PT-005);
     - faction links and "what changed" (PT-018);
     - items in banks (PT-020);
-    - a persistent GM navigation bar (PT-015);
     - "prepared" versus "in play" creatures (PT-016).
 
 11. **What is frustrating?**
     - Before the fixes: the card modal (blocked everyone), lost room notes, and no item hand-over.
-    - Still: switching GM tools through the campaign page (about 2 page loads per GM flow), and typing a written adventure into many small forms.
+    - Still: typing a written adventure into many small forms. Switching GM tools through the campaign page (about 2 page loads per GM flow) was fixed after the playtest with a navigation bar (PT-015).
 
 12. **Where are physical tools still better?**
     - The adventure's own illustrated map on the table, if it isn't a player-safe version. The GM must use fog, and the fog grid is coarse.
@@ -123,8 +121,8 @@ Simulated voices:
 
 | Priority | Item                                                                       | Issue      | Effort |
 | -------- | -------------------------------------------------------------------------- | ---------- | ------ |
-| 1        | Prompt poor-weather STR saves after travel (GM checklist or player prompt) | PT-014     | S      |
-| 2        | Persistent campaign navigation on every campaign page                      | PT-015     | S      |
+| ✅ 1     | Prompt poor-weather STR saves after travel (GM checklist or player prompt) | PT-014     | S      |
+| ✅ 2     | Persistent campaign navigation on every campaign page                      | PT-015     | S      |
 | 3        | Factions: link to hexes, plus a "since last session" line                  | PT-018     | S–M    |
 | 4        | Narrative line prompt at "End session" (into the recap)                    | Continuity | S      |
 | 5        | Custom spell tablets (name, effect, recharge)                              | PT-005     | M      |

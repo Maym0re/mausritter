@@ -47,59 +47,7 @@ export function TablePage({ campaignId }: { campaignId: string }) {
         <Link href={`/c/${campaignId}`} className="hover:text-accent">
           {campaign.data.name}
         </Link>{' '}
-        · {t('table')}{' '}
-        <Link
-          href={`/c/${campaignId}/map`}
-          className="align-middle text-sm font-normal text-accent underline"
-        >
-          {t('navMap')}
-        </Link>{' '}
-        <Link
-          href={`/c/${campaignId}/notes`}
-          className="align-middle text-sm font-normal text-accent underline"
-        >
-          {t('navNotes')}
-        </Link>{' '}
-        <Link
-          href={`/c/${campaignId}/sites`}
-          className="align-middle text-sm font-normal text-accent underline"
-        >
-          {t('navSites')}
-        </Link>{' '}
-        <Link
-          href={`/c/${campaignId}/tables`}
-          className="align-middle text-sm font-normal text-accent underline"
-        >
-          {t('navTables')}
-        </Link>{' '}
-        {campaign.data.role === 'gm' ? (
-          <>
-            <Link
-              href={`/c/${campaignId}/factions`}
-              className="align-middle text-sm font-normal text-accent underline"
-            >
-              {t('navFactions')}
-            </Link>{' '}
-          </>
-        ) : null}
-        <Link
-          href={`/c/${campaignId}/generators`}
-          className="align-middle text-sm font-normal text-accent underline"
-        >
-          {t('navGenerators')}
-        </Link>{' '}
-        <Link
-          href={`/c/${campaignId}/sessions`}
-          className="align-middle text-sm font-normal text-accent underline"
-        >
-          {t('navSessions')}
-        </Link>{' '}
-        <Link
-          href={`/c/${campaignId}/present`}
-          className="align-middle text-sm font-normal text-accent underline"
-        >
-          {t('presentLink')}
-        </Link>
+        · {t('table')}
       </PageTitle>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-5">

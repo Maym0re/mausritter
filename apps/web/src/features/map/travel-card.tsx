@@ -12,6 +12,7 @@ import { useT } from '@/i18n/client';
 import type { Translator } from '@/i18n/core';
 import { game } from '@/i18n/messages/game';
 import { map as mapMessages } from '@/i18n/messages/map';
+import { PoorWeatherSaves } from './poor-weather-saves';
 
 type T = Translator<typeof mapMessages>;
 
@@ -146,6 +147,13 @@ export function TravelCard({ campaignId, map, hex }: { campaignId: string; map: 
                 <li key={i}>{describePrompt(t, p)}</li>
               ))}
             </ul>
+          ) : null}
+          {travel.data.poorWeatherSaves ? (
+            <PoorWeatherSaves
+              key={travel.submittedAt}
+              campaignId={campaignId}
+              count={travel.data.poorWeatherSaves}
+            />
           ) : null}
         </div>
       ) : null}

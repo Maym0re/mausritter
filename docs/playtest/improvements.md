@@ -72,14 +72,27 @@ The changes below came straight from playtest findings ([issues.md](issues.md)).
   - the five phases plus the replay.
 - It isn't part of `pnpm test:e2e`. It runs against its own persistent database on port 3300, and each phase starts a fresh server.
 
+### 9. After the playtest: navigation and poor-weather saves (PT-015, PT-014)
+
+The first two items of the backlog, done in a follow-up.
+
+- **Campaign navigation (PT-015):** a bar of links on every campaign page (`features/campaigns/campaign-nav.tsx`, mounted in `app/c/[campaignId]/layout.tsx`).
+  - It replaces the campaign page's button row and the table page's link row.
+  - It marks the current page, shows players only their pages, and is hidden on the shared screen.
+  - Before → after: 2 interactions and 2 transitions between two GM tools → 1 and 1.
+- **Poor-weather saves (PT-014):** after travel in poor weather, the travel result lists each mouse that isn't dead with its STR saves (`features/map/poor-weather-saves.tsx`).
+  - Each save is rolled by the server into the shared log, or recorded from the table.
+  - A failure offers "Add Exhausted". It reuses `play.rollSave` and `character.addEntry`, so the server is unchanged.
+- **Tests:** E2E (ab).
+
 ## Tests added
 
-| Level       | Where                                                | What                                                                                        |
-| ----------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Rules unit  | `packages/rules/test/inventory.test.ts`              | INV-GIVE-1: usage kept, full receiver, renamed id, conditions refused                       |
-| Server unit | `packages/server/test/unit/log-describe.test.ts`     | Creature name not repeated; hand-over wording                                               |
-| Integration | `packages/server/test/integration/give-item.test.ts` | Hand-over plus authorisation matrix; creature sheets; conditions; condition notes           |
-| E2E         | `apps/web/e2e/journeys.spec.ts`                      | (j) room drafts survive; (w) card stays closed after reload; (aa) weapon roll and hand-over |
+| Level       | Where                                                | What                                                                                                                                    |
+| ----------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Rules unit  | `packages/rules/test/inventory.test.ts`              | INV-GIVE-1: usage kept, full receiver, renamed id, conditions refused                                                                   |
+| Server unit | `packages/server/test/unit/log-describe.test.ts`     | Creature name not repeated; hand-over wording                                                                                           |
+| Integration | `packages/server/test/integration/give-item.test.ts` | Hand-over plus authorisation matrix; creature sheets; conditions; condition notes                                                       |
+| E2E         | `apps/web/e2e/journeys.spec.ts`                      | (j) room drafts survive; (w) card stays closed after reload; (aa) weapon roll and hand-over; (ab) navigation bar and poor-weather saves |
 
 ## Verification
 
